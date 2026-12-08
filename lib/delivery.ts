@@ -22,8 +22,8 @@ const provider = () => {
     ? { key: RESEND_API_KEY, from: DIGEST_FROM, recipient: DIGEST_APPROVED_RECIPIENT, base: new URL(DIGEST_BASE_URL) } : null;
 };
 
-export async function scheduleDigests(at = new Date()) {
-  const email = provider();
+export async function scheduleDigests(at = new Date(), localOnly = false) {
+  const email = localOnly ? null : provider();
   const db = await database();
   const rows = await publishedPostings('demo');
   const subscriptions = (await db.query<Digest>('SELECT * FROM radar_digests WHERE NOT paused ORDER BY id')).rows;

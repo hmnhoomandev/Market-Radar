@@ -45,7 +45,7 @@ try {
   await review.getByText('Corrected Browser Posting').waitFor();
   await review.locator('summary').first().click();
   await review.getByRole('button', { name: 'Publish saved record' }).click();
-  await review.getByText('published', { exact: true }).waitFor();
+  await review.locator('td').filter({ hasText: /^published/ }).waitFor();
   await page.goto(base + '/roles?dataset=real');
   await page.getByRole('link', { name: 'Corrected Browser Posting' }).waitFor();
   await page.goto(base);

@@ -8,7 +8,7 @@ Use Node.js 22 or newer. Run `npm ci` and `npm run dev`, then open http://localh
 
 For editor workflows, copy `.env.example` to `.env.local`, set `LOCAL_DATABASE=1` and choose a private `EDITOR_PASSWORD`. Set `SESSION_SECRET` to a random value of at least 32 characters, for example with `openssl rand -hex 32`. Restart the app and sign in at `/studio`. Embedded PostgreSQL and private source files are stored under the ignored `.market-radar/` directory by default. Use `LOCAL_HTTP=1` only for a local production build served over loopback HTTP. For external PostgreSQL, provide `DATABASE_URL` and use a private persistent asset directory outside the public web root. The server applies the idempotent initial schema on first database use. Administrators can run the same schema through `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/001.sql`.
 
-Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` before releasing. The tests use synthetic fixtures and an isolated embedded PostgreSQL directory.
+Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` before releasing. The tests use synthetic fixtures and an isolated embedded PostgreSQL directory. For the Chrome end-to-end check, start an isolated loopback instance with empty `LOCAL_DATABASE_DIR` and `PRIVATE_ASSET_DIR`, then run `node scripts/browser-check.mjs` with `RADAR_TEST_URL`, `RADAR_TEST_EDITOR_PASSWORD`, and `RADAR_CHROME_PATH` if using an installed Chrome binary.
 
 ## Deployment
 

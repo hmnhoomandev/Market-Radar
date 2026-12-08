@@ -77,8 +77,8 @@ test('persistent review preserves edits across reimport and keeps real records i
   assert.equal((await digestList()).deliveries.length,1);
   const boundary = new Date('2026-11-29T23:30:00Z');
   assert.deepEqual(digestWindow(boundary, 'Europe/Zurich', 'weekly'), { from: '2026-11-23', to: '2026-11-29', key: 'weekly:2026-11-30' });
-  await scheduleDigests(boundary);
-  await scheduleDigests(boundary);
+  await scheduleDigests(boundary, true);
+  await scheduleDigests(boundary, true);
   assert.equal((await digestList()).deliveries.filter(item => item.status === 'Local scheduled preview').length, 1);
   await editorialChange(form({ id:'test-policy', title:'Synthetic verification only', category:'regulation', geography:'Switzerland', period:'2026', explanation:'Fixture', reference:'https://www.fedlex.admin.ch/' }));
   assert.equal((await editorialRows(false)).length,0);
