@@ -1,0 +1,53 @@
+import Link from 'next/link';
+import { cantons, families, monthLabel, months, number, referenceDate, type Posting } from '../lib/market';
+import { filterPostings, groups, url, type Query } from '../lib/analytics';
+import { Filters } from './explorer';
+
+function observedMonths(rows: Posting[], mode: string) {
+  if (mode === 'demo' && rows.every(row => row.id.startsWith('demo-'))) return months;
+  return [...new Set(rows.map(row => row.date.slice(0, 7)))].sort().slice(-6);
+}
+
+function lastDay(month: string) {
+  const [year, number] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
+}
+
+export default function Overview({ rows, query, mode }: { rows: Posting[]; query: Query; mode: string }) {
+  const matching = filterPostings(rows, query);
+  const periods = observedMonths(matching, mode);
+  const latestMonth = periods.at(-1);
+  const snapshot = mode === 'demo' && (!latestMonth || latestMonth <= '2026-11') ? referenceDate : latestMonth ? lastDay(latestMonth) : referenceDate;
+  const newCounts = periods.map(month => matching.filter(row => row.date.startsWith(month)).length);
+  const regions = groups(matching, row => row.locations.length ? row.locations : ['Unknown']);
+  const latest = newCounts.at(-1) ?? 0;
+  const active = filterPostings(rows, { ...query, active: snapshot }).length;
+  const period = periods.length ? `${monthLabel(periods[0])} ${periods[0].slice(0,4)} – ${monthLabel(latestMonth!)} ${latestMonth!.slice(0,4)}` : 'No matching period';
+  const cards = [
+    { value: matching.length, title: 'New postings', note: 'First observed in selected period', href: url('/roles', query) },
+    { value: active, title: 'Active postings', note: 'Snapshot on ' + snapshot, href: url('/roles', query, { active: snapshot, from: undefined, to: undefined }) },
+    { value: latest, title: 'New in latest month', note: latestMonth ?? 'No matching period', href: latestMonth ? url('/roles', query, { from: latestMonth + '-01', to: lastDay(latestMonth) }) : url('/roles', query) },
+    { value: new Set(matching.filter(row => families.includes(row.role)).map(row => row.role)).size, title: 'Tracked role families', note: 'With observed demand', href: url('/roles', query) },
+  ];
+  return <>
+    <div className="hero"><div><p className="eyebrow">SWISS LABOUR MARKET</p><h1>Market overview<span>.</span></h1><p>Explore hiring demand and the skills Swiss employers ask for.</p></div><div className="period">Reporting period<strong>{period}</strong></div></div>
+    {mode === 'demo' && <div className="notice"><span aria-hidden="true">ⓘ</span><span><strong>Synthetic data.</strong> Demo postings and employers are fictional.</span></div>}
+    <div className="metrics">{cards.map(({ value, title, note, href }) => <Link className="metric" href={href} key={title}><span>{title}</span><strong>{number(value)}</strong><small>{note}</small><span className="arrow" aria-hidden="true">↗</span></Link>)}</div>
+    <div className="dashboard-grid">
+      <section className="panel"><div className="panel-heading"><div><h2>Demand over time</h2><p>New postings by month</p></div><span className="legend">● New postings</span></div>
+        {periods.length ? <div className="chart">{periods.map((month, i) => <Link href={url('/roles', query, { from: month + '-01', to: lastDay(month) })} key={month} className="column" aria-label={`${monthLabel(month)} ${month.slice(0,4)}, ${newCounts[i]} new postings`}><span>{newCounts[i]}</span><i style={{ height: `${newCounts[i] / Math.max(1, ...newCounts) * 145}px` }} /><small>{monthLabel(month)}</small></Link>)}</div> : <p>There are no published postings for this selection.</p>}
+      </section>
+      <section className="panel"><div className="panel-heading"><div><h2>Demand by canton</h2><p>Distinct postings per location</p></div></div>
+        <div className="bars">{regions.slice(0, 6).map(([code, count]) => <Link href={url('/roles', query, { canton: code })} key={code}><span>{cantons[code] ?? code}</span><i><b style={{ width: `${count / regions[0][1] * 100}%` }} /></i><strong>{count}</strong></Link>)}</div>
+        {regions.some(([code]) => code === 'Unknown') && <p><Link className="text-link" href={url('/roles', query, { canton: 'Unknown' })}>{regions.find(([code]) => code === 'Unknown')?.[1]} postings with unknown canton</Link></p>}
+      </section>
+    </div>
+    <section className="panel pathway"><h2>Two ways to explore</h2><div><Link href={url('/roles', query)}><strong>Role → skills</strong><small>See which skills appear in your target roles.</small></Link><Link href={url('/skills', query)}><strong>Skills → roles</strong><small>Find where a skill is requested across industries.</small></Link></div></section>
+    <div className="dashboard-grid">
+      <section className="panel"><h2>Frequently requested skills</h2><div className="group-grid">{groups(matching, row => row.skills.filter(skill => skill.use === 'Required').map(skill => skill.name)).slice(0, 8).map(([name, count]) => <Link href={url('/skills', query, { skill: name, use: 'Required' })} key={name}>{name}<strong>{count}</strong></Link>)}</div></section>
+      <section className="panel"><h2>Employer industries</h2><div className="group-grid">{groups(matching, row => [row.industry]).map(([name, count]) => <Link href={url('/roles', query, { industry: name })} key={name}>{name}<strong>{count}</strong></Link>)}</div></section>
+    </div>
+    <Filters key={url('/', query)} path="/" query={query} rows={rows} />
+    <details className="panel"><summary>Definitions and coverage</summary><p>Observed online demand counts distinct published postings. New counts use first posting dates. Active counts include postings first listed on or before the snapshot whose closure date falls after it or is missing. Unknown closure dates can overstate active demand.</p><p>Exact title, employer and date matches across imports are reviewed as possible duplicates. Reposts with changed dates may remain separate. Multi-canton postings count once nationally and once per known canton. Missing locations stay unknown.</p>{mode === 'demo' && <p>Synthetic baseline snapshot refreshed on 30 November 2026.</p>}</details>
+  </>;
+}
