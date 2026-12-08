@@ -38,24 +38,52 @@ export default function Overview({ rows, query, mode }: { rows: Posting[]; query
     { value: new Set(matching.filter(row => families.includes(row.role)).map(row => row.role)).size, title: 'Tracked role families', note: 'With observed demand', href: url('/roles', newQuery) },
   ];
   return <>
-    <div className="hero"><div><p className="eyebrow">SWISS LABOUR MARKET</p><h1>Market overview<span>.</span></h1><p>Explore hiring demand and the skills Swiss employers ask for.</p></div><div className="period">Reporting period<strong>{period}</strong></div></div>
-    {mode === 'demo' && <div className="notice"><span aria-hidden="true">ⓘ</span><span><strong>Synthetic data.</strong> Demo postings and employers are fictional.</span></div>}
-    <div className="metrics">{cards.map(({ value, title, note, href }) => <Link className="metric" href={href} key={title}><span>{title}</span><strong>{number(value)}</strong><small>{note}</small><span className="arrow" aria-hidden="true">↗</span></Link>)}</div>
-    <div className="dashboard-grid">
-      <section className="panel"><div className="panel-heading"><div><h2>Demand over time</h2><p>New postings by month</p></div><span className="legend">● New postings</span></div>
-        {periods.length ? <div className="chart">{periods.map((month, i) => <Link href={url('/roles', monthQuery(month))} key={month} className="column" aria-label={`${monthLabel(month)} ${month.slice(0,4)}, ${newCounts[i]} new postings`}><span>{newCounts[i]}</span><i style={{ height: `${newCounts[i] / Math.max(1, ...newCounts) * 145}px` }} /><small>{monthLabel(month)}</small></Link>)}</div> : <p>There are no published postings for this selection.</p>}
+    <div className="overview-hero">
+      <div className="overview-intro">
+        <p className="eyebrow">SWISS LABOUR MARKET</p>
+        <h1>Market<br />overview<span>.</span></h1>
+        <p className="overview-description">Explore Swiss hiring demand and the skills that open doors across industries.</p>
+        <div className="overview-actions">
+          <Link className="primary-link" href={url('/roles', newQuery)}>Explore roles <span aria-hidden="true">↗</span></Link>
+          <a href="#market-filters" className="quiet-link">Filter data <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <section className="demand-feature" aria-labelledby="demand-title">
+        <div className="feature-heading">
+          <div><h2 id="demand-title">Demand over time</h2><p>New postings by month</p></div>
+          <span className="feature-period">{period}</span>
+        </div>
+        {periods.length ? <div className="chart">
+          {periods.map((month, i) => <Link
+            href={url('/roles', monthQuery(month))} key={month} className="column"
+            aria-label={`${monthLabel(month)} ${month.slice(0,4)}, ${newCounts[i]} new postings`}
+          >
+            <span>{newCounts[i]}</span><i style={{ height: `${newCounts[i] / Math.max(1, ...newCounts) * 148}px` }} /><small>{monthLabel(month)}</small>
+          </Link>)}
+        </div> : <p>There are no published postings for this selection.</p>}
       </section>
+    </div>
+    <div className="metrics">
+      {cards.map(({ value, title, note, href }) => <Link className="metric" href={href} key={title}>
+        <span>{title}</span><strong>{number(value)}</strong><small>{note}</small><span className="arrow" aria-hidden="true">↗</span>
+      </Link>)}
+    </div>
+    <div className="coverage-note">
+      <span>Observed online demand</span>
+      {mode === 'demo' && <span>Synthetic postings and employers · Snapshot 30 Nov 2026</span>}
+    </div>
+    <div className="dashboard-grid overview-comparisons">
       <section className="panel"><div className="panel-heading"><div><h2>Demand by canton</h2><p>Distinct postings per location</p></div></div>
         <div className="bars">{regions.slice(0, 6).map(([code, count]) => <Link href={url('/roles', query, { canton: code })} key={code}><span>{cantons[code] ?? code}</span><i><b style={{ width: `${count / regions[0][1] * 100}%` }} /></i><strong>{count}</strong></Link>)}</div>
         {regions.some(([code]) => code === 'Unknown') && <p><Link className="text-link" href={url('/roles', query, { canton: 'Unknown' })}>{regions.find(([code]) => code === 'Unknown')?.[1]} postings with unknown canton</Link></p>}
       </section>
+      <section className="panel pathway"><h2>Two ways to explore</h2><div><Link href={url('/roles', query)}><strong>From roles to skills</strong><small>See the skills employers ask for in your target roles.</small><span aria-hidden="true">↗</span></Link><Link href={url('/skills', query)}><strong>From skills to roles</strong><small>Find occupations that use a skill across industries.</small><span aria-hidden="true">↗</span></Link></div></section>
     </div>
-    <section className="panel pathway"><h2>Two ways to explore</h2><div><Link href={url('/roles', query)}><strong>Role → skills</strong><small>See which skills appear in your target roles.</small></Link><Link href={url('/skills', query)}><strong>Skills → roles</strong><small>Find where a skill is requested across industries.</small></Link></div></section>
     <div className="dashboard-grid">
       <section className="panel"><h2>Frequently requested skills</h2><div className="group-grid">{groups(matching, row => row.skills.filter(skill => skill.use === 'Required').map(skill => skill.name)).slice(0, 8).map(([name, count]) => <Link href={url('/skills', query, { skill: name, use: 'Required' })} key={name}>{name}<strong>{count}</strong></Link>)}</div></section>
       <section className="panel"><h2>Employer industries</h2><div className="group-grid">{groups(matching, row => [row.industry]).map(([name, count]) => <Link href={url('/roles', query, { industry: name })} key={name}>{name}<strong>{count}</strong></Link>)}</div></section>
     </div>
-    <Filters key={url('/', query)} path="/" query={query} rows={rows} />
+    <div id="market-filters"><Filters key={url('/', query)} path="/" query={query} rows={rows} /></div>
     <details className="panel"><summary>Definitions and coverage</summary><p>Observed online demand counts distinct published postings. New counts use first posting dates. Active counts include postings first listed on or before the snapshot whose closure date falls after it or is missing. Unknown closure dates can overstate active demand.</p><p>Exact title, employer and date matches across imports are reviewed as possible duplicates. Reposts with changed dates may remain separate. Multi-canton postings count once nationally and once per known canton. Missing locations stay unknown.</p>{mode === 'demo' && <p>Synthetic baseline snapshot refreshed on 30 November 2026.</p>}</details>
   </>;
 }
