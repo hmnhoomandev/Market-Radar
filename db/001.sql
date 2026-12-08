@@ -78,3 +78,32 @@ CREATE TABLE IF NOT EXISTS radar_deliveries (
 ALTER TABLE radar_imports ADD COLUMN IF NOT EXISTS extracted_text text;
 ALTER TABLE radar_deliveries ADD COLUMN IF NOT EXISTS payload jsonb;
 ALTER TABLE radar_deliveries ADD COLUMN IF NOT EXISTS provider_id text;
+CREATE TABLE IF NOT EXISTS radar_batch_edits (
+  id text PRIMARY KEY,
+  dataset text NOT NULL CHECK (dataset IN ('demo','real')),
+  field text NOT NULL CHECK (field IN ('industry','language','seniority')),
+  value text NOT NULL,
+  records jsonb NOT NULL,
+  state text NOT NULL DEFAULT 'preview',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS radar_staff (
+  id text PRIMARY KEY,
+  email text NOT NULL UNIQUE,
+  role text NOT NULL CHECK (role IN ('viewer','editor')),
+  secret text NOT NULL,
+  generation integer NOT NULL DEFAULT 1,
+  enabled boolean NOT NULL DEFAULT true,
+  failures integer NOT NULL DEFAULT 0,
+  retry_after timestamptz
+);
+CREATE TABLE IF NOT EXISTS radar_feed_jobs (
+  id text PRIMARY KEY,
+  source_id text NOT NULL REFERENCES radar_sources(id),
+  period text NOT NULL,
+  status text NOT NULL DEFAULT 'pending',
+  attempts integer NOT NULL DEFAULT 0,
+  next_attempt timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(source_id,period)
+);
+ALTER TABLE radar_sources ADD COLUMN IF NOT EXISTS ai_allowed boolean NOT NULL DEFAULT false;

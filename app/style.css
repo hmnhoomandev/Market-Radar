@@ -808,3 +808,12 @@ td small,th small {
 @media (prefers-reduced-motion: reduce) {
   .demand-feature .column i { transition: none; }
 }
+.logout-form button {
+  padding: 0;
+  border: 0;
+  color: var(--accent);
+  background: transparent;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+}

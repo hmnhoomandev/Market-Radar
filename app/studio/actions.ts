@@ -1,10 +1,17 @@
 'use server';
+import { applyBatch, createBatch } from '../../lib/batch';
 import { redirect } from 'next/navigation';
-import { requireEditor, signIn } from '../../lib/access';
-import { changeRecord, createRun, refreshSource, saveMapping, saveSource, stageImport } from '../../lib/records';
+import { requireEditor, signIn, signOut } from '../../lib/access';
+import { changeRecord, createRun, extractRunWithAI, refreshSource, saveMapping, saveSource, stageImport } from '../../lib/records';
 
 export async function login(form: FormData) {
-  redirect(await signIn(String(form.get('password') ?? '')) ? '/studio' : '/studio?error=sign-in');
+  const role = await signIn(String(form.get('email') ?? ''), String(form.get('password') ?? ''));
+  redirect(role === 'editor' ? '/studio' : role === 'viewer' ? '/?dataset=real' : '/studio?error=sign-in');
+}
+
+export async function logout() {
+  await signOut();
+  redirect('/');
 }
 
 export async function updateStudio(form: FormData) {
@@ -14,7 +21,14 @@ export async function updateStudio(form: FormData) {
   let target = '/studio';
   try {
     if (action === 'source') await saveSource(form);
-    else if (action === 'refresh') target = '/studio?run=' + await refreshSource(id);
+    else if (action === 'extract-ai') {
+      await extractRunWithAI(id);
+      target = '/studio?run=' + encodeURIComponent(id);
+    } else if (action === 'batch-preview') target = '/studio?batch=' + await createBatch(form) + '#batch-edits';
+    else if (action === 'batch-apply') {
+      await applyBatch(id);
+      target = '/studio?batch=' + encodeURIComponent(id) + '#batch-edits';
+    } else if (action === 'refresh') target = '/studio?run=' + await refreshSource(id);
     else if (action === 'upload') {
       const entry = form.get('file');
       const pasted = String(form.get('paste') ?? '').trim();

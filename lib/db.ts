@@ -11,7 +11,7 @@ type Connection = {
 let connection: Promise<Connection> | undefined;
 
 export function databaseEnabled() {
-  return Boolean(process.env.DATABASE_URL || process.env.LOCAL_DATABASE === '1');
+  return process.env.RADAR_DEMO_ONLY !== '1' && Boolean(process.env.DATABASE_URL || process.env.LOCAL_DATABASE === '1');
 }
 
 async function connect(): Promise<Connection> {
@@ -21,7 +21,10 @@ async function connect(): Promise<Connection> {
     db = {
       query: (sql, args) => pool.query(sql, args),
       close: () => pool.end(),
-      migrate: async sql => { await pool.query(sql); },
+      migrate: async sql => { await db.transaction(async tx => {
+        await tx.query('SELECT pg_advisory_xact_lock(603)');
+        await tx.query(sql);
+      }); },
       async transaction(callback) {
         const client = await pool.connect();
         try {

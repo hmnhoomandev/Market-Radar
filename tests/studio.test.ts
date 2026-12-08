@@ -8,6 +8,10 @@ import { infer, mapRows, parseFile } from '../lib/imports';
 import { changeRecord, createRun, importPreview, publishedPostings, saveSource, stageImport, studioData } from '../lib/records';
 import { digestChange, digestList } from '../lib/digests';
 import { digestWindow, scheduleDigests } from '../lib/delivery';
+import { applyBatch, createBatch, readBatch } from '../lib/batch';
+import { readOriginal } from '../lib/assets';
+import { runFeedJobs } from '../lib/feed-jobs';
+import { checkStaff, disableStaff, readStaff, setStaff } from '../lib/staff';
 import { closeDatabase } from '../lib/db';
 import { editorialChange, editorialRows } from '../lib/editorial';
 
@@ -65,6 +69,35 @@ test('persistent review preserves edits across reimport and keeps real records i
   await stageImport(repeat);
   assert.equal((await studioData()).postings.length,1);
   assert.equal((await publishedPostings('real'))[0].title,'Corrected controller');
+  const batch = await createBatch(form({ source:source.id, field:'industry', value:'Public administration', role:'Financial Controller' }));
+  assert.equal((await readBatch(batch)).records.length,1);
+  await applyBatch(batch);
+  await applyBatch(batch);
+  assert.equal((await publishedPostings('real'))[0].industry,'Financial services');
+  await changeRecord('real',posting.id,'publish',new FormData());
+  assert.equal((await publishedPostings('real'))[0].industry,'Public administration');
+  const original = await readOriginal(run,run);
+  assert.ok(original && new TextDecoder().decode(original).includes('Employeur'));
+
+  await setStaff('viewer@example.invalid','viewer','synthetic-password-only');
+  const viewer = await checkStaff('VIEWER@example.invalid','synthetic-password-only');
+  assert.equal(viewer?.role,'viewer');
+  assert.equal(await readStaff(viewer!.id,String(viewer!.generation)),'viewer');
+  await setStaff('viewer@example.invalid','editor','new-synthetic-password');
+  assert.equal(await readStaff(viewer!.id,String(viewer!.generation)),null);
+  assert.equal((await checkStaff('viewer@example.invalid','new-synthetic-password'))?.role,'editor');
+  await disableStaff('viewer@example.invalid');
+  assert.equal(await checkStaff('viewer@example.invalid','new-synthetic-password'),null);
+
+  process.env.AUTHORIZED_FEED_ORIGINS = 'https://vendor.example.invalid';
+  context.after(() => { delete process.env.AUTHORIZED_FEED_ORIGINS; });
+  await saveSource(form({ label:'Synthetic Feed', dataset:'demo', rights:'private', enabled:'on', mode:'feed', cadence:'weekly', url:'https://vendor.example.invalid/jobs.csv' }));
+  const feed = (await studioData()).sources.find(item => item.mode === 'feed');
+  const requests: string[] = [];
+  const refresh = async (id: string, jobId?: string) => { requests.push(id); return jobId ?? 'test'; };
+  assert.equal(await runFeedJobs(new Date('2026-11-29T23:30:00Z'),refresh),1);
+  assert.equal(await runFeedJobs(new Date('2026-11-29T23:30:00Z'),refresh),0);
+  assert.deepEqual(requests,[feed?.id]);
   const json = await createRun(source.id,new File(['[{"title":"Role","employer":"Fictional","date":"2026-11-30"}]'],'sample.json'));
   assert.equal((await importPreview(json))?.rows[0].state,'New');
   const asset = await createRun(source.id,new File(['%PDF-1.7'],'sample.pdf'));

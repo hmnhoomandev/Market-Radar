@@ -48,6 +48,31 @@ try {
   await review.locator('td').filter({ hasText: /^published/ }).waitFor();
   await page.goto(base + '/roles?dataset=real');
   await page.getByRole('link', { name: 'Corrected Browser Posting' }).waitFor();
+  await page.getByRole('img', { name: 'Powercoders' }).waitFor();
+  assert.ok(await page.getByRole('img', { name: 'Powercoders' }).evaluate(img => img.complete && img.naturalWidth > 0));
+  await page.goto(base + '/studio');
+  const batch = page.locator('#batch-edits');
+  await batch.locator('select[name=source]').selectOption({ label:'Fictional Chrome Verification (real)' });
+  await batch.locator('input[name=value]').fill('Financial services');
+  await batch.getByRole('button', { name:'Preview batch' }).click();
+  await batch.getByRole('heading', { name:/1 corrections/ }).waitFor();
+  await batch.getByRole('button', { name:'Save corrections for review' }).click();
+  await batch.getByRole('status').getByText('Corrections saved for review.').waitFor();
+  if (process.env.RADAR_TEST_VIEWER_EMAIL && process.env.RADAR_TEST_VIEWER_PASSWORD) {
+    const viewer = await browser.newPage();
+    try {
+      await viewer.goto(base + '/studio');
+      await viewer.locator('input[name=email]').fill(process.env.RADAR_TEST_VIEWER_EMAIL);
+      await viewer.locator('input[name=password]').fill(process.env.RADAR_TEST_VIEWER_PASSWORD);
+      await viewer.getByRole('button', { name:'Sign in' }).click();
+      await viewer.waitForURL(/dataset=real/);
+      await viewer.goto(base + '/roles?dataset=real');
+      await viewer.getByRole('link', { name:'Corrected Browser Posting' }).waitFor();
+      assert.equal((await viewer.request.get(base + '/studio/asset?id=unknown')).status(),403);
+      await viewer.goto(base + '/studio');
+      await viewer.getByRole('heading', { name:'Viewer access' }).waitFor();
+    } finally { await viewer.close(); }
+  }
   await page.goto(base);
   assert.match(await page.locator('.metric').first().innerText(), /1.000/);
 
@@ -65,7 +90,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-  console.log('Chrome verified discovery, filters, editor review and publication, dataset isolation, policy review and mobile layout.');
+  console.log('Chrome verified discovery, filters, editor review and publication, batch preview, dataset isolation, policy review, official logo and mobile layout.');
 } finally {
   await browser.close();
 }

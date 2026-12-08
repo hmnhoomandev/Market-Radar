@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { extractPostingCandidates } from './ai-extraction';
+import { storeOriginal } from './assets';
 import { database, databaseEnabled } from './db';
 import { extractText } from './extraction';
 import { fetchStructuredFeed } from './feeds';
@@ -8,7 +8,7 @@ import { demo, type Posting } from './market';
 import { fields, infer, mapRows, parseFile, type InputRow, type Mapping } from './imports';
 
 export type Dataset = 'demo' | 'real';
-export type Source = { id: string; label: string; dataset: Dataset; rights: string; mode: string; cadence: string; enabled: boolean; url: string | null; mapping: Mapping };
+export type Source = { id: string; label: string; dataset: Dataset; rights: string; mode: string; cadence: string; enabled: boolean; url: string | null; mapping: Mapping; ai_allowed: boolean };
 export type ImportRun = { id: string; source_id: string; filename: string; status: string; input: InputRow[]; mapping: Mapping; asset_key: string | null; created_at: Date; published_at: Date | null; extracted_text: string | null };
 export type RecordRow = { id: string; dataset: Dataset; source_id: string; imported: Posting; correction: Partial<Posting>; published: Posting | null; status: string };
 
@@ -42,19 +42,20 @@ export async function saveSource(form: FormData) {
   const storedUrl = val('url') ? new URL(val('url')) : null;
   if (storedUrl && (storedUrl.protocol !== 'https:' || storedUrl.username || storedUrl.password)) throw new Error('Enter an HTTPS source URL without credentials.');
   const db = await database();
-  await db.query(`INSERT INTO radar_sources(id,label,dataset,rights,mode,cadence,enabled,url) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
-    ON CONFLICT(id) DO UPDATE SET label=excluded.label,rights=excluded.rights,mode=excluded.mode,cadence=excluded.cadence,enabled=excluded.enabled,url=excluded.url,updated_at=now()`,
-    [id,label,dataset,rights,val('mode'),val('cadence'),form.has('enabled'),storedUrl?.href ?? null]);
+  await db.query(`INSERT INTO radar_sources(id,label,dataset,rights,mode,cadence,enabled,url,ai_allowed) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    ON CONFLICT(id) DO UPDATE SET label=excluded.label,rights=excluded.rights,mode=excluded.mode,cadence=excluded.cadence,enabled=excluded.enabled,url=excluded.url,ai_allowed=excluded.ai_allowed,updated_at=now()`,
+    [id,label,dataset,rights,val('mode'),val('cadence'),form.has('enabled'),storedUrl?.href ?? null,form.has('aiAllowed')]);
 }
 
 function headers(rows: InputRow[]) { return [...new Set(rows.flatMap(row => Object.keys(row.cells)))]; }
 
-export async function refreshSource(sourceId: string) {
+export async function refreshSource(sourceId: string, jobId?: string) {
   const db = await database();
   const source = (await db.query<Source>("SELECT * FROM radar_sources WHERE id=$1 AND enabled AND mode='feed'", [sourceId])).rows[0];
   if (!source?.url) throw new Error('Select an enabled structured feed with a URL.');
+  if (jobId && (await db.query('SELECT 1 FROM radar_imports WHERE id=$1', [jobId])).rows.length) return jobId;
   try {
-    return await createRun(sourceId, await fetchStructuredFeed(source.url));
+    return await createRun(sourceId, await fetchStructuredFeed(source.url), jobId);
   } catch (error) {
     await db.query('INSERT INTO radar_imports(id,source_id,filename,status,input,mapping) VALUES($1,$2,$3,$4,$5,$6)',
       [randomUUID(),sourceId,'Structured feed refresh','Refresh failed','[]','{}']);
@@ -62,26 +63,37 @@ export async function refreshSource(sourceId: string) {
   }
 }
 
-export async function createRun(sourceId: string, file: File) {
+export async function createRun(sourceId: string, file: File, scheduledRunId?: string) {
   const db = await database();
   const source = (await db.query<Source>('SELECT * FROM radar_sources WHERE id=$1 AND enabled', [sourceId])).rows[0];
   if (!source) throw new Error('Select an enabled source.');
-  const id = randomUUID();
+  const id = scheduledRunId ?? randomUUID();
   const ext = file.name.toLowerCase().split('.').at(-1) || '';
   if (!['csv','tsv','xlsx','json','jsonl','pdf','docx','txt','png','jpg','jpeg','webp'].includes(ext)) throw new Error('Choose a supported source format.');
   let rows = await parseFile(file);
-  const extracted = await extractText(file, ext);
+  let extracted = await extractText(file, ext);
+  if (ext === 'txt' && !rows.length) extracted = { text: (await file.text()).slice(0,256_000), state: 'extracted for review' };
   if (extracted.text) {
     const structured = await parseFile(new File([extracted.text], 'extracted.txt'));
     rows = structured.map(row => ({ ...row, reference: 'Extracted text · ' + row.reference }));
   }
   if (rows.length > 10_000 || headers(rows).length > 160) throw new Error('Import up to 10,000 rows and 160 columns at a time.');
-  const directory = resolve(process.env.PRIVATE_ASSET_DIR || '.market-radar/assets');
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  await writeFile(resolve(directory, id), new Uint8Array(await file.arrayBuffer()), { flag: 'wx', mode: 0o600 });
+  const assetKey = await storeOriginal(id,file,Boolean(scheduledRunId));
   const mapping = { ...infer(headers(rows)), ...Object.fromEntries(Object.entries(source.mapping).filter(([, value]) => headers(rows).includes(value))) };
-  await db.query('INSERT INTO radar_imports(id,source_id,filename,status,input,mapping,asset_key,extracted_text) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [id,sourceId,file.name.slice(0,220),rows.length ? 'mapping' : extracted.state,JSON.stringify(rows),JSON.stringify(mapping),id,extracted.text || null]);
+  await db.query('INSERT INTO radar_imports(id,source_id,filename,status,input,mapping,asset_key,extracted_text) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [id,sourceId,file.name.slice(0,220),rows.length ? 'mapping' : extracted.state,JSON.stringify(rows),JSON.stringify(mapping),assetKey,extracted.text || null]);
   return id;
+}
+
+export async function extractRunWithAI(id: string) {
+  const db = await database();
+  const run = (await db.query<ImportRun>(`SELECT i.* FROM radar_imports i JOIN radar_sources s ON s.id=i.source_id
+    WHERE i.id=$1 AND i.status='extracted for review' AND s.enabled AND s.ai_allowed`, [id])).rows[0];
+  if (!run?.extracted_text) throw new Error('The source does not have approved readable text for external extraction.');
+  const rows = await extractPostingCandidates(run.extracted_text);
+  if (!rows.length) throw new Error('The source extraction provider found no candidates with source evidence.');
+  await db.query(`UPDATE radar_imports SET input=$2,mapping=$3,status='mapping' WHERE id=$1 AND status='extracted for review'
+    AND EXISTS (SELECT 1 FROM radar_sources WHERE id=radar_imports.source_id AND enabled AND ai_allowed)`,
+    [id,JSON.stringify(rows),JSON.stringify(infer(headers(rows)))]);
 }
 
 export async function importPreview(id: string) {

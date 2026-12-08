@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { logout } from './studio/actions';
 import { sections } from '../lib/navigation';
 
 export default function Shell({ path, children, mode = 'demo' }: { path: string; children: React.ReactNode; mode?: string }) {
@@ -12,6 +13,7 @@ export default function Shell({ path, children, mode = 'demo' }: { path: string;
           <Image src="/powercoders.svg" unoptimized width={553} height={65} alt="Powercoders" priority />
         </Link>
         <span className="product-name">Market Radar</span>
+        {mode === 'real' && <form className="logout-form" action={logout}><button>Sign out</button></form>}
         <span className="badge">{mode === 'demo' ? 'Demo dataset' : 'Real dataset'}</span>
       </div>
       <nav className="site-nav" aria-label="Main navigation">
