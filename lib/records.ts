@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { database, databaseEnabled } from './db';
+import { extractText } from './extraction';
+import { fetchStructuredFeed } from './feeds';
 import { demo, type Posting } from './market';
 import { fields, infer, mapRows, parseFile, type InputRow, type Mapping } from './imports';
 
 export type Dataset = 'demo' | 'real';
 export type Source = { id: string; label: string; dataset: Dataset; rights: string; mode: string; cadence: string; enabled: boolean; url: string | null; mapping: Mapping };
-export type ImportRun = { id: string; source_id: string; filename: string; status: string; input: InputRow[]; mapping: Mapping; asset_key: string | null; created_at: Date; published_at: Date | null };
+export type ImportRun = { id: string; source_id: string; filename: string; status: string; input: InputRow[]; mapping: Mapping; asset_key: string | null; created_at: Date; published_at: Date | null; extracted_text: string | null };
 export type RecordRow = { id: string; dataset: Dataset; source_id: string; imported: Posting; correction: Partial<Posting>; published: Posting | null; status: string };
 
 export async function publishedPostings(dataset: Dataset) {
@@ -47,6 +49,19 @@ export async function saveSource(form: FormData) {
 
 function headers(rows: InputRow[]) { return [...new Set(rows.flatMap(row => Object.keys(row.cells)))]; }
 
+export async function refreshSource(sourceId: string) {
+  const db = await database();
+  const source = (await db.query<Source>("SELECT * FROM radar_sources WHERE id=$1 AND enabled AND mode='feed'", [sourceId])).rows[0];
+  if (!source?.url) throw new Error('Select an enabled structured feed with a URL.');
+  try {
+    return await createRun(sourceId, await fetchStructuredFeed(source.url));
+  } catch (error) {
+    await db.query('INSERT INTO radar_imports(id,source_id,filename,status,input,mapping) VALUES($1,$2,$3,$4,$5,$6)',
+      [randomUUID(),sourceId,'Structured feed refresh','Refresh failed','[]','{}']);
+    throw error;
+  }
+}
+
 export async function createRun(sourceId: string, file: File) {
   const db = await database();
   const source = (await db.query<Source>('SELECT * FROM radar_sources WHERE id=$1 AND enabled', [sourceId])).rows[0];
@@ -54,13 +69,18 @@ export async function createRun(sourceId: string, file: File) {
   const id = randomUUID();
   const ext = file.name.toLowerCase().split('.').at(-1) || '';
   if (!['csv','tsv','xlsx','json','jsonl','pdf','docx','txt','png','jpg','jpeg','webp'].includes(ext)) throw new Error('Choose a supported source format.');
-  const rows = await parseFile(file);
+  let rows = await parseFile(file);
+  const extracted = await extractText(file, ext);
+  if (extracted.text) {
+    const structured = await parseFile(new File([extracted.text], 'extracted.txt'));
+    rows = structured.map(row => ({ ...row, reference: 'Extracted text · ' + row.reference }));
+  }
   if (rows.length > 10_000 || headers(rows).length > 160) throw new Error('Import up to 10,000 rows and 160 columns at a time.');
   const directory = resolve(process.env.PRIVATE_ASSET_DIR || '.market-radar/assets');
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await writeFile(resolve(directory, id), new Uint8Array(await file.arrayBuffer()), { flag: 'wx', mode: 0o600 });
   const mapping = { ...infer(headers(rows)), ...Object.fromEntries(Object.entries(source.mapping).filter(([, value]) => headers(rows).includes(value))) };
-  await db.query('INSERT INTO radar_imports(id,source_id,filename,status,input,mapping,asset_key) VALUES($1,$2,$3,$4,$5,$6,$7)', [id,sourceId,file.name.slice(0,220),rows.length ? 'mapping' : 'asset only',JSON.stringify(rows),JSON.stringify(mapping),id]);
+  await db.query('INSERT INTO radar_imports(id,source_id,filename,status,input,mapping,asset_key,extracted_text) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [id,sourceId,file.name.slice(0,220),rows.length ? 'mapping' : extracted.state,JSON.stringify(rows),JSON.stringify(mapping),id,extracted.text || null]);
   return id;
 }
 

@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { requireEditor, signIn } from '../../lib/access';
-import { changeRecord, createRun, saveMapping, saveSource, stageImport } from '../../lib/records';
+import { changeRecord, createRun, refreshSource, saveMapping, saveSource, stageImport } from '../../lib/records';
 
 export async function login(form: FormData) {
   redirect(await signIn(String(form.get('password') ?? '')) ? '/studio' : '/studio?error=sign-in');
@@ -14,6 +14,7 @@ export async function updateStudio(form: FormData) {
   let target = '/studio';
   try {
     if (action === 'source') await saveSource(form);
+    else if (action === 'refresh') target = '/studio?run=' + await refreshSource(id);
     else if (action === 'upload') {
       const entry = form.get('file');
       const pasted = String(form.get('paste') ?? '').trim();

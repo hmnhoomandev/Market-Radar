@@ -36,6 +36,6 @@ export default async function Policy({ searchParams }: { searchParams: Promise<Q
         }) : <p>No verified {category === 'statistic' ? 'population statistics' : 'regulatory updates'} have been published.</p>}
       </section>;
     })}
-    {editor && <section className="panel"><h2>Editorial review</h2><details><summary>Add a record</summary><EditorialForm /></details>{rows.map(row => <details key={row.id}><summary>{row.draft.title} · {row.status}</summary><EditorialForm row={row} /><form action={changeEditorial} className="actions"><input type="hidden" name="id" value={row.id} />{row.status === 'review' && <button name="action" value="publish">Publish reviewed record</button>}{row.status !== 'archived' && <button name="action" value="archive">Archive</button>}</form></details>)}</section>}
+    {editor && <section className="panel"><h2>Editorial review</h2><form action={changeEditorial} className="actions"><button name="action" value="starters">Add SEM reference drafts</button></form><details><summary>Add a record</summary><EditorialForm /></details>{rows.map(row => <details key={row.id}><summary>{row.draft.title} · {row.status}</summary><EditorialForm row={row} /><form action={changeEditorial} className="actions"><input type="hidden" name="id" value={row.id} />{row.status === 'review' && <button name="action" value="publish">Publish reviewed record</button>}{row.status !== 'archived' && <button name="action" value="archive">Archive</button>}</form></details>)}</section>}
   </Shell>;
 }

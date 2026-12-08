@@ -33,7 +33,7 @@ export default async function Digests({ searchParams }: { searchParams: Promise<
   const topics = digest ? many(digest.selection,'topics') : ['Roles','Skills','Sources'];
   return <Shell path="/digests"><div className="hero"><div><h1>Email digests<span>.</span></h1><p>Preview a summary of observed demand and configure recurring topics.</p></div></div>
     {one(query,'error') && <p className="notice" role="alert">Check the settings and use an IANA timezone such as Europe/Zurich.</p>}
-    <p className="notice">Local preview uses synthetic data. Live email and scheduled delivery are unavailable on this instance.</p>
+    <p className="notice">Preview and delivery use synthetic data. {process.env.RESEND_API_KEY && process.env.DIGEST_APPROVED_RECIPIENT ? 'A delivery provider is configured.' : 'Live delivery is unconfigured.'}</p>
     <section className="panel"><h2>{digest?.label ?? 'Monthly market summary'}</h2><p>{from} through {to} · Synthetic dataset</p><p><strong>{preview.count} distinct new postings</strong> match this digest.</p>
       <div className="group-grid">{topics.includes('Roles') && preview.roles.map(([name,count]) => <Link key={name} href={url('/roles',selection,{role:name})}>{name}<span>{count}</span></Link>)}</div>
       {topics.includes('Skills') && <p>Top required skills {preview.skills.map(([name,count]) => `${name} (${count})`).join(', ') || 'Unavailable'}</p>}

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { cantons, families, monthLabel, months, number, referenceDate, type Posting } from '../lib/market';
-import { filterPostings, groups, url, type Query } from '../lib/analytics';
+import { filterPostings, groups, one, url, type Query } from '../lib/analytics';
 import { Filters } from './explorer';
 
 function observedMonths(rows: Posting[], mode: string) {
@@ -14,7 +14,15 @@ function lastDay(month: string) {
 }
 
 export default function Overview({ rows, query, mode }: { rows: Posting[]; query: Query; mode: string }) {
-  const matching = filterPostings(rows, query);
+  const newQuery = { ...query, active: undefined };
+  const matching = filterPostings(rows, newQuery);
+  const monthQuery = (month: string) => {
+    const start = month + '-01';
+    const end = lastDay(month);
+    const from = one(newQuery, 'from');
+    const to = one(newQuery, 'to');
+    return { ...newQuery, from: from > start ? from : start, to: to && to < end ? to : end };
+  };
   const periods = observedMonths(matching, mode);
   const latestMonth = periods.at(-1);
   const snapshot = mode === 'demo' && (!latestMonth || latestMonth <= '2026-11') ? referenceDate : latestMonth ? lastDay(latestMonth) : referenceDate;
@@ -24,10 +32,10 @@ export default function Overview({ rows, query, mode }: { rows: Posting[]; query
   const active = filterPostings(rows, { ...query, active: snapshot }).length;
   const period = periods.length ? `${monthLabel(periods[0])} ${periods[0].slice(0,4)} – ${monthLabel(latestMonth!)} ${latestMonth!.slice(0,4)}` : 'No matching period';
   const cards = [
-    { value: matching.length, title: 'New postings', note: 'First observed in selected period', href: url('/roles', query) },
+    { value: matching.length, title: 'New postings', note: 'First observed in selected period', href: url('/roles', newQuery) },
     { value: active, title: 'Active postings', note: 'Snapshot on ' + snapshot, href: url('/roles', query, { active: snapshot, from: undefined, to: undefined }) },
-    { value: latest, title: 'New in latest month', note: latestMonth ?? 'No matching period', href: latestMonth ? url('/roles', query, { from: latestMonth + '-01', to: lastDay(latestMonth) }) : url('/roles', query) },
-    { value: new Set(matching.filter(row => families.includes(row.role)).map(row => row.role)).size, title: 'Tracked role families', note: 'With observed demand', href: url('/roles', query) },
+    { value: latest, title: 'New in latest month', note: latestMonth ?? 'No matching period', href: latestMonth ? url('/roles', monthQuery(latestMonth)) : url('/roles', newQuery) },
+    { value: new Set(matching.filter(row => families.includes(row.role)).map(row => row.role)).size, title: 'Tracked role families', note: 'With observed demand', href: url('/roles', newQuery) },
   ];
   return <>
     <div className="hero"><div><p className="eyebrow">SWISS LABOUR MARKET</p><h1>Market overview<span>.</span></h1><p>Explore hiring demand and the skills Swiss employers ask for.</p></div><div className="period">Reporting period<strong>{period}</strong></div></div>
@@ -35,7 +43,7 @@ export default function Overview({ rows, query, mode }: { rows: Posting[]; query
     <div className="metrics">{cards.map(({ value, title, note, href }) => <Link className="metric" href={href} key={title}><span>{title}</span><strong>{number(value)}</strong><small>{note}</small><span className="arrow" aria-hidden="true">↗</span></Link>)}</div>
     <div className="dashboard-grid">
       <section className="panel"><div className="panel-heading"><div><h2>Demand over time</h2><p>New postings by month</p></div><span className="legend">● New postings</span></div>
-        {periods.length ? <div className="chart">{periods.map((month, i) => <Link href={url('/roles', query, { from: month + '-01', to: lastDay(month) })} key={month} className="column" aria-label={`${monthLabel(month)} ${month.slice(0,4)}, ${newCounts[i]} new postings`}><span>{newCounts[i]}</span><i style={{ height: `${newCounts[i] / Math.max(1, ...newCounts) * 145}px` }} /><small>{monthLabel(month)}</small></Link>)}</div> : <p>There are no published postings for this selection.</p>}
+        {periods.length ? <div className="chart">{periods.map((month, i) => <Link href={url('/roles', monthQuery(month))} key={month} className="column" aria-label={`${monthLabel(month)} ${month.slice(0,4)}, ${newCounts[i]} new postings`}><span>{newCounts[i]}</span><i style={{ height: `${newCounts[i] / Math.max(1, ...newCounts) * 145}px` }} /><small>{monthLabel(month)}</small></Link>)}</div> : <p>There are no published postings for this selection.</p>}
       </section>
       <section className="panel"><div className="panel-heading"><div><h2>Demand by canton</h2><p>Distinct postings per location</p></div></div>
         <div className="bars">{regions.slice(0, 6).map(([code, count]) => <Link href={url('/roles', query, { canton: code })} key={code}><span>{cantons[code] ?? code}</span><i><b style={{ width: `${count / regions[0][1] * 100}%` }} /></i><strong>{count}</strong></Link>)}</div>

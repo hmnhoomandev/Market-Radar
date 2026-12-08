@@ -75,3 +75,6 @@ CREATE TABLE IF NOT EXISTS radar_deliveries (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (digest_id,period)
 );
+ALTER TABLE radar_imports ADD COLUMN IF NOT EXISTS extracted_text text;
+ALTER TABLE radar_deliveries ADD COLUMN IF NOT EXISTS payload jsonb;
+ALTER TABLE radar_deliveries ADD COLUMN IF NOT EXISTS provider_id text;

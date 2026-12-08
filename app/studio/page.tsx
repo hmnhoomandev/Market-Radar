@@ -4,6 +4,8 @@ import { login, updateStudio } from './actions';
 import { editorEnabled, isEditor } from '../../lib/access';
 import { databaseEnabled } from '../../lib/db';
 import { importPreview, studioData, type Source } from '../../lib/records';
+import { feedEnabled } from '../../lib/feeds';
+import { extractionCapabilities } from '../../lib/extraction';
 import { fields } from '../../lib/imports';
 import { one, type Query } from '../../lib/analytics';
 
@@ -13,7 +15,7 @@ function SourceForm({ source }: { source?: Source }) {
       <label>Source name<input name="label" defaultValue={source?.label} maxLength={100} required /></label>
       <label>Dataset<select name="dataset" defaultValue={source?.dataset ?? 'demo'} disabled={!!source}><option value="demo">Demo</option><option value="real">Real</option></select></label>
       <label>Publication rights<select name="rights" defaultValue={source?.rights ?? 'private'}><option value="private">Review only</option><option value="approved">Approved for publication</option></select></label>
-      <label>Intake mode<select name="mode" defaultValue={source?.mode ?? 'upload'}><option value="upload">File upload</option><option value="reference">URL reference</option></select></label>
+      <label>Intake mode<select name="mode" defaultValue={source?.mode ?? 'upload'}><option value="upload">File upload</option><option value="reference">URL reference</option><option value="feed" disabled={!feedEnabled()}>Authorised structured feed</option></select></label>
       <label>HTTPS reference<input type="url" name="url" defaultValue={source?.url ?? ''} /></label>
       <label>Update cadence<select name="cadence" defaultValue={source?.cadence ?? 'manual'}><option value="manual">Manual</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
     </div><div className="actions"><label><input type="checkbox" name="enabled" defaultChecked={source?.enabled ?? true} /> Enabled</label><button>{source ? 'Update source' : 'Add source'}</button></div>
@@ -35,9 +37,9 @@ export default async function Studio({ searchParams }: { searchParams: Promise<Q
       <div className="actions studio-nav"><a href="#sources">Sources</a><a href="#import">Import</a><a href="#review">Review queue</a><a href="#history">Import history</a><Link href="/?dataset=real">Real dataset</Link></div>
       <section className="panel" id="sources"><h2>Source catalogue</h2>
         <details><summary>Add a source</summary><SourceForm /></details>
-        {data.sources.map(source => <details key={source.id}><summary>{source.label} · {source.dataset} · {source.enabled ? 'Enabled' : 'Disabled'} · {data.runs.find(run => run.source_id === source.id)?.status ?? 'No imports'}</summary><SourceForm source={source} /></details>)}
+        {data.sources.map(source => <details key={source.id}><summary>{source.label} · {source.dataset} · {source.enabled ? 'Enabled' : 'Disabled'} · {data.runs.find(run => run.source_id === source.id)?.status ?? 'No imports'}</summary><SourceForm source={source} />{source.mode === 'feed' && source.enabled && feedEnabled() && <form action={updateStudio}><input type="hidden" name="id" value={source.id} /><button name="action" value="refresh">Refresh feed for review</button></form>}</details>)}
       </section>
-      <section className="panel" id="import"><h2>Import wizard</h2><p>Structured data is parsed locally. PDF, DOCX and image uploads can be retained for review. OCR and external extraction are unavailable.</p>
+      <section className="panel" id="import"><h2>Import wizard</h2><p>Structured data is parsed locally. {extractionCapabilities().join(' · ')}. External AI extraction is unavailable.</p>
         <form action={updateStudio}><input type="hidden" name="action" value="upload" />
           <div className="field-grid source-form"><label>Source<select name="source" required defaultValue=""><option value="" disabled>Select an enabled source</option>{data.sources.filter(source => source.enabled).map(source => <option value={source.id} key={source.id}>{source.label} ({source.dataset})</option>)}</select></label>
           <label>File<input type="file" name="file" accept=".csv,.tsv,.xlsx,.json,.jsonl,.pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" /></label>
@@ -45,7 +47,7 @@ export default async function Studio({ searchParams }: { searchParams: Promise<Q
         </form>
       </section>
       {run && <section className="panel"><h2>{run.run.filename}</h2><p>{run.source.label} · {run.run.status} · {run.rows.length} input rows</p>
-        <a className="text-link" href={'/studio/asset?id=' + run.run.id}>Download private original</a>
+        {run.run.asset_key && <a className="text-link" href={'/studio/asset?id=' + run.run.id}>Download private original</a>}{run.run.extracted_text && <details><summary>Extracted text</summary><pre className="extracted">{run.run.extracted_text}</pre></details>}
         {run.run.status === 'mapping' && <form action={updateStudio} className="source-form"><input type="hidden" name="action" value="mapping" /><input type="hidden" name="id" value={run.run.id} />
           <div className="field-grid">{fields.map(field => <label key={field}>{field}<select name={field} defaultValue={run.run.mapping[field] ?? ''}><option value="">Unmapped</option>{run.headers.map(header => <option key={header}>{header}</option>)}</select></label>)}</div>
           <div className="actions"><label><input type="checkbox" name="template" /> Save source template</label><button>Update dry run</button></div>

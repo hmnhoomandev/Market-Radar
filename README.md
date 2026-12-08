@@ -21,10 +21,10 @@ Build with `npm ci` and `npm run build`, then serve using `npm start` behind HTT
 | Source | Requirement | Implementation | Verification status |
 | --- | --- | --- | --- |
 | Supplied specification | Market Overview, both discovery paths, filters and evidence | `/`, `/roles`, `/skills`, `/posting`, `/export` | Synthetic fixtures and analytics tests |
-| Supplied specification | Digests | `/digests`, `lib/digests.ts` | Local preview and idempotent test recording. Scheduled and provider delivery are pending |
-| Supplied specification | Employers, population statistics and regulation | `/employers`, `/policy` | Employer drill-down, manual editorial review and archive. Verified real population data pending |
+| Supplied specification | Digests | `/digests`, `lib/digests.ts` | Local preview, idempotent test recording and scheduler command. Live delivery unverified |
+| Supplied specification | Employers, population statistics and regulation | `/employers`, `/policy` | Employer drill-down, manual editorial review and archive. SEM population and protection-status references available as editor drafts |
 | Supplied specification | Sources and Data Studio | `/studio`, `lib/records.ts` | File mapping, corrections, archive, explicit publication, deduplication and source rights tested locally |
-| Supplied specification | Document intake | `lib/imports.ts`, private document library | PDF, DOCX and images retained as assets. OCR, document text extraction and AI provider pending |
+| Supplied specification | Document intake | `lib/imports.ts`, private document library | Originals retained privately. Optional local extractors configured separately. AI provider pending |
 | x28 and Jobfile | Real postings and publication rights | Source catalogue and mapping templates | Vendor formats, access and commercial terms pending |
 | Supporting materials | Project attachments, later Bettina notes, vendor correspondence | Confirmed decisions from supplied specification | Supporting materials unavailable in the initial workspace |
 
@@ -32,6 +32,12 @@ National counts count each canonical posting once. Canton counts can overlap. Th
 
 ## Extending intake
 
-Add a deterministic adapter to `parseFile` in `lib/imports.ts` that returns named cells and stable row or page references. Extend the multilingual aliases there or save a reusable mapping from the import preview. URLs are references stored on the source. Scheduled network refresh, OCR, external AI processing, full ESCO mapping, bulk revision tooling and background delivery are pending. The default deployment has no external assets, and the interface uses native scrolling and original CSS charts.
+Add a deterministic adapter to `parseFile` in `lib/imports.ts` that returns named cells and stable row or page references. Extend the multilingual aliases there or save a reusable mapping from the import preview. Authorised structured URLs can be refreshed manually. Scheduled network refresh, external AI processing, full ESCO mapping and bulk revision tooling are pending. The default deployment has no external assets, and the interface uses native scrolling and original CSS charts.
 
 The accessible [hackaton](https://github.com/ivanslavinskyi/hackaton) and [market_radar](https://github.com/markandrewc/market_radar) prototypes show separate backend and frontend starting points. This repository documents a single startup path and shared definitions for both discovery views. The 3Alumni repository was unavailable via public browsing. Layout references included [Huehaus](https://huehaus.design/) and [Lofty Lab](https://craftwork.design/product/lofty-lab). No reference artwork is included.
+
+For optional local extraction, set `PDFTOTEXT_PATH` to an installed Poppler `pdftotext` binary, `DOCX_TEXTUTIL_PATH` to macOS `/usr/bin/textutil`, and `TESSERACT_PATH` to an installed Tesseract binary with approved language packs. Set `OCR_LANGUAGES` to a Tesseract language expression such as `deu+fra+ita+eng`. Configure these only in the private editor environment. Extracted text is visible to editors alongside the original. Key-value text can enter the mapping workflow. Other readable documents remain available for manual review.
+
+An administrator can enable manual structured-feed refreshes through `AUTHORIZED_FEED_ORIGINS`, a comma-separated list of exact trusted public HTTPS origins. Only list vendor origins approved for this use. Select **Authorised structured feed** in Data Studio and provide a URL ending in a supported file extension. Refresh creates a new review run with the existing mapping template. Redirects are rejected. Leave the setting empty on public previews.
+
+Run `npm run digests:run` periodically using the deployment scheduler and a shared PostgreSQL database. The command records a local preview per completed week or month in the configured timezone. For a live synthetic test, securely configure `RESEND_API_KEY`, `DIGEST_FROM` using a verified sender, `DIGEST_APPROVED_RECIPIENT` and `DIGEST_BASE_URL`. The worker sends only to that configured address. Its status distinguishes provider acceptance from a local test. Run the worker in the same environment as the site so it can access digest settings.
