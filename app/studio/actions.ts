@@ -1,4 +1,5 @@
 'use server';
+import { saveRole } from '../../lib/roles';
 import { applyBatch, createBatch } from '../../lib/batch';
 import { redirect } from 'next/navigation';
 import { requireEditor, signIn, signOut } from '../../lib/access';
@@ -21,6 +22,10 @@ export async function updateStudio(form: FormData) {
   let target = '/studio';
   try {
     if (action === 'source') await saveSource(form);
+    else if (action === 'role-family') {
+      await saveRole(form);
+      target = '/studio#role-families';
+    }
     else if (action === 'extract-ai') {
       await extractRunWithAI(id);
       target = '/studio?run=' + encodeURIComponent(id);

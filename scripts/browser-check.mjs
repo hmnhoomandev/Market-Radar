@@ -71,6 +71,11 @@ try {
       assert.equal((await viewer.request.get(base + '/studio/asset?id=unknown')).status(),403);
       await viewer.goto(base + '/studio');
       await viewer.getByRole('heading', { name:'Viewer access' }).waitFor();
+      await viewer.goto(base + '/digests');
+      await viewer.getByRole('heading', { name:'Digest settings' }).waitFor();
+      await viewer.locator('input[name=label]').fill('Weekly fixture');
+      await viewer.getByRole('button', { name:'Save digest settings' }).click();
+      await viewer.getByRole('heading', { name:'Weekly fixture' }).waitFor();
     } finally { await viewer.close(); }
   }
   await page.goto(base);

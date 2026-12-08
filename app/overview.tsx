@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { cantons, families, monthLabel, months, number, referenceDate, type Posting } from '../lib/market';
+import { cantons, monthLabel, months, number, referenceDate, type Posting } from '../lib/market';
 import { filterPostings, groups, one, url, type Query } from '../lib/analytics';
 import { Filters } from './explorer';
 
@@ -13,7 +13,7 @@ function lastDay(month: string) {
   return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
 }
 
-export default function Overview({ rows, query, mode }: { rows: Posting[]; query: Query; mode: string }) {
+export default function Overview({ rows, query, mode, targetRoles }: { rows: Posting[]; query: Query; mode: string; targetRoles: string[] }) {
   const newQuery = { ...query, active: undefined };
   const matching = filterPostings(rows, newQuery);
   const monthQuery = (month: string) => {
@@ -35,7 +35,7 @@ export default function Overview({ rows, query, mode }: { rows: Posting[]; query
     { value: matching.length, title: 'New postings', note: 'First observed in selected period', href: url('/roles', newQuery) },
     { value: active, title: 'Active postings', note: 'Snapshot on ' + snapshot, href: url('/roles', query, { active: snapshot, from: undefined, to: undefined }) },
     { value: latest, title: 'New in latest month', note: latestMonth ?? 'No matching period', href: latestMonth ? url('/roles', monthQuery(latestMonth)) : url('/roles', newQuery) },
-    { value: new Set(matching.filter(row => families.includes(row.role)).map(row => row.role)).size, title: 'Tracked role families', note: 'With observed demand', href: url('/roles', newQuery) },
+    { value: new Set(matching.filter(row => targetRoles.includes(row.role)).map(row => row.role)).size, title: 'Tracked role families', note: 'With observed demand', href: url('/roles', newQuery) },
   ];
   return <>
     <div className="overview-hero">

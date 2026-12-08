@@ -9,6 +9,7 @@ import { changeRecord, createRun, importPreview, publishedPostings, saveSource, 
 import { digestChange, digestList } from '../lib/digests';
 import { digestWindow, scheduleDigests } from '../lib/delivery';
 import { applyBatch, createBatch, readBatch } from '../lib/batch';
+import { roleCatalog, saveRole } from '../lib/roles';
 import { readOriginal } from '../lib/assets';
 import { runFeedJobs } from '../lib/feed-jobs';
 import { checkStaff, disableStaff, readStaff, setStaff } from '../lib/staff';
@@ -83,11 +84,24 @@ test('persistent review preserves edits across reimport and keeps real records i
   const viewer = await checkStaff('VIEWER@example.invalid','synthetic-password-only');
   assert.equal(viewer?.role,'viewer');
   assert.equal(await readStaff(viewer!.id,String(viewer!.generation)),'viewer');
+  const personal = await digestChange(form({ label:'Personal', timezone:'Europe/Zurich', frequency:'monthly' }), viewer!.id);
+  assert.equal((await digestList(viewer!.id)).digests[0].id,personal);
+  assert.equal((await digestList()).digests.some(item => item.id === personal),false);
+  await digestChange(form({ id:personal, action:'pause' }));
+  assert.equal((await digestList(viewer!.id)).digests[0].paused,false);
+  await digestChange(form({ id:personal, action:'pause' }),viewer!.id);
+  assert.equal((await digestList(viewer!.id)).digests[0].paused,true);
   await setStaff('viewer@example.invalid','editor','new-synthetic-password');
   assert.equal(await readStaff(viewer!.id,String(viewer!.generation)),null);
   assert.equal((await checkStaff('viewer@example.invalid','new-synthetic-password'))?.role,'editor');
   await disableStaff('viewer@example.invalid');
   assert.equal(await checkStaff('viewer@example.invalid','new-synthetic-password'),null);
+
+  await saveRole(form({ name:'AI Engineer' }));
+  await saveRole(form({ name:'Financial Controller', enabled:'on' }));
+  const catalog = await roleCatalog();
+  assert.equal(catalog.find(item => item.name === 'AI Engineer')?.enabled,false);
+  assert.equal(catalog.find(item => item.name === 'Financial Controller')?.enabled,true);
 
   process.env.AUTHORIZED_FEED_ORIGINS = 'https://vendor.example.invalid';
   context.after(() => { delete process.env.AUTHORIZED_FEED_ORIGINS; });

@@ -107,3 +107,8 @@ CREATE TABLE IF NOT EXISTS radar_feed_jobs (
   UNIQUE(source_id,period)
 );
 ALTER TABLE radar_sources ADD COLUMN IF NOT EXISTS ai_allowed boolean NOT NULL DEFAULT false;
+ALTER TABLE radar_digests ADD COLUMN IF NOT EXISTS owner_id text REFERENCES radar_staff(id);
+CREATE TABLE IF NOT EXISTS radar_role_families (
+  name text PRIMARY KEY,
+  enabled boolean NOT NULL DEFAULT true
+);

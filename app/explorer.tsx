@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { roleCatalog } from '../lib/roles';
 import { distinct, filterPostings, groups, many, one, url, type Query } from '../lib/analytics';
-import { cantons, families, number, type Posting } from '../lib/market';
+import { cantons, number, type Posting } from '../lib/market';
 
 export function Filters({ path, query, rows }: { path: string; query: Query; rows: Posting[] }) {
   const fields: { key: string; label: string; options: [string, string][] }[] = [
@@ -35,9 +36,10 @@ export function ResultsTable({ rows, query }: { rows: Posting[]; query: Query })
   </section>;
 }
 
-export function Explorer({ path, query, rows }: { path: '/roles' | '/skills' | '/employers'; query: Query; rows: Posting[] }) {
+export async function Explorer({ path, query, rows }: { path: '/roles' | '/skills' | '/employers'; query: Query; rows: Posting[] }) {
   const results = filterPostings(rows, query);
   const isRole = path === '/roles';
+  const tracked = isRole ? (await roleCatalog()).filter(family => family.enabled).length : 0;
   const isSkill = path === '/skills';
   const title = isRole ? 'Role explorer' : isSkill ? 'Skill explorer' : 'Employers';
   const groupKey = isRole ? 'role' : isSkill ? 'skill' : 'employer';
@@ -50,7 +52,7 @@ export function Explorer({ path, query, rows }: { path: '/roles' | '/skills' | '
     <div className="hero"><div><p className="eyebrow">OBSERVED ONLINE DEMAND</p><h1>{title}<span>.</span></h1><p>{description}</p></div></div>
     <Filters key={url(path, query)} path={path} rows={rows} query={query} />
     <section className="panel"><h2>{selected || title}</h2><p>Count of distinct postings per {selected ? detailKey : groupKey}. Groups can overlap.</p>
-      {isRole && !selected && <p>{families.length} target families plus cross-industry roles.</p>}
+      {isRole && !selected && <p>{tracked} target families plus cross-industry roles.</p>}
       <div className="group-grid">{(selected ? details : groupResults).map(([name, count]) => <Link key={name} href={url(selected ? (isSkill ? '/roles' : '/skills') : path, query, { [selected ? detailKey : groupKey]: name, page: undefined })}><strong>{name}</strong><span>{number(count)}</span></Link>)}</div>
       {!results.length && <p>No results are available for this selection.</p>}
     </section>

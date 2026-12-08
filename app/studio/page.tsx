@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { roleCatalog } from '../../lib/roles';
 import { aiConfigured } from '../../lib/ai-extraction';
 import { batchFields, readBatch } from '../../lib/batch';
 import Shell from '../shell';
+import StudioDemo from './demo';
 import { login, logout, updateStudio } from './actions';
 import { editorEnabled, localSignInEnabled, staffRole } from '../../lib/access';
 import { databaseEnabled } from '../../lib/db';
@@ -32,14 +34,16 @@ export default async function Studio({ searchParams }: { searchParams: Promise<Q
   const page = Math.max(1, Math.min(10000, Number.parseInt(one(query, 'page'), 10) || 1));
   const data = access && databaseEnabled() ? await studioData(page) : null;
   const batch = data && one(query, 'batch') ? await readBatch(one(query, 'batch')) : null;
+  const familySettings = data ? await roleCatalog() : [];
   const run = data && one(query, 'run') ? await importPreview(one(query, 'run')) : null;
   return <Shell path="/studio"><div className="hero"><div><p className="eyebrow">EDITOR WORKSPACE</p><h1>Data Studio<span>.</span></h1><p>Manage sources, review imports and publish corrections.</p></div></div>
     {error && <p className="notice" role="alert">{error === 'sign-in' ? 'Sign-in failed.' : error}</p>}
     {role === 'viewer' && <section className="panel"><h2>Viewer access</h2><p>Data Studio requires the editor role.</p><Link href="/?dataset=real" className="text-link">Open the staff dashboard</Link></section>}
     {!role && <section className="panel"><h2>Editor sign-in</h2>{editorEnabled() ? <form action={login} className="actions"><label>Staff email <input type="email" name="email" autoComplete="username" required={!localSignInEnabled()} /></label><label>Password <input type="password" name="password" required autoComplete="current-password" /></label><button>Sign in</button></form> : <p>Editor access is unconfigured on this deployment. The demo analytics are available to viewers.</p>}</section>}
+    {!role && !editorEnabled() && <StudioDemo />}
     {access && !data && <section className="panel"><h2>Storage unavailable</h2><p>Configure PostgreSQL or enable the local development database.</p></section>}
     {data && <>
-      <div className="actions studio-nav"><a href="#sources">Sources</a><a href="#import">Import</a><a href="#review">Review queue</a><a href="#batch-edits">Batch edits</a><a href="#history">Import history</a><Link href="/?dataset=real">Real dataset</Link><form action={logout}><button>Sign out</button></form></div>
+      <div className="actions studio-nav"><a href="#sources">Sources</a><a href="#import">Import</a><a href="#review">Review queue</a><a href="#batch-edits">Batch edits</a><a href="#role-families">Role families</a><a href="#history">Import history</a><Link href="/?dataset=real">Real dataset</Link><form action={logout}><button>Sign out</button></form></div>
       <section className="panel" id="sources"><h2>Source catalogue</h2>
         <details><summary>Add a source</summary><SourceForm /></details>
         {data.sources.map(source => <details key={source.id}><summary>{source.label} · {source.dataset} · {source.enabled ? 'Enabled' : 'Disabled'} · {data.runs.find(run => run.source_id === source.id)?.status ?? 'No imports'}</summary><SourceForm source={source} />{source.mode === 'feed' && source.enabled && feedEnabled() && <form action={updateStudio}><input type="hidden" name="id" value={source.id} /><button name="action" value="refresh">Refresh feed for review</button></form>}</details>)}
@@ -96,6 +100,15 @@ export default async function Studio({ searchParams }: { searchParams: Promise<Q
           </table></div>
           {batch.state === 'preview' ? <form action={updateStudio} className="actions"><input type="hidden" name="id" value={batch.id} /><button name="action" value="batch-apply">Save corrections for review</button></form> : <p role="status">Corrections saved for review.</p>}
         </>}
+      </section>
+      <section className="panel" id="role-families">
+        <h2>Tracked role families</h2>
+        <p>Control the tracked-role total and the target list. Other occupations stay discoverable through skills.</p>
+        <form action={updateStudio} className="actions"><label>Role family <input name="name" maxLength={100} required /></label><input type="hidden" name="enabled" value="yes" /><button name="action" value="role-family">Add role family</button></form>
+        <div className="group-grid">{familySettings.map(family => <form action={updateStudio} className="actions" key={family.name}>
+          <input type="hidden" name="name" value={family.name} />{!family.enabled && <input type="hidden" name="enabled" value="yes" />}
+          <span>{family.name}</span><button name="action" value="role-family">{family.enabled ? 'Disable' : 'Enable'}</button>
+        </form>)}</div>
       </section>
       <section className="panel" id="history"><h2>Import history and document library</h2>{!data.runs.length && <p>No files have been imported.</p>}<div className="group-grid">{data.runs.map(item => <Link key={item.id} href={'/studio?run=' + item.id}><strong>{item.filename}</strong><span>{item.status} · {new Date(item.created_at).toISOString().slice(0, 10)}</span></Link>)}</div></section>
     </>}

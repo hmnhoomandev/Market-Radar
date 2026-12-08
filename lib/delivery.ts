@@ -17,16 +17,20 @@ export function digestWindow(at: Date, timezone: string, frequency: string) {
 type Payload = { from: string; to: string[]; subject: string; text: string };
 type Delivery = { status: string; payload: Payload | null; created_at: Date };
 const provider = () => {
-  const { RESEND_API_KEY, DIGEST_FROM, DIGEST_APPROVED_RECIPIENT, DIGEST_BASE_URL } = process.env;
-  return RESEND_API_KEY && DIGEST_FROM && DIGEST_APPROVED_RECIPIENT && DIGEST_BASE_URL
-    ? { key: RESEND_API_KEY, from: DIGEST_FROM, recipient: DIGEST_APPROVED_RECIPIENT, base: new URL(DIGEST_BASE_URL) } : null;
+  const { RESEND_API_KEY, DIGEST_FROM, DIGEST_APPROVED_RECIPIENT, DIGEST_APPROVED_RECIPIENTS, DIGEST_BASE_URL } = process.env;
+  const approved = new Set((DIGEST_APPROVED_RECIPIENTS ?? '').split(',').map(email => email.trim().toLowerCase()).filter(Boolean));
+  const fallback = DIGEST_APPROVED_RECIPIENT?.trim().toLowerCase();
+  if (fallback) approved.add(fallback);
+  return RESEND_API_KEY && DIGEST_FROM && approved.size && DIGEST_BASE_URL
+    ? { key: RESEND_API_KEY, from: DIGEST_FROM, approved, fallback, base: new URL(DIGEST_BASE_URL) } : null;
 };
 
 export async function scheduleDigests(at = new Date(), localOnly = false) {
   const email = localOnly ? null : provider();
   const db = await database();
   const rows = await publishedPostings('demo');
-  const subscriptions = (await db.query<Digest>('SELECT * FROM radar_digests WHERE NOT paused ORDER BY id')).rows;
+  const subscriptions = (await db.query<Digest & { recipient: string | null }>(`SELECT d.*,s.email AS recipient
+    FROM radar_digests d LEFT JOIN radar_staff s ON s.id=d.owner_id WHERE NOT d.paused AND (d.owner_id IS NULL OR s.enabled) ORDER BY d.id`)).rows;
   for (const digest of subscriptions) {
     const period = digestWindow(at,digest.timezone,digest.frequency);
     const query = { ...digest.selection, from: period.from, to: period.to, dataset: 'demo' };
@@ -35,17 +39,18 @@ export async function scheduleDigests(at = new Date(), localOnly = false) {
     const summary = [`Synthetic Market Radar summary · ${period.from} through ${period.to}`, `${preview.count} distinct new postings`,
       ...([['Roles', preview.roles], ['Skills', preview.skills], ['Sources', preview.sources]] as const).filter(([topic]) => topics.includes(topic)).map(([topic, groups]) => `${topic} · ${groups.map(([name,count]) => `${name} (${count})`).join(', ') || 'No matches'}`),
       email ? new URL(url('/roles',query),email.base).href : ''];
-    const payload = email ? { from: email.from, to: [email.recipient], subject: `Market Radar demo · ${digest.label}`, text: summary.join('\n\n') } : null;
+    const recipient = digest.owner_id ? digest.recipient : email?.fallback;
+    const payload = email && recipient && email.approved.has(recipient) ? { from: email.from, to: [recipient], subject: `Market Radar demo · ${digest.label}`, text: summary.join('\n\n') } : null;
     await db.query('INSERT INTO radar_deliveries(digest_id,period,status,payload) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',
       [digest.id,period.key,payload ? 'Pending' : 'Local scheduled preview',payload ? JSON.stringify(payload) : null]);
-    if (!email) continue;
+    if (!email || !payload) continue;
     const delivery = (await db.query<Delivery>('SELECT status,payload,created_at FROM radar_deliveries WHERE digest_id=$1 AND period=$2', [digest.id,period.key])).rows[0];
-    if (delivery.status !== 'Pending' || !delivery.payload || delivery.payload.to[0] !== email.recipient) continue;
+    if (delivery.status !== 'Pending' || !delivery.payload || delivery.payload.to[0] !== recipient) continue;
     if (at.getTime() - new Date(delivery.created_at).getTime() > 20 * 60 * 60 * 1000) {
       await db.query("UPDATE radar_deliveries SET status='Review delivery' WHERE digest_id=$1 AND period=$2 AND status='Pending'", [digest.id,period.key]);
       continue;
     }
-    const active = (await db.query<{ active: boolean }>('SELECT NOT paused AS active FROM radar_digests WHERE id=$1', [digest.id])).rows[0]?.active;
+    const active = (await db.query<{ active: boolean }>('SELECT NOT d.paused AND (d.owner_id IS NULL OR s.enabled) AS active FROM radar_digests d LEFT JOIN radar_staff s ON s.id=d.owner_id WHERE d.id=$1', [digest.id])).rows[0]?.active;
     if (!active) continue;
     try {
       const response = await fetch('https://api.resend.com/emails', {

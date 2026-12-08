@@ -817,3 +817,21 @@ td small,th small {
   font-size: 12px;
   font-weight: 700;
 }
+.studio-demo-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 14px;
+}
+.studio-demo .eyebrow {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  margin-bottom: 9px;
+}
+.studio-demo-workflow { background: var(--soft); }
+.studio-demo-workflow ol { margin: 12px 0; padding-inline-start: 20px; }
+.studio-demo-workflow li { padding-block: 3px; }
+@media (max-width: 650px) {
+  .studio-demo-grid { grid-template-columns: 1fr; }
+}

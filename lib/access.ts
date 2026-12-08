@@ -10,13 +10,18 @@ export const editorEnabled = () => configured() && databaseEnabled();
 export const localSignInEnabled = () => configured() && local();
 const signature = (payload: string) => createHmac('sha256', process.env.SESSION_SECRET ?? '').update(payload).digest('hex');
 
-export async function staffRole(): Promise<StaffRole | null> {
+export async function staffSession(): Promise<{ id: string; role: StaffRole } | null> {
   if (!editorEnabled()) return null;
   const [id, generation, expiry, token] = ((await cookies()).get('radar_session')?.value ?? '').split('.');
   const payload = [id,generation,expiry].join('.');
   if (!token || Number(expiry) <= Date.now() || !timingSafeEqual(hash(token), hash(signature(payload)))) return null;
-  if (id === 'local') return local() ? 'editor' : null;
-  return readStaff(id,generation);
+  if (id === 'local') return local() ? { id, role: 'editor' } : null;
+  const role = await readStaff(id,generation);
+  return role ? { id, role } : null;
+}
+
+export async function staffRole() {
+  return (await staffSession())?.role ?? null;
 }
 
 export async function isEditor() {
