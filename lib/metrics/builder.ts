@@ -2,6 +2,7 @@
 // universe as the Overview. A job counts once per group; in dimensions where a job can have several values
 // (cantons, skills, languages) it counts in each, so groups can add up to more than the total.
 
+import { csv } from '../csv';
 import type { Connection } from '../db';
 import { one, type Query } from '../query';
 import { addMonths, metricSource, OTHER_PROFESSIONAL } from './index';
@@ -222,14 +223,6 @@ export const builderQuery = (state: BuilderState): Query =>
 
 // CSV -----------------------------------------------------------------------------------------------------
 
-/** A CSV cell; text that a spreadsheet would run as a formula gets a leading apostrophe. */
-const cell = (value: string | number | null) => {
-  if (value === null) return '';
-  let text = String(value);
-  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
-const csv = (rows: (string | number | null)[][]) => rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 const ratio = (count: number, base: number) => (base > 0 ? Math.round(count / base * 1000) / 1000 : null);
 
 /** Every group of the current question, largest first (by month for a trend), with the shares the page shows. */

@@ -8,6 +8,7 @@ function navigation(staff: boolean): NavGroup[] {
   const market: NavGroup = { name: 'Market', items: [
     { label: 'Overview', href: '/', icon: 'overview' },
     { label: 'Builder', href: '/builder', icon: 'builder' },
+    { label: 'Jobs', href: '/jobs', icon: 'jobs' },
   ] };
   return staff ? [market, { name: 'Data', items: [{ label: 'Quality', href: '/quality', icon: 'quality' }] }] : [market];
 }

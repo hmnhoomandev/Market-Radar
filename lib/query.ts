@@ -22,3 +22,10 @@ export function url(path: string, query: Query, changes: Query = {}) {
   }
   return params.size ? path + '?' + params : path;
 }
+
+/** The parameters of a request URL, every value of each, as the pages receive them. */
+export function searchQuery(params: URLSearchParams): Query {
+  const query: Query = {};
+  for (const key of new Set(params.keys())) query[key] = params.getAll(key);
+  return query;
+}

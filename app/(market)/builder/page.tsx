@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import s from './builder.module.css';
-import { AutoSelect, CopyLink } from './controls';
+import { AutoSelect, CopyLink } from '../../components/controls';
 import { Bars, GroupedBars, GroupTable, HeatMap, TrendChart, TrendTable } from './charts';
 import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
@@ -12,6 +12,7 @@ import {
   type BuilderState, type BuilderTable, type BuilderTrend, type BuilderView,
 } from '../../../lib/metrics/builder';
 import { metricSource, type Source } from '../../../lib/metrics';
+import { JOBS_PATH } from '../../../lib/metrics/jobs';
 import { SourceLine } from '../panels';
 
 /** Ready-made questions: each is only a URL, so the result can be changed further from the controls. */
@@ -71,6 +72,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
               <p>{subtitle(state, table, trend)}</p>
             </div>
             <div className={s.actions}>
+              <Link className="button quiet" href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show the jobs</Link>
               <a className="button quiet" href={exportHref} download>Download CSV</a>
               <CopyLink />
             </div>

@@ -1,0 +1,392 @@
+/* Jobs: the list of postings beside the selected one (mockup "jobs"), and the posting page. */
+
+/* Filter row --------------------------------------------------------------------------------------------- */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 8px 4px 11px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.chip small {
+  color: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: .8;
+}
+.chip i {
+  font-style: normal;
+  opacity: .75;
+}
+.chip:hover {
+  background: var(--accent-dark);
+}
+.toggle {
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+.clear {
+  font-size: 12.5px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.none {
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.barEnd {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.barEnd form {
+  margin: 0;
+}
+.barEnd select {
+  padding: 6px 28px 6px 10px;
+  font-size: 13px;
+}
+.barEnd :is(a, button) {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+/* List and detail side by side ----------------------------------------------------------------------- */
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 16px;
+  align-items: start;
+}
+.list {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.listHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.listHead b {
+  color: var(--ink);
+  font-size: 14px;
+}
+.jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.job:hover {
+  background: #fbf6ef;
+}
+.job[aria-current='true'] {
+  background: var(--soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.title {
+  font-weight: 650;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.date {
+  font-size: 12px;
+  color: var(--faint);
+  text-align: end;
+  white-space: nowrap;
+}
+.meta {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.tags {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+.pill {
+  font-size: 11.5px;
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: #efe9e0;
+  color: var(--muted);
+  font-weight: 600;
+}
+.pill[data-kind='role'] {
+  background: var(--soft);
+  color: var(--accent-dark);
+}
+.pill[data-kind='entry'] {
+  background: var(--real-bg);
+  color: var(--real-ink);
+}
+.pill[data-kind='stale'] {
+  background: var(--demo-bg);
+  color: var(--demo-ink);
+}
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.pager nav {
+  display: flex;
+  gap: 6px;
+}
+.pager :is(a, span[aria-disabled]) {
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+.pager span[aria-disabled] {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  color: var(--faint);
+}
+.empty {
+  padding: 22px 16px;
+  color: var(--muted);
+}
+.back {
+  display: none;
+}
+
+/* One posting ------------------------------------------------------------------------------------------ */
+
+.detail {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(16px, 2vw, 24px);
+  min-width: 0;
+}
+.split .detail {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.detailHead {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+}
+.detailHead h2 {
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+.detailHead > a {
+  margin-left: auto;
+  flex: none;
+  font-size: 12.5px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.who {
+  color: var(--muted);
+  margin: 4px 0 14px;
+  font-size: 13.5px;
+}
+.who a {
+  color: var(--accent);
+  font-weight: 600;
+}
+.excluded {
+  margin-bottom: 14px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.facts > dt,
+.facts > dd {
+  margin: 0;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+.facts > dt {
+  color: var(--muted);
+  font-weight: 600;
+  padding-right: 10px;
+}
+.facts b {
+  font-weight: 650;
+}
+.unknown {
+  color: var(--faint);
+}
+.src {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-left: 6px;
+  vertical-align: 1px;
+  background: #efe9e0;
+  color: var(--muted);
+}
+.src[data-origin='ai'] {
+  background: #ece5f3;
+  color: #5b3a86;
+}
+.src[data-origin='x28'] {
+  background: #e3ecf3;
+  color: #2c5578;
+}
+.src[data-origin='agree'] {
+  background: var(--real-bg);
+  color: var(--real-ink);
+}
+.src[data-origin='manual'] {
+  background: var(--soft);
+  color: var(--accent-dark);
+}
+.quote,
+.note {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.quote {
+  font-style: italic;
+  border-left: 2px solid #d8cfc3;
+  padding-left: 8px;
+}
+.detail h3 {
+  margin: 18px 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--faint);
+}
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.skill {
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: #fff;
+}
+.skill[data-required='true'] {
+  border-color: #d9a9b5;
+  background: var(--soft);
+}
+.implied {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.foot {
+  margin-top: 16px;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+/* The posting page: one column, a back link above. */
+.page {
+  max-width: 860px;
+}
+.crumb {
+  display: inline-block;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+@media (max-width: 1000px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split .detail {
+    position: static;
+    max-height: none;
+  }
+  /* One column: the list, or the posting someone opened, with a way back. */
+  .split[data-picked='false'] .detail,
+  .split[data-picked='true'] .list {
+    display: none;
+  }
+  .split[data-picked='true'] .back {
+    display: inline-block;
+    font-size: 13px;
+    color: var(--accent);
+  }
+  .barEnd {
+    margin-left: 0;
+  }
+}
+@media (max-width: 560px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .facts > dt {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .detailHead {
+    flex-direction: column;
+  }
+  .detailHead > a {
+    margin-left: 0;
+  }
+}

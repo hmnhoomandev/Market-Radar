@@ -2,8 +2,9 @@ import Link from 'next/link';
 import s from './overview.module.css';
 import { currentDataset } from '../../lib/data/dataset';
 import { number } from '../../lib/format';
-import type { Query } from '../../lib/query';
+import { url, type Query } from '../../lib/query';
 import { allMetrics } from '../../lib/metrics';
+import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
 import { clearHref, explorerHref, filterChips, OVERVIEW_PATH, type Chip } from '../../lib/metrics/explorer';
 import {
@@ -74,7 +75,8 @@ function FilterBar({ filter, metrics, chips }: { filter: Filter; metrics: Metric
       </form>
       {toggles.map(toggle => <Link key={toggle.label} className={s.toggle} href={toggle.href} {...linkProps} data-on={String(toggle.on)}
         title={toggle.title}><i aria-hidden="true" />{toggle.label}<span className={s.srOnly}>{toggle.on ? ' (on)' : ' (off)'}</span></Link>)}
-      <span className={s.selection}><b>{number(metrics.postings.data.total)}</b> IT jobs in this selection</span>
+      <span className={s.selection}><b>{number(metrics.postings.data.total)}</b> IT jobs in this selection
+        {metrics.postings.data.total > 0 && <Link className={s.showJobs} href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show these jobs →</Link>}</span>
     </div>
     <div className={s.chips}>
       {chips.length ? <>

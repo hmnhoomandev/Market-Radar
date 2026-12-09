@@ -126,6 +126,13 @@
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
+.showJobs {
+  margin-inline-start: 10px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -146,6 +153,7 @@
   color: #fff;
 }
 .chip small {
+  color: inherit;
   font-size: 11px;
   opacity: .8;
 }
