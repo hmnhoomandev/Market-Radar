@@ -5,7 +5,10 @@ import { AppFrame, type NavGroup } from './sidebar';
 
 /** The pages in the sidebar. The Data group is for signed-in staff only. */
 function navigation(staff: boolean): NavGroup[] {
-  const market: NavGroup = { name: 'Market', items: [{ label: 'Overview', href: '/', icon: 'overview' }] };
+  const market: NavGroup = { name: 'Market', items: [
+    { label: 'Overview', href: '/', icon: 'overview' },
+    { label: 'Builder', href: '/builder', icon: 'builder' },
+  ] };
   return staff ? [market, { name: 'Data', items: [{ label: 'Quality', href: '/quality', icon: 'quality' }] }] : [market];
 }
 

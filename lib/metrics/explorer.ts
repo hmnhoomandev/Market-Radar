@@ -1,5 +1,5 @@
 import type { Connection } from '../db';
-import { url } from '../query';
+import { url, type Query } from '../query';
 import { emptyFilter, filterQuery, type EducationBucket, type ExperienceBucket, type Filter } from './filter';
 
 /** Helpers for the Overview dashboard: links that change the filter, and labels for the active-filter chips. */
@@ -22,12 +22,17 @@ const copy = (filter: Filter): Filter => ({
   dropped: [],
 });
 
-/** The explorer URL for the filter after `change`; the current filter is not modified. */
-export function explorerHref(filter: Filter, change: (next: Filter) => void = () => {}) {
+export type FilterChange = (next: Filter) => void;
+
+/** A page URL for the filter after `change`, with the page's own parameters; the current filter is not modified. */
+export function filterHref(path: string, filter: Filter, change: FilterChange = () => {}, extra: Query = {}) {
   const next = copy(filter);
   change(next);
-  return url(OVERVIEW_PATH, filterQuery(next));
+  return url(path, { ...filterQuery(next), ...extra });
 }
+
+/** The Overview URL for the filter after `change`. */
+export const explorerHref = (filter: Filter, change: FilterChange = () => {}) => filterHref(OVERVIEW_PATH, filter, change);
 
 export const toggled = <T extends string>(list: T[], value: T) => (list.includes(value) ? list.filter(item => item !== value) : [...list, value]);
 
@@ -57,8 +62,8 @@ export const clearHref = (filter: Filter) => explorerHref(filter, next => {
 
 export type Chip = { label: string; group: string; href: string };
 
-/** One removable chip per active filter value, labelled from the reference tables. */
-export async function filterChips(db: Connection, filter: Filter): Promise<Chip[]> {
+/** One removable chip per active filter value, labelled from the reference tables; `href` builds the removal links. */
+export async function filterChips(db: Connection, filter: Filter, href: (change: FilterChange) => string = change => explorerHref(filter, change)): Promise<Chip[]> {
   const lookup = async (sql: string, ids: string[]) => ids.length
     ? new Map((await db.query<{ id: string; label: string }>(sql, [ids])).rows.map(row => [row.id, row.label]))
     : new Map<string, string>();
@@ -87,10 +92,12 @@ export async function filterChips(db: Connection, filter: Filter): Promise<Chip[
   const chips: Chip[] = [];
   if (filter.from || filter.to) {
     const label = filter.from === filter.to ? filter.from! : `${filter.from ?? '…'} – ${filter.to ?? '…'}`;
-    chips.push({ group: 'Created', label, href: explorerHref(filter, next => { next.from = null; next.to = null; }) });
+    chips.push({ group: 'Created', label, href: href(next => { next.from = null; next.to = null; }) });
   }
   for (const key of listKeys) {
-    for (const value of filter[key]) chips.push({ group: groups[key], label: labels[key].get(value) ?? value, href: toggleHref(filter, key, value) });
+    for (const value of filter[key]) {
+      chips.push({ group: groups[key], label: labels[key].get(value) ?? value, href: href(next => { (next[key] as string[]) = toggled(next[key] as string[], value); }) });
+    }
   }
   return chips;
 }
