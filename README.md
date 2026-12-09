@@ -57,3 +57,19 @@ Schedule `npm run feeds:run` on the deployment worker using shared PostgreSQL. W
 To enable the optional AI adapter, supply `RADAR_OPENAI_API_KEY` and `RADAR_OPENAI_MODEL` in the private environment. Select **External AI processing authorised** only for sources whose rights permit that processing. An editor explicitly selects readable text for extraction. It returns draft posting candidates with source offsets and keeps the original available for review. Structured spreadsheets and JSON continue through deterministic parsing first. Provider tests use a simulated response.
 
 Data Studio also lets editors add and enable or disable tracked role families. These choices control the overview’s tracked-role count. Other occupations remain discoverable. Staff viewers and editors can manage their own digest settings. A staff member cannot read or change another account’s preferences.
+
+## x28 MVP skeleton (`feature/mvp-skeleton`)
+
+A first pipeline on the x28 test sample, kept beside the demo pages above without changing them. The plan is `docs/mvp-plan.md`; the tables and field rules are in `docs/data-model.md`; the ten metrics are defined in `docs/metrics.md`; `docs/demo.md` is a 15-minute walk-through.
+
+**Setup.** In `.env.local` set `LOCAL_DATABASE=1`, `EDITOR_PASSWORD` and `SESSION_SECRET` as above. For AI steps add `OPENROUTER_API_KEY`; it stays in `.env.local` only. Put the x28 file in `vendor-data/x28/`, which Git ignores: x28 data is never committed. The local database (PGlite) serves one process at a time, so stop `npm run dev` before running a command below.
+
+| Step | Command | What it does |
+| --- | --- | --- |
+| Reference data | `npm run taxonomy -- sync esco`, `sync catalogues`, `status` | ESCO occupations and skills in DE, FR, IT and EN (about 30 minutes), then our catalogues from `config/*.csv` |
+| Load and clean | `npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD]` | Raw layer, personal data removed from texts, agencies, duplicates and flags; re-running adds nothing |
+| Tag mapping | `npm run pipeline -- map x28 [--no-ai]`, `coverage`, `review x28 <file>` | x28 tags to ESCO and our catalogues; reviewed rows live in `config/x28-tag-map.csv` |
+| AI enrichment | `npm run pipeline -- enrich x28 [--model M] [--limit N] [--no-apply]`, `models` | One answer per text through OpenRouter (no data retention), checked in code, cached; `models` compares models |
+| Evaluation | `npm run evaluate` | Accuracy of the AI and of x28 against the spot check on `/review` |
+
+Prefix each command with `LOCAL_DATABASE=1` when it is not already in `.env.local`. Pages for signed-in staff: `/quality` (reference data, runs, exclusions, mapping coverage, AI agreement, spot-check accuracy, open issues), `/review` (the spot check, editors only) and `/explorer` (the ten metrics with cross-filtering; the filter lives in the URL).

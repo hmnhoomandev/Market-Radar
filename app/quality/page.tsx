@@ -5,7 +5,7 @@ import { database, databaseEnabled } from '../../lib/db';
 import { one, type Query } from '../../lib/analytics';
 import { number } from '../../lib/market';
 import { recentRuns } from '../../lib/pipeline/runs';
-import { enrichmentStatus, jobSummary, tagCoverage, type EnrichmentStatus, type JobSummary, type TagCoverage, type TagCoverageEntry } from '../../lib/pipeline/status';
+import { enrichmentStatus, jobSummary, openIssues, tagCoverage, type EnrichmentStatus, type JobSummary, type OpenIssues, type TagCoverage, type TagCoverageEntry } from '../../lib/pipeline/status';
 import { evaluateSpotChecks, type Evaluation, type ListScore, type ValueScore } from '../../lib/pipeline/evaluate';
 import { taxonomyStatus } from '../../lib/taxonomy/status';
 import { syncReferenceData } from './actions';
@@ -24,7 +24,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const error = one(query, 'error');
   const done = one(query, 'done');
   const data = role && databaseEnabled()
-    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), tags: await tagCoverage(db), enrichment: await enrichmentStatus(db), evaluation: await evaluateSpotChecks(db) }))
+    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), tags: await tagCoverage(db), enrichment: await enrichmentStatus(db), evaluation: await evaluateSpotChecks(db), issues: await openIssues(db) }))
     : null;
   const counts = data?.status.counts;
   const esco = data?.status.versions.find(version => version.source === 'esco');
@@ -81,6 +81,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
       {data.jobs.jobs > 0 && <TagMappingPanel coverage={data.tags} run={data.runs.find(run => run.kind === 'map' && run.source === 'x28' && run.status === 'ok')} />}
       {data.jobs.jobs > 0 && <EnrichmentPanel status={data.enrichment} />}
       {data.jobs.jobs > 0 && <SpotCheckPanel evaluation={data.evaluation} />}
+      {data.jobs.jobs > 0 && <IssuesPanel issues={data.issues} />}
       <section className="panel"><h2>Pipeline runs</h2>
         {data.runs.length ? <div className="table-scroll"><table><thead><tr><th>Kind</th><th>Source</th><th>Status</th><th>Started</th><th>Finished</th><th>Warnings</th></tr></thead><tbody>
           {data.runs.map(run => <tr key={run.id}><td>{run.kind}</td><td>{run.source}</td>
@@ -242,6 +243,30 @@ const scoredFields: Record<string, string> = {
   is_it: 'IT job', role_family: 'Role family', entry_level: 'Entry level', experience_min_years: 'Years of experience', education_level: 'Education',
   remote: 'Remote work', skills: 'Technical skills', soft_skills: 'Soft skills', languages: 'Spoken languages',
 };
+
+const issueKinds: Record<string, string> = {
+  conflict: 'x28 and the AI disagree; the resolved value follows data-model §4',
+  consistency: 'values of one job contradict each other, e.g. entry level with 3+ years of experience',
+  invalid_ai: 'an AI value failed a code check and was dropped',
+  unmapped_tag: 'an x28 tag in 3 or more jobs has no concept yet',
+};
+const shown = (value: unknown) => (value === null || value === undefined ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value));
+
+function IssuesPanel({ issues }: { issues: OpenIssues }) {
+  const total = issues.byKind.reduce((sum, row) => sum + row.count, 0);
+  if (!total) return <section className="panel"><h2>Open issues</h2><p>No open issues.</p></section>;
+  return <section className="panel"><h2>Open issues</h2>
+    <p>{number(total)} open issues, by kind and field. They are reported, not fixed automatically: a reviewer decides through the spot check, a reviewed mapping row or a correction.</p>
+    <div className="table-scroll"><table><thead><tr><th>Kind</th><th>Field</th><th>Open</th><th>Meaning</th></tr></thead><tbody>
+      {issues.byKind.map(row => <tr key={`${row.kind}-${row.field}`}><td>{row.kind}</td><td>{row.field ?? '—'}</td><td>{number(row.count)}</td><td>{issueKinds[row.kind] ?? ''}</td></tr>)}
+    </tbody></table></div>
+    {issues.examples.length > 0 && <details><summary>Latest {issues.examples.length} issues about jobs</summary>
+      <div className="table-scroll"><table><thead><tr><th>Job</th><th>Kind</th><th>Field</th><th>x28</th><th>AI</th><th>Resolved</th></tr></thead><tbody>
+        {issues.examples.map((row, index) => <tr key={index}><td>{row.title ?? row.job_id ?? '—'}<small>{row.job_id}</small></td><td>{row.kind}</td><td>{row.field ?? '—'}</td>
+          <td>{shown(row.detail.x28)}</td><td>{shown(row.detail.ai)}</td><td>{shown(row.detail.resolved)}</td></tr>)}
+      </tbody></table></div></details>}
+  </section>;
+}
 
 function SpotCheckPanel({ evaluation }: { evaluation: Evaluation }) {
   if (!evaluation.reviewed_jobs) {

@@ -181,3 +181,21 @@ export async function enrichmentStatus(db: Connection): Promise<EnrichmentStatus
     unknown_terms: unknown,
   };
 }
+
+export type OpenIssues = {
+  byKind: { kind: string; field: string | null; count: number }[];
+  examples: { job_id: string | null; title: string | null; kind: string; field: string | null; detail: Record<string, unknown> }[];
+};
+
+/** Open issues by kind and field, with the latest examples (docs/metrics.md §3). */
+export async function openIssues(db: Connection, limit = 15): Promise<OpenIssues> {
+  const byKind = (await db.query<{ kind: string; field: string | null; count: number }>(
+    // An unmapped_tag issue names its tag in `field`: those are counted in one row.
+    `SELECT kind, field, count(*)::int AS count
+     FROM (SELECT kind, CASE WHEN kind = 'unmapped_tag' THEN NULL ELSE field END AS field FROM radar_issues WHERE status = 'open') i
+     GROUP BY kind, field ORDER BY count(*) DESC, kind, field`)).rows;
+  const examples = (await db.query<OpenIssues['examples'][number]>(
+    `SELECT i.job_id, j.title, i.kind, i.field, i.detail FROM radar_issues i LEFT JOIN radar_jobs j ON j.id = i.job_id
+     WHERE i.status = 'open' AND i.kind <> 'unmapped_tag' ORDER BY i.created_at DESC, i.id DESC LIMIT $1`, [limit])).rows;
+  return { byKind, examples };
+}
