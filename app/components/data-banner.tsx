@@ -1,17 +1,13 @@
 import Link from 'next/link';
 import { datasetSummary } from '../../lib/data/dataset';
-import { number } from '../../lib/format';
-
-const day = (value: string | null) => (value
-  ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z'))
-  : 'unknown date');
+import { dayLabel, number } from '../../lib/format';
 
 /** The strip above every market page that says which data it shows (docs/restructure-plan.md R4). */
 export async function DataBanner() {
   const { kind, jobs, asOf } = await datasetSummary();
   if (kind === 'real') return <div className="databar" data-kind="real" role="note">
     <span className="dot" aria-hidden="true" />
-    <span><b>Real data.</b> x28 sample of Swiss job postings{jobs !== null && <> · {number(jobs)} IT postings</>} · as of {day(asOf)}.</span>
+    <span><b>Real data.</b> x28 sample of Swiss job postings{jobs !== null && <> · {number(jobs)} IT postings</>} · as of {dayLabel(asOf)}.</span>
     <span className="aside"><Link href="/quality">How it was cleaned</Link></span>
   </div>;
   return <div className="databar" data-kind="demo" role="note">

@@ -1,12 +1,15 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
+import s from './quality.module.css';
 import { staffRole } from '../../../lib/access';
 import { database, databaseEnabled } from '../../../lib/db';
 import { one, type Query } from '../../../lib/query';
-import { number } from '../../../lib/format';
+import { dayLabel, number } from '../../../lib/format';
 import { recentRuns } from '../../../lib/pipeline/runs';
 import { enrichmentStatus, jobSummary, openIssues, tagCoverage, type EnrichmentStatus, type JobSummary, type OpenIssues, type TagCoverage, type TagCoverageEntry } from '../../../lib/pipeline/status';
 import { evaluateSpotChecks, type Evaluation, type ListScore, type ValueScore } from '../../../lib/pipeline/evaluate';
 import { taxonomyStatus } from '../../../lib/taxonomy/status';
+import { jobPath } from '../../../lib/metrics/jobs';
 import { syncReferenceData } from './actions';
 
 const when = (value: Date | string | null) => value
@@ -31,14 +34,23 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const escoRunning = data?.runs.some(run => run.kind === 'sync' && run.source === 'esco' && run.status === 'running' && !run.abandoned);
 
   return <><div className="page-head"><div><h1>Data quality<span>.</span></h1>
-    <p>How the market data is built and how far to trust it: reference data, the x28 sample, tag mapping, AI enrichment, spot-check accuracy and pipeline runs.</p></div></div>
+    <p>What came in, what counts, and how far to trust it. The summary first; open a section for its details.</p></div>
+    {role && <div className="head-aside"><Link className="button" href="/review">Check postings</Link></div>}</div>
     {error && <p className="notice" role="alert">{error}</p>}
     {done === 'catalogues' && <p className="notice" role="status">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
     {!role && <section className="panel"><h2>Staff access</h2><p>This page is for signed-in staff.</p><Link className="text-link" href="/signin">Sign in</Link></section>}
     {role && !data && <section className="panel"><h2>Storage unavailable</h2><p>Configure PostgreSQL or enable the local development database.</p></section>}
     {data && counts && <>
-      <section className="panel"><h2>Reference data</h2>
+      {data.jobs.jobs > 0 ? <Summary {...data} /> : <section className="panel"><h2>No postings yet</h2>
+        <p>Load the x28 sample first: <code>npm run pipeline -- ingest x28 vendor-data/x28/&lt;file&gt;.json</code>, with the web server stopped.</p></section>}
+      <h2 className={s.sections}>Details</h2>
+      <X28Panel jobs={data.jobs} ingest={data.runs.find(run => run.kind === 'ingest' && run.source === 'x28' && run.status === 'ok')} />
+      {data.jobs.jobs > 0 && <TagMappingPanel coverage={data.tags} run={data.runs.find(run => run.kind === 'map' && run.source === 'x28' && run.status === 'ok')} />}
+      {data.jobs.jobs > 0 && <EnrichmentPanel status={data.enrichment} />}
+      {data.jobs.jobs > 0 && <SpotCheckPanel evaluation={data.evaluation} />}
+      {data.jobs.jobs > 0 && <IssuesPanel issues={data.issues} />}
+      <Fold title="Reference data" open={Boolean(error || done)} note={`${esco?.version ?? 'ESCO not synced'} · ${number(counts.tech_tools)} tools and ${number(counts.soft_skills)} soft skills in our catalogues`}>
         <div className="metrics">
           {([['ESCO occupations', counts.occupations, `${number(counts.isco_groups)} ISCO groups`],
             ['ESCO skills', counts.esco_skills, `${number(counts.esco_hard)} hard · ${number(counts.esco_soft)} soft · ${number(counts.esco_language)} language`],
@@ -68,26 +80,21 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
           <button name="target" value="esco" disabled={escoRunning}>{escoRunning ? 'ESCO sync running…' : 'Sync ESCO (about 30 min, in the background)'}</button>
         </form>}
         <p className="footnote">The dependable path for a full ESCO sync is <code>npm run taxonomy -- sync esco</code>, then <code>npm run taxonomy -- sync catalogues</code>. With the embedded database, stop the web server first.</p>
-      </section>
-      <section className="panel"><h2>Role families</h2>
+      </Fold>
+      <Fold title="Role families" note={`${number(counts.role_families)} families · ${number(counts.role_family_members)} ESCO members listed`}>
         <p>ESCO occupations in each family: an occupation listed in <code>config/role-family-members.csv</code>, otherwise the longest listed ISCO prefix of its code, otherwise Non-IT. A family that <em>refines</em> others has few or no ESCO occupations of its own: jobs reach it when the AI names it and x28 names a family it refines.</p>
         <div className="table-scroll"><table><thead><tr><th>Family</th><th>IT</th><th>ESCO occupations</th><th>Refines</th></tr></thead><tbody>
           {data.status.families.map(family => <tr key={family.id}><td>{family.label_en}</td><td>{family.is_it ? 'yes' : 'no'}</td><td>{number(family.occupations)}</td>
             <td>{family.refines.map(id => data.status.families.find(other => other.id === id)?.label_en ?? id).join(', ') || '—'}</td></tr>)}
         </tbody></table></div>
-      </section>
-      <X28Panel jobs={data.jobs} ingest={data.runs.find(run => run.kind === 'ingest' && run.source === 'x28' && run.status === 'ok')} />
-      {data.jobs.jobs > 0 && <TagMappingPanel coverage={data.tags} run={data.runs.find(run => run.kind === 'map' && run.source === 'x28' && run.status === 'ok')} />}
-      {data.jobs.jobs > 0 && <EnrichmentPanel status={data.enrichment} />}
-      {data.jobs.jobs > 0 && <SpotCheckPanel evaluation={data.evaluation} />}
-      {data.jobs.jobs > 0 && <IssuesPanel issues={data.issues} />}
-      <section className="panel"><h2>Pipeline runs</h2>
+      </Fold>
+      <Fold title="Pipeline runs" note={data.runs[0] ? `latest: ${data.runs[0].kind} ${data.runs[0].source}, ${data.runs[0].abandoned ? 'abandoned' : data.runs[0].status}, ${when(data.runs[0].finished_at ?? data.runs[0].started_at)}` : 'none yet'}>
         {data.runs.length ? <div className="table-scroll"><table><thead><tr><th>Kind</th><th>Source</th><th>Status</th><th>Started</th><th>Finished</th><th>Warnings</th></tr></thead><tbody>
           {data.runs.map(run => <tr key={run.id}><td>{run.kind}</td><td>{run.source}</td>
             <td>{run.abandoned ? 'abandoned' : run.status}{run.status === 'running' && !run.abandoned && progress(run.stats) ? ` · ${progress(run.stats)}` : ''}</td>
             <td>{when(run.started_at)}</td><td>{when(run.finished_at)}</td><td>{number(run.warnings.length)}</td></tr>)}
         </tbody></table></div> : <p>No pipeline runs yet.</p>}
-      </section>
+      </Fold>
     </>}
   </>;
 }
@@ -100,11 +107,11 @@ type IngestStats = {
 };
 
 function X28Panel({ jobs, ingest }: { jobs: JobSummary; ingest?: { input: string | null; finished_at: Date | null; stats: Record<string, unknown>; warnings: unknown[] } }) {
-  if (!jobs.jobs) return <section className="panel"><h2>x28 test sample</h2><p>No x28 postings loaded yet. Run <code>npm run pipeline -- ingest x28 vendor-data/x28/&lt;file&gt;.json</code> with the web server stopped.</p></section>;
+  if (!jobs.jobs) return <Fold title="x28 test sample" note="nothing loaded yet"><p>No x28 postings loaded yet. Run <code>npm run pipeline -- ingest x28 vendor-data/x28/&lt;file&gt;.json</code> with the web server stopped.</p></Fold>;
   const stats = (ingest?.stats ?? {}) as IngestStats;
   const share = (value: number) => `${Math.round((100 * value) / jobs.jobs)}%`;
-  return <section className="panel"><h2>x28 test sample</h2>
-    <p>Postings as loaded and cleaned (plan step 4), as of {jobs.as_of ?? '—'}. The sample is 200 junior-filtered and 157 general postings, so its shares say nothing about the real market.</p>
+  return <Fold title="x28 test sample" note={`${number(jobs.jobs)} loaded · ${number(jobs.universe)} counted · as of ${dayLabel(jobs.as_of)}`}>
+    <p>Postings as loaded and cleaned (plan step 4), as of {dayLabel(jobs.as_of)}. The sample is 200 junior-filtered and 157 general postings, so its shares say nothing about the real market.</p>
     <div className="metrics">
       {([['Jobs loaded', jobs.jobs, `${number(jobs.universe)} in the universe: not deleted, not a duplicate, IT`],
         ['Through agencies', jobs.via_agency.total, `${number(jobs.via_agency.x28_flag)} x28 flag · ${number(jobs.via_agency.agency_list)} agency list · ${number(jobs.via_agency.phrase)} client phrase`],
@@ -132,7 +139,7 @@ function X28Panel({ jobs, ingest }: { jobs: JobSummary; ingest?: { input: string
       {ingest.warnings.length ? ` ${number(ingest.warnings.length)} warnings.` : ''}</p>}
     {ingest && ingest.warnings.length > 0 && <details><summary>Ingest warnings ({ingest.warnings.length})</summary><ul>
       {(ingest.warnings as string[]).slice(0, 100).map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
-  </section>;
+  </Fold>;
 }
 
 const typeNames: Record<string, string> = { JOB: 'JOB → occupation', SKILL: 'SKILL → skill', JOB_EXPERIENCE: 'JOB_EXPERIENCE → skill' };
@@ -147,7 +154,7 @@ function TagMappingPanel({ coverage, run }: { coverage: TagCoverage; run?: { fin
     .sort((a, b) => b.jobs - a.jobs).slice(0, 12);
   const uncertain = coverage.types.flatMap(type => type.top_uncertain.map(entry => ({ ...entry, type: type.tag_type })))
     .sort((a, b) => b.jobs - a.jobs).slice(0, 12);
-  return <section className="panel"><h2>x28 tag mapping</h2>
+  return <Fold title="x28 tag mapping" note={`${tagShare(coverage)} of tag uses mapped · ${number(coverage.jobs_with_occupation)} of ${number(coverage.jobs)} jobs with an occupation`}>
     <p>x28 tags turned into ESCO occupations and skills or our catalogue entries (plan step 5): reviewed rows from <code>config/x28-tag-map.csv</code> first,
       then exact and alias matches, then local candidates with the AI&apos;s choice. Occurrences count each tag once per job.</p>
     <div className="metrics">
@@ -174,7 +181,7 @@ function TagMappingPanel({ coverage, run }: { coverage: TagCoverage; run?: { fin
     <p className="footnote">Review: copy rows into <code>config/x28-tag-map.csv</code> (worksheet: <code>npm run pipeline -- review x28 &lt;file&gt;</code>), then run
       <code> npm run pipeline -- map x28</code> with the web server stopped.
       {run ? ` Last mapping run: ${when(run.finished_at)}${stats.ai?.usage?.calls ? `, ${number(stats.ai.usage.calls)} AI calls (${stats.ai.model ?? 'model'}), USD ${stats.ai.usage.cost_usd.toFixed(2)}` : ', no AI calls'}.` : ''}</p>
-  </section>;
+  </Fold>;
 }
 
 const fieldNames: Record<string, string> = {
@@ -189,10 +196,10 @@ function EnrichmentPanel({ status }: { status: EnrichmentStatus }) {
   const share = (part: number, whole: number) => (whole ? percent(part / whole) : '—');
   const applied = comparison.models.find(model => model.model === status.applied?.model);
   if (!comparison.models.length) {
-    return <section className="panel"><h2>AI enrichment</h2><p>No AI answers yet. Run <code>npm run pipeline -- enrich x28</code> with the web server stopped.</p></section>;
+    return <Fold title="AI enrichment" note="no AI answers yet"><p>No AI answers yet. Run <code>npm run pipeline -- enrich x28</code> with the web server stopped.</p></Fold>;
   }
   const tools = (status.applied?.stats as EnrichStats | undefined)?.applied;
-  return <section className="panel"><h2>AI enrichment</h2>
+  return <Fold title="AI enrichment" note={applied ? `${applied.model} applied · ${number(applied.clean)} of ${number(status.texts)} texts passed every check · USD ${applied.cost_usd.toFixed(2)}` : 'answers stored for comparison only'}>
     <p>Each distinct posting text went once to each model (plan step 6), without personal data and only to providers that keep no data.
       The model never sees x28&apos;s values. Code checks every answer: each value needs a quote found in the posting, ids must exist,
       and IT status and role family must agree. A failing value is dropped, and the text is asked once more with the problems listed.
@@ -232,7 +239,7 @@ function EnrichmentPanel({ status }: { status: EnrichmentStatus }) {
     </tbody></table></div>
     <p className="footnote">Enrich: <code>npm run pipeline -- enrich x28 [--model M]</code>; compare without applying: <code>--no-apply</code>;
       the comparison in the terminal: <code>npm run pipeline -- models</code>. Answers are cached by text, model and prompt version ({comparison.prompt_version}).</p>
-  </section>;
+  </Fold>;
 }
 
 const percent = (value: number | null) => (value === null ? '—' : `${Math.round(100 * value)}%`);
@@ -253,26 +260,27 @@ const shown = (value: unknown) => (value === null || value === undefined ? '—'
 
 function IssuesPanel({ issues }: { issues: OpenIssues }) {
   const total = issues.byKind.reduce((sum, row) => sum + row.count, 0);
-  if (!total) return <section className="panel"><h2>Open issues</h2><p>No open issues.</p></section>;
-  return <section className="panel"><h2>Open issues</h2>
+  if (!total) return <Fold title="Open issues" note="none open"><p>No open issues.</p></Fold>;
+  return <Fold title="Open issues" note={`${number(total)} open`}>
     <p>{number(total)} open issues, by kind and field. They are reported, not fixed automatically: a reviewer decides through the spot check, a reviewed mapping row or a correction.</p>
     <div className="table-scroll"><table><thead><tr><th>Kind</th><th>Field</th><th>Open</th><th>Meaning</th></tr></thead><tbody>
       {issues.byKind.map(row => <tr key={`${row.kind}-${row.field}`}><td>{row.kind}</td><td>{row.field ?? '—'}</td><td>{number(row.count)}</td><td>{issueKinds[row.kind] ?? ''}</td></tr>)}
     </tbody></table></div>
     {issues.examples.length > 0 && <details><summary>Latest {issues.examples.length} issues about jobs</summary>
       <div className="table-scroll"><table><thead><tr><th>Job</th><th>Kind</th><th>Field</th><th>x28</th><th>AI</th><th>Resolved</th></tr></thead><tbody>
-        {issues.examples.map((row, index) => <tr key={index}><td>{row.title ?? row.job_id ?? '—'}<small>{row.job_id}</small></td><td>{row.kind}</td><td>{row.field ?? '—'}</td>
+        {issues.examples.map((row, index) => <tr key={index}><td>{row.job_id ? <Link href={jobPath(row.job_id)} prefetch={false}>{row.title ?? row.job_id}</Link> : row.title ?? '—'}<small>{row.job_id}</small></td><td>{row.kind}</td><td>{row.field ?? '—'}</td>
           <td>{shown(row.detail.x28)}</td><td>{shown(row.detail.ai)}</td><td>{shown(row.detail.resolved)}</td></tr>)}
       </tbody></table></div></details>}
-  </section>;
+  </Fold>;
 }
 
 function SpotCheckPanel({ evaluation }: { evaluation: Evaluation }) {
   if (!evaluation.reviewed_jobs) {
-    return <section className="panel"><h2>Spot check</h2><p>No postings checked yet. Check the 20 postings on <Link className="text-link" href="/review">/review</Link> (about 30–40 minutes);
-      the accuracy per field for the AI and x28 appears here (also <code>npm run evaluate</code>).</p></section>;
+    return <Fold title="Spot check" note="not done yet"><p>No postings checked yet. Check the 20 postings on <Link className="text-link" href="/review">/review</Link> (about 30–40 minutes);
+      the accuracy per field for the AI and x28 appears here (also <code>npm run evaluate</code>).</p></Fold>;
   }
-  return <section className="panel"><h2>Spot check</h2>
+  const ai = pooled(evaluation, 'ai');
+  return <Fold title="Spot check" note={`${number(evaluation.reviewed_jobs)} postings checked · AI right on ${share(ai.right, ai.judged)} of values`}>
     <p>{number(evaluation.reviewed_jobs)} postings checked on <Link className="text-link" href="/review">/review</Link> by {number(evaluation.reviewers.length)} {evaluation.reviewers.length === 1 ? 'reviewer' : 'reviewers'} (plan step 7; a posting checked twice counts once, with the first verdicts).
       Values: the share of postings where the value is the correct one (“not stated” included). Lists: precision (named items that are right) /
       recall (right items that were named, out of all right items the AI or x28 named). x28 gives no experience, education or remote work.</p>
@@ -289,5 +297,51 @@ function SpotCheckPanel({ evaluation }: { evaluation: Evaluation }) {
         {evaluation.values.map(row => <td key={row.field}>{percent(model.values[row.field].accuracy)}</td>)}
         {evaluation.lists.map(row => <td key={row.field}>{listCell(model.lists[row.field])}{model.lists[row.field].unjudged ? ` (+${number(model.lists[row.field].unjudged)} unjudged)` : ''}</td>)}</tr>)}
     </tbody></table></div>}
-  </section>;
+  </Fold>;
+}
+
+// Summary and folds ------------------------------------------------------------------------------------
+
+const share = (part: number, whole: number) => (whole ? `${Math.round((100 * part) / whole)}%` : '—');
+const tagShare = (coverage: TagCoverage) => share(
+  coverage.types.reduce((sum, type) => sum + type.mapped_occurrences, 0), coverage.types.reduce((sum, type) => sum + type.occurrences, 0));
+/** Spot-check verdicts on single values (not lists), pooled over the fields a source gives. */
+function pooled(evaluation: Evaluation, source: 'ai' | 'x28') {
+  const scores = evaluation.values.map(row => row[source]).filter((score): score is ValueScore => Boolean(score));
+  const right = scores.reduce((sum, score) => sum + score.right, 0);
+  return { right, judged: scores.reduce((sum, score) => sum + score.right + score.wrong + score.missed, 0), fields: scores.length };
+}
+
+/** A section with its title and a one-line status; the details open on demand. */
+function Fold({ title, note, open, children }: { title: string; note: string; open?: boolean; children: ReactNode }) {
+  return <details className={`panel ${s.fold}`} open={open}>
+    <summary><h2>{title}</h2><span>{note}</span></summary>
+    <div className={s.body}>{children}</div>
+  </details>;
+}
+
+/** The five numbers first (docs/restructure-plan.md, /quality): loaded, kept, mapped, AI accuracy, open issues. */
+function Summary({ jobs, tags, evaluation, issues }: { jobs: JobSummary; tags: TagCoverage; evaluation: Evaluation; issues: OpenIssues }) {
+  const ai = pooled(evaluation, 'ai');
+  const x28 = pooled(evaluation, 'x28');
+  const open = (kind: string) => issues.byKind.filter(row => row.kind === kind).reduce((sum, row) => sum + row.count, 0);
+  const total = issues.byKind.reduce((sum, row) => sum + row.count, 0);
+  return <>
+    <section className={s.summary} aria-label="Summary">
+      <div className={s.card}><span>Loaded</span><strong>{number(jobs.jobs)}</strong>
+        <small>x28 test postings, as of {dayLabel(jobs.as_of)}</small></div>
+      <div className={s.card}><span>Counted</span><strong>{number(jobs.universe)}</strong>
+        <small>{share(jobs.universe, jobs.jobs)} are IT jobs we count: {number(jobs.excluded.non_it)} not IT · {number(jobs.excluded.duplicate)} duplicates · {number(jobs.excluded.deleted)} removed</small></div>
+      <div className={s.card}><span>Mapped</span><strong>{tagShare(tags)}</strong>
+        <small>of x28 tag uses map to ESCO or our catalogue · {number(tags.jobs_with_occupation)} of {number(tags.jobs)} jobs have an occupation</small></div>
+      <div className={s.card}><span>AI accuracy</span><strong>{evaluation.reviewed_jobs ? share(ai.right, ai.judged) : '—'}</strong>
+        <small>{evaluation.reviewed_jobs
+          ? <>of {number(ai.judged)} values right on {number(evaluation.reviewed_jobs)} checked postings · x28 {share(x28.right, x28.judged)} on the {x28.fields} fields it gives</>
+          : 'not measured yet: check 20 postings by hand'}</small>
+        <Link href="/review">{evaluation.reviewed_jobs ? 'Check more postings' : 'Start the spot check'}</Link></div>
+      <div className={s.card}><span>Open issues</span><strong>{number(total)}</strong>
+        <small>{number(open('conflict'))} x28 and AI disagree (the AI wins) · {number(open('unmapped_tag'))} tags without a concept · {number(open('consistency'))} contradictions · {number(open('invalid_ai'))} failed checks</small></div>
+    </section>
+    <p className={s.lead}>Shares from the x28 test sample describe the sample, not the Swiss market: it mixes 200 junior-filtered and 157 general postings.</p>
+  </>;
 }

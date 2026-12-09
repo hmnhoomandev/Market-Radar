@@ -1,0 +1,118 @@
+/* Data quality: the summary cards first, then each section folded. */
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.card > span {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.card strong {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+.card small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--faint);
+}
+.card a {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.lead {
+  margin: -8px 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sections {
+  margin: 26px 0 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* A folded section: the title and a one-line status; open for the details. */
+details.fold {
+  padding: 0;
+  margin-bottom: 10px;
+}
+details.fold > summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 14px 20px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 400;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary::before {
+  content: '›';
+  display: inline-block;
+  width: 12px;
+  color: var(--accent);
+  font-weight: 700;
+  transition: transform .15s ease;
+}
+.fold[open] > summary::before {
+  transform: rotate(90deg);
+}
+.fold > summary h2 {
+  font-size: 17px;
+}
+.fold > summary span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.fold > summary:hover h2 {
+  color: var(--accent-dark);
+}
+.body {
+  padding: 0 20px 18px;
+  border-top: 1px solid var(--line-soft);
+}
+.body > p:first-child {
+  margin-top: 12px;
+}
+
+@media (max-width: 1100px) {
+  .summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .summary {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fold > summary,
+  .body {
+    padding-inline: 14px;
+  }
+}
