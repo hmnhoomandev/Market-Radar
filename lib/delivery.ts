@@ -28,19 +28,23 @@ const provider = () => {
 export async function scheduleDigests(at = new Date(), localOnly = false) {
   const email = localOnly ? null : provider();
   const db = await database();
-  const rows = await publishedPostings('demo');
+  const datasets = { demo: await publishedPostings('demo'), real: [] as Awaited<ReturnType<typeof publishedPostings>> };
+  if (process.env.DIGEST_ALLOW_REAL === '1') datasets.real = await publishedPostings('real');
   const subscriptions = (await db.query<Digest & { recipient: string | null }>(`SELECT d.*,s.email AS recipient
     FROM radar_digests d LEFT JOIN radar_staff s ON s.id=d.owner_id WHERE NOT d.paused AND (d.owner_id IS NULL OR s.enabled) ORDER BY d.id`)).rows;
   for (const digest of subscriptions) {
+    const dataset = digest.owner_id && digest.selection.dataset === 'real' ? 'real' : 'demo';
+    if (dataset === 'real' && process.env.DIGEST_ALLOW_REAL !== '1') continue;
     const period = digestWindow(at,digest.timezone,digest.frequency);
-    const query = { ...digest.selection, from: period.from, to: period.to, dataset: 'demo' };
-    const preview = digestPreview(rows,query);
+    if (dataset === 'real') period.key = 'real:' + period.key;
+    const query = { ...digest.selection, from: period.from, to: period.to, dataset };
+    const preview = digestPreview(datasets[dataset],query);
     const topics = many(digest.selection, 'topics');
-    const summary = [`Synthetic Market Radar summary · ${period.from} through ${period.to}`, `${preview.count} distinct new postings`,
+    const summary = [`${dataset === 'real' ? 'Published' : 'Synthetic'} Market Radar summary · ${period.from} through ${period.to}`, `${preview.count} distinct new postings`,
       ...([['Roles', preview.roles], ['Skills', preview.skills], ['Sources', preview.sources]] as const).filter(([topic]) => topics.includes(topic)).map(([topic, groups]) => `${topic} · ${groups.map(([name,count]) => `${name} (${count})`).join(', ') || 'No matches'}`),
       email ? new URL(url('/roles',query),email.base).href : ''];
     const recipient = digest.owner_id ? digest.recipient : email?.fallback;
-    const payload = email && recipient && email.approved.has(recipient) ? { from: email.from, to: [recipient], subject: `Market Radar demo · ${digest.label}`, text: summary.join('\n\n') } : null;
+    const payload = email && recipient && email.approved.has(recipient) ? { from: email.from, to: [recipient], subject: `Market Radar ${dataset === 'real' ? 'market summary' : 'demo'} · ${digest.label}`, text: summary.join('\n\n') } : null;
     await db.query('INSERT INTO radar_deliveries(digest_id,period,status,payload) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',
       [digest.id,period.key,payload ? 'Pending' : 'Local scheduled preview',payload ? JSON.stringify(payload) : null]);
     if (!email || !payload) continue;
@@ -50,7 +54,7 @@ export async function scheduleDigests(at = new Date(), localOnly = false) {
       await db.query("UPDATE radar_deliveries SET status='Review delivery' WHERE digest_id=$1 AND period=$2 AND status='Pending'", [digest.id,period.key]);
       continue;
     }
-    const active = (await db.query<{ active: boolean }>('SELECT NOT d.paused AND (d.owner_id IS NULL OR s.enabled) AS active FROM radar_digests d LEFT JOIN radar_staff s ON s.id=d.owner_id WHERE d.id=$1', [digest.id])).rows[0]?.active;
+    const active = (await db.query<{ active: boolean }>(`SELECT NOT d.paused AND (d.owner_id IS NULL OR s.enabled) AND (coalesce(d.selection->>'dataset','demo')=$2) AS active FROM radar_digests d LEFT JOIN radar_staff s ON s.id=d.owner_id WHERE d.id=$1`, [digest.id,dataset])).rows[0]?.active;
     if (!active) continue;
     try {
       const response = await fetch('https://api.resend.com/emails', {

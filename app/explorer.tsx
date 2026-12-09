@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { roleCatalog } from '../lib/roles';
-import { distinct, filterPostings, groups, many, one, url, type Query } from '../lib/analytics';
+import { distinct, filterPostings, groups, many, one, reportingDate, url, type Query } from '../lib/analytics';
 import { cantons, number, type Posting } from '../lib/market';
 
 export function Filters({ path, query, rows }: { path: string; query: Query; rows: Posting[] }) {
@@ -12,10 +12,11 @@ export function Filters({ path, query, rows }: { path: string; query: Query; row
   ];
   return <details className="panel filters" open><summary>Filter postings</summary>
     <form action={path}>
-      {['dataset', 'active', 'employer'].map(key => one(query, key) && <input key={key} type="hidden" name={key} value={one(query, key)} />)}
+      {['dataset', 'employer'].map(key => one(query, key) && <input key={key} type="hidden" name={key} value={one(query, key)} />)}
       <div className="field-grid">
-        <label>From<input type="date" name="from" defaultValue={one(query, 'from')} disabled={Boolean(one(query, 'active'))} /></label>
-        <label>Through<input type="date" name="to" defaultValue={one(query, 'to')} disabled={Boolean(one(query, 'active'))} /></label>
+        <label>From<input type="date" name="from" defaultValue={reportingDate(query, 'from')} /></label>
+        <label>Through<input type="date" name="to" defaultValue={reportingDate(query, 'to')} /></label>
+        <label>{path === '/' ? 'Active card snapshot date' : 'Active on (overrides period)'}<input type="date" name="active" defaultValue={reportingDate(query, 'active')} /></label>
         {fields.map(({ key, label, options }) => <label key={key}>{label}<select name={key} defaultValue={one(query,key)}><option value="">Any</option>{options.map(([value, title]) => <option value={value} key={value}>{title}</option>)}</select></label>)}
       </div>
       <fieldset><legend>Skills</legend><div className="checks">{distinct(rows.flatMap(row => row.skills.map(skill => skill.name))).map(skill => <label key={skill}><input name="skill" type="checkbox" value={skill} defaultChecked={many(query, 'skill').includes(skill)} /> {skill}</label>)}</div></fieldset>
@@ -29,7 +30,7 @@ export function ResultsTable({ rows, query }: { rows: Posting[]; query: Query })
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const page = Math.min(pages, Math.max(1, Number.parseInt(one(query, 'page'), 10) || 1));
   const path = one(query, 'view') || '/roles';
-  return <section className="panel"><div className="panel-heading"><div><h2>Matching postings</h2><p>{number(rows.length)} distinct postings {one(query, 'active') ? `active on ${one(query, 'active')}` : 'first posted in the selected period'}</p></div><a className="text-link" href={url('/export', query)}>Export CSV</a></div>
+  return <section className="panel"><div className="panel-heading"><div><h2>Matching postings</h2><p>{number(rows.length)} distinct postings {reportingDate(query, 'active') ? `active on ${reportingDate(query, 'active')}` : 'first posted in the selected period'}</p></div><a className="text-link" href={url('/export', query)}>Export CSV</a></div>
     {rows.length ? <><div className="table-scroll"><table><thead><tr><th>Posting</th><th>Industry</th><th>Seniority</th><th>Language</th><th>Canton</th><th>First posted</th></tr></thead><tbody>
       {rows.slice((page - 1) * pageSize, page * pageSize).map(row => <tr key={row.id}><th scope="row"><Link href={url('/posting', query, { id: row.id })}>{row.title}</Link><small>{row.employer}</small></th><td>{row.industry}</td><td>{row.seniority}{row.internship && <small>Internship</small>}</td><td>{row.language}</td><td>{row.locations.join(', ') || 'Unknown'}</td><td>{row.date}</td></tr>)}
     </tbody></table></div><div className="actions">{page > 1 && <Link href={url(path, query, { page: String(page - 1) })}>Previous</Link>}<span>Page {page} of {pages}</span>{page < pages && <Link href={url(path, query, { page: String(page + 1) })}>Next</Link>}</div></> : <p>There are no published postings matching these filters.</p>}

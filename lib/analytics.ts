@@ -18,11 +18,18 @@ export function url(path: string, query: Query, changes: Query = {}) {
   return params.size ? path + '?' + params : path;
 }
 
+export function reportingDate(query: Query, key: string) {
+  const value = one(query, key);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+  const date = new Date(value + 'T00:00:00Z');
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value ? value : '';
+}
+
 export function filterPostings(rows: Posting[], query: Query) {
   const skills = many(query, 'skill');
-  const active = one(query, 'active');
-  const from = one(query, 'from');
-  const to = one(query, 'to');
+  const active = reportingDate(query, 'active');
+  const from = reportingDate(query, 'from');
+  const to = reportingDate(query, 'to');
   return rows.filter(row => {
     if (active ? row.date > active || (row.closed && row.closed <= active) : (from && row.date < from) || (to && row.date > to)) return false;
     const location = one(query, 'canton');
