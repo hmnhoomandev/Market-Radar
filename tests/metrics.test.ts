@@ -12,7 +12,8 @@ import {
   addMonths, cantonsMetric, demandMetric, employersMetric, entryBarrierMetric, hardSkillsMetric, languagesMetric, postingsMetric,
   rankRows, rolesMetric, softSkillsMetric, trendsMetric, zScore,
 } from '../lib/metrics';
-import { combinationKey, filterQuery, readFilter } from '../lib/metrics/filter';
+import { combinationKey, emptyFilter, filterQuery, readFilter } from '../lib/metrics/filter';
+import { clearHref, monthHref, skillRowHref, toggleHref } from '../lib/metrics/explorer';
 import { recomputeInferredSkills } from '../lib/pipeline/x28/project';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
 
@@ -82,6 +83,27 @@ const fixture: Job[] = [
     skills: [['tech:python', 'x28', 'unknown']] },
   { id: 'x28:7', company: 'x28:c1', family: 'rf:software-developer', created: '2026-11-10T09:00:00+01:00', duplicateOf: 'x28:1', cantons: [['ZH', 1]] },
 ];
+
+test('explorer links change one part of the filter and keep the rest', () => {
+  const filter = { ...emptyFilter(), canton: ['ZH'], exp: ['4+' as const], langset: ['de+en'], entry: true, trendMonths: 6 as const, dropped: ['canton=XX'] };
+  const params = (href: string) => [...new URLSearchParams(href.split('?')[1] ?? '').entries()];
+  assert.deepEqual(params(toggleHref(filter, 'canton', 'BE')),
+    [['canton', 'ZH'], ['canton', 'BE'], ['langset', 'de+en'], ['exp', '4+'], ['entry', '1'], ['trend', '6']], 'a + survives the round trip');
+  assert.deepEqual(params(toggleHref(filter, 'canton', 'ZH')).filter(([key]) => key === 'canton'), [], 'a selected value is removed');
+  assert.deepEqual(filter.canton, ['ZH'], 'the current filter is not changed');
+  assert.ok(toggleHref(filter, 'canton', 'BE').startsWith('/explorer?'));
+
+  const skills = { ...emptyFilter(), skill: ['tech:cat-databases'] };
+  assert.equal(skillRowHref(skills, 'tech:sql', 'tech:cat-databases'), '/explorer?skill=tech%3Asql', 'a child replaces the node drilled into');
+  assert.equal(skillRowHref(skills, 'tech:cat-databases', null), '/explorer', 'a selected row is removed');
+  assert.equal(skillRowHref({ ...emptyFilter(), skill: ['tech:java'] }, 'tech:cat-databases', null), '/explorer?skill=tech%3Ajava&skill=tech%3Acat-databases',
+    'at the top level rows add up');
+
+  assert.equal(monthHref(emptyFilter(), '2026-11'), '/explorer?from=2026-11&to=2026-11');
+  assert.equal(monthHref({ ...emptyFilter(), from: '2026-11', to: '2026-11' }, '2026-11'), '/explorer', 'clicking the selected month clears it');
+  assert.equal(monthHref({ ...emptyFilter(), from: '2026-09', to: '2026-11' }, '2026-10'), '/explorer?from=2026-10&to=2026-10');
+  assert.equal(clearHref({ ...filter, employersWithAgencies: true }), '/explorer?employers=all&trend=6', 'panel settings stay when filters are cleared');
+});
 
 test('the ten metrics on a fixture with known answers', async context => {
   const directory = await mkdtemp(join(tmpdir(), 'market-radar-metrics-'));
