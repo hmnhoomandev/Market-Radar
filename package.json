@@ -13,7 +13,8 @@
     "staff": "node --env-file-if-exists=.env.local --import tsx scripts/staff.ts",
     "feeds:run": "node --env-file-if-exists=.env.local --import tsx scripts/feeds.ts",
     "taxonomy": "node --env-file-if-exists=.env.local --import tsx scripts/taxonomy.ts",
-    "pipeline": "node --env-file-if-exists=.env.local --import tsx scripts/pipeline.ts"
+    "pipeline": "node --env-file-if-exists=.env.local --import tsx scripts/pipeline.ts",
+    "evaluate": "node --env-file-if-exists=.env.local --import tsx scripts/evaluate.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1186.0",

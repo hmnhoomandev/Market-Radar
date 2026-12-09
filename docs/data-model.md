@@ -273,6 +273,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 - `verdict`: `right`, `wrong` or `missed`;
 - `reviewer`: the staff id; `checked_at`;
 - unique on (`job_id`, `field`, `item`, `subject`, `reviewer`).
+- Written by `/review` (`lib/pipeline/review.ts`). Value fields (`is_it`, `role_family`, `entry_level`, `experience_min_years`, `education_level`, `remote`): the reviewer picks the correct value, which is stored as `item` (JSON) on the row of each subject: `right` when the subject gave it, `wrong` when it gave another value, `missed` when it gave none. x28 is scored only on `is_it`, `role_family` and `entry_level`. Lists (`skills`, `soft_skills`, `languages`; item = skill id or language code): every item the AI or x28 named is `right` unless the reviewer marks it `wrong`; a right item one subject did not name is `missed` for it. So the truth can be read back from the rows, and `lib/pipeline/evaluate.ts` scores any model against it, not only the one applied when the reviewer looked. A posting checked by several reviewers is scored once, with the verdicts of the first; a save is refused when the posting's AI or x28 values changed after the reviewer opened it.
 
 ## 4. Field origins and precedence
 
@@ -394,3 +395,9 @@ Decided in step 6 by Claude on the user's behalf (2026-12-09):
 19. **Tools come back as names, not catalogue ids.** Sending the whole technology catalogue with every posting would cost more than the posting itself; names are matched in code (§4), and what stays unmatched is listed on `/quality`.
 20. **One answer per text, not per job.** Jobs with the same cleaned text share it; the first job's title goes with the text.
 21. **No confidence values.** The enrichment schema asks for quotes instead of confidences (`ai_confidence` stays empty): a quote can be checked, a confidence cannot (see item 17).
+
+Decided in step 7 by Claude on the user's behalf (2026-12-09):
+
+22. **The reviewer picks the correct value** of each value field instead of marking the AI and x28 values right or wrong, and the value is stored as the item. Both subjects are scored from one answer, and models enriched later are scored on the same truth.
+23. **List items count as right unless marked wrong.** Marking only errors keeps 20 postings within 30–40 minutes (about 15 items per posting); the page asks the reviewer to read every item. Recall is measured against the right items either source named, not against everything in the text.
+24. **The sample** is 20 enriched postings in strata: 3 IT conflicts, 3 role-family conflicts, 2 disputed entry levels, 3 non-German, 4 from the junior and 5 from the general part of the x28 sample, each picked in a fixed order (md5 of the id). Postings someone has checked stay in it.

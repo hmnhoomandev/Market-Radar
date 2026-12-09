@@ -6,6 +6,7 @@ import { one, type Query } from '../../lib/analytics';
 import { number } from '../../lib/market';
 import { recentRuns } from '../../lib/pipeline/runs';
 import { enrichmentStatus, jobSummary, tagCoverage, type EnrichmentStatus, type JobSummary, type TagCoverage, type TagCoverageEntry } from '../../lib/pipeline/status';
+import { evaluateSpotChecks, type Evaluation, type ListScore, type ValueScore } from '../../lib/pipeline/evaluate';
 import { taxonomyStatus } from '../../lib/taxonomy/status';
 import { syncReferenceData } from './actions';
 
@@ -23,7 +24,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const error = one(query, 'error');
   const done = one(query, 'done');
   const data = role && databaseEnabled()
-    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), tags: await tagCoverage(db), enrichment: await enrichmentStatus(db) }))
+    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), tags: await tagCoverage(db), enrichment: await enrichmentStatus(db), evaluation: await evaluateSpotChecks(db) }))
     : null;
   const counts = data?.status.counts;
   const esco = data?.status.versions.find(version => version.source === 'esco');
@@ -31,7 +32,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const escoRunning = data?.runs.some(run => run.kind === 'sync' && run.source === 'esco' && run.status === 'running' && !run.abandoned);
 
   return <Shell path="/quality"><div className="hero"><div><p className="eyebrow">MVP SKELETON · X28 TEST SAMPLE</p><h1>Data quality<span>.</span></h1>
-    <p>Reference data, the x28 sample, pipeline runs and checks behind the Market Radar MVP. Spot-check accuracy follows in the next step.</p></div></div>
+    <p>Reference data, the x28 sample, tag mapping, AI enrichment, spot-check accuracy and pipeline runs behind the Market Radar MVP.</p></div></div>
     {error && <p className="notice" role="alert">{error}</p>}
     {done === 'catalogues' && <p className="notice" role="status">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
@@ -79,6 +80,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
       <X28Panel jobs={data.jobs} ingest={data.runs.find(run => run.kind === 'ingest' && run.source === 'x28' && run.status === 'ok')} />
       {data.jobs.jobs > 0 && <TagMappingPanel coverage={data.tags} run={data.runs.find(run => run.kind === 'map' && run.source === 'x28' && run.status === 'ok')} />}
       {data.jobs.jobs > 0 && <EnrichmentPanel status={data.enrichment} />}
+      {data.jobs.jobs > 0 && <SpotCheckPanel evaluation={data.evaluation} />}
       <section className="panel"><h2>Pipeline runs</h2>
         {data.runs.length ? <div className="table-scroll"><table><thead><tr><th>Kind</th><th>Source</th><th>Status</th><th>Started</th><th>Finished</th><th>Warnings</th></tr></thead><tbody>
           {data.runs.map(run => <tr key={run.id}><td>{run.kind}</td><td>{run.source}</td>
@@ -223,12 +225,45 @@ function EnrichmentPanel({ status }: { status: EnrichmentStatus }) {
         <td>{percent(pair.tools)}</td><td>{percent(pair.languages)}</td><td>{percent(pair.soft_skills)}</td></tr>)}
     </tbody></table></div>}
     {comparison.pairs.length > 0 && <p className="footnote">Fields: the share of texts where both models give the same value, “not stated” included.
-      Lists: the average overlap (shared items ÷ all items named by either model). Agreement is not accuracy: the spot check (plan step 7) measures that.</p>}
+      Lists: the average overlap (shared items ÷ all items named by either model). Agreement is not accuracy: the spot check below measures that.</p>}
     <div className="table-scroll"><table><thead><tr><th>Tool names the applied model found that match no skill</th><th>Texts</th></tr></thead><tbody>
       {status.unknown_terms.length ? status.unknown_terms.map(term => <tr key={term.term}><td>{term.term}</td><td>{number(term.count)}</td></tr>)
         : <tr><td colSpan={2}>None.</td></tr>}
     </tbody></table></div>
     <p className="footnote">Enrich: <code>npm run pipeline -- enrich x28 [--model M]</code>; compare without applying: <code>--no-apply</code>;
       the comparison in the terminal: <code>npm run pipeline -- models</code>. Answers are cached by text, model and prompt version ({comparison.prompt_version}).</p>
+  </section>;
+}
+
+const percent = (value: number | null) => (value === null ? '—' : `${Math.round(100 * value)}%`);
+const valueCell = (score: ValueScore | null) => (score ? `${percent(score.accuracy)} (${number(score.right)} of ${number(score.right + score.wrong + score.missed)})` : 'n/a');
+const listCell = (score: ListScore) => `${percent(score.precision)} / ${percent(score.recall)}`;
+const scoredFields: Record<string, string> = {
+  is_it: 'IT job', role_family: 'Role family', entry_level: 'Entry level', experience_min_years: 'Years of experience', education_level: 'Education',
+  remote: 'Remote work', skills: 'Technical skills', soft_skills: 'Soft skills', languages: 'Spoken languages',
+};
+
+function SpotCheckPanel({ evaluation }: { evaluation: Evaluation }) {
+  if (!evaluation.reviewed_jobs) {
+    return <section className="panel"><h2>Spot check</h2><p>No postings checked yet. Check the 20 postings on <Link className="text-link" href="/review">/review</Link> (about 30–40 minutes);
+      the accuracy per field for the AI and x28 appears here (also <code>npm run evaluate</code>).</p></section>;
+  }
+  return <section className="panel"><h2>Spot check</h2>
+    <p>{number(evaluation.reviewed_jobs)} postings checked on <Link className="text-link" href="/review">/review</Link> by {number(evaluation.reviewers.length)} {evaluation.reviewers.length === 1 ? 'reviewer' : 'reviewers'} (plan step 7; a posting checked twice counts once, with the first verdicts).
+      Values: the share of postings where the value is the correct one (“not stated” included). Lists: precision (named items that are right) /
+      recall (right items that were named, out of all right items the AI or x28 named). x28 gives no experience, education or remote work.</p>
+    <div className="table-scroll"><table><thead><tr><th>Value</th><th>x28</th><th>AI ({evaluation.applied_model ?? 'applied model'})</th></tr></thead><tbody>
+      {evaluation.values.map(row => <tr key={row.field}><td>{scoredFields[row.field] ?? row.field}</td><td>{valueCell(row.x28)}</td><td>{valueCell(row.ai)}</td></tr>)}
+    </tbody></table></div>
+    <div className="table-scroll"><table><thead><tr><th>List</th><th>x28 precision / recall</th><th>AI precision / recall</th><th>Items judged (right · wrong · missed by AI)</th></tr></thead><tbody>
+      {evaluation.lists.map(row => <tr key={row.field}><td>{scoredFields[row.field] ?? row.field}</td><td>{listCell(row.x28)}</td><td>{listCell(row.ai)}</td>
+        <td>{number(row.ai.right)} · {number(row.ai.wrong)} · {number(row.ai.missed)}</td></tr>)}
+    </tbody></table></div>
+    {evaluation.models.length > 1 && <div className="table-scroll"><table><thead><tr><th>Model, scored on the same truth</th><th>Postings</th>
+      {evaluation.values.map(row => <th key={row.field}>{scoredFields[row.field]}</th>)}{evaluation.lists.map(row => <th key={row.field}>{scoredFields[row.field]} P / R</th>)}</tr></thead><tbody>
+      {evaluation.models.map(model => <tr key={model.model}><td>{model.model}</td><td>{number(model.jobs)}</td>
+        {evaluation.values.map(row => <td key={row.field}>{percent(model.values[row.field].accuracy)}</td>)}
+        {evaluation.lists.map(row => <td key={row.field}>{listCell(model.lists[row.field])}{model.lists[row.field].unjudged ? ` (+${number(model.lists[row.field].unjudged)} unjudged)` : ''}</td>)}</tr>)}
+    </tbody></table></div>}
   </section>;
 }

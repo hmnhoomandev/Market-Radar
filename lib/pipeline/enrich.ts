@@ -43,6 +43,14 @@ export async function enrichmentSetup(db: Connection, configDirectory?: string):
   return { context, reference };
 }
 
+/** The model whose answers are the AI values now: the one of the last successful run that applied answers. */
+export async function appliedModel(db: Connection) {
+  const row = (await db.query<{ model: string }>(
+    `SELECT stats->>'model' AS model FROM radar_pipeline_runs WHERE kind = 'enrich' AND source = $1 AND status = 'ok'
+       AND stats->'applied' IS NOT NULL AND stats->'applied' <> 'null'::jsonb ORDER BY finished_at DESC LIMIT 1`, [SOURCE])).rows[0];
+  return row?.model ?? null;
+}
+
 export type EnrichOptions = {
   ai: OpenRouterClient;
   /** Write the answers as AI values and resolve again (default). Without it, answers are only stored, for comparison. */
