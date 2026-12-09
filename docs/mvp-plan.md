@@ -1,0 +1,349 @@
+# Market Radar MVP: skeleton plan
+
+Status: agreed on 2026-12-09. Branch: `feature/mvp-skeleton`, created from `fix/update-nextjs-security` (Next.js 16.5.1).
+The plan builds one end-to-end path through every layer:
+
+1. x28 data is loaded.
+2. It is cleaned and matched to ESCO-based reference data.
+3. AI enriches and checks it.
+4. It is stored in a star schema.
+5. Ten metrics are computed from that schema.
+6. A cross-filtered dashboard shows them.
+
+New sources and metrics are added later using the same patterns.
+
+## 1. Goal and scope
+
+**Goal:** an MVP that shows a working architecture: structure, loading, cleaning, AI verification, metric calculation and visualisation. It is built on one source, the x28 sample of 357 postings, processed thoroughly.
+
+**In scope**
+- **Reference data as the backbone.** ESCO occupations and skills come in through an API sync, with a "Sync" action. We add our own technology catalogue with a hierarchy and our own role families. Further reference lists cover languages with CEFR levels, education levels, cantons, NOGA industries and agencies.
+- **x28 sample.** It is loaded and cleaned (PII stripped, rules applied), and its tags are mapped to the reference data.
+- **AI through OpenRouter.** The AI extracts concrete tools, languages, experience, education and entry-level signals, each with a quote from the text. Code checks every answer. Conflicts with x28 go to a review queue.
+- **Spot-check** of 20 postings, which gives a measured AI accuracy figure.
+- **Ten metrics** with one shared filter.
+- **`/explorer` dashboard** with cross-filtering ("like Power BI") and a canton map.
+- **Data-quality page** covering mapping coverage, exclusions, conflicts and AI accuracy.
+
+**Out of scope for the skeleton** (added later using the same patterns)
+- The x28 API connector; the skeleton reads a file.
+- BFS, SEM, Fedlex, Curia Vista and ITBoard.
+- Digests on real data, forecasts and salaries.
+- Merging editor corrections in Data Studio with the new tables.
+- CH-ISCO-19. We decided against it: ESCO already carries ISCO-08 codes, so BFS can be linked later through the ISCO code.
+
+## 2. Decisions
+
+| # | Decision |
+|---|---|
+| D1 | **ESCO is the single taxonomy** for occupations and skills, with labels in EN, DE, FR and IT. CH-ISCO-19 is not used. |
+| D2 | **ESCO is synchronised through its public API**, not a file download. A "Sync" action pulls a new version. |
+| D3 | **AI runs through OpenRouter**, an OpenAI-compatible API. The key is `OPENROUTER_API_KEY` in `.env.local`; the model is set in configuration. Human's OpenAI adapter (`lib/ai-extraction.ts`) is left untouched. In the OpenRouter privacy settings, disallow providers that may train on inputs. |
+| D4 | **Processing x28 text with AI is an internal test** until x28 confirms licence terms. |
+| D5 | **Division of work between x28 and AI:** x28 provides occupation, general competencies, soft skills, canton, company and workload. AI provides concrete tools and technologies, spoken languages with level, experience, education and the entry-level signal. AI also checks x28's role and IT classification. |
+| D6 | **The skill hierarchy belongs to the reference data, not to the AI.** The AI extracts only explicit mentions, each with a quote (for example "PostgreSQL"). The reference data infers parents (PostgreSQL ⇒ SQL ⇒ Databases). Explicit and inferred records are stored separately. |
+| D7 | **Every analysed field keeps three values:** `x28`, `ai` (with evidence and confidence) and `resolved` (with its origin). Per-field precedence rules are in §7. |
+| D8 | **Role families are curated groups of ESCO occupations** with English names. ESCO's own grouping is ISCO unit groups, which is too coarse; for example, ISCO 2511 "Systems analysts" contains data scientist. |
+| D9 | **New tables sit next to Human's `radar_postings`.** The demo, Data Studio, sign-in and design keep working. Merging comes after the MVP. |
+| D10 | **The entry-level toggle is off by default.** The dashboard shows the whole market plus the entry-level share, and one click switches to entry-level only. |
+| D11 | **Git workflow:** work stays on the local branch with one commit per step. **Nothing is pushed without the user's explicit permission.** A pull request goes to Human later. |
+| D12 | **x28 data never goes into Git.** It lives in `vendor-data/x28/`, which is already ignored. Tests use synthetic fixtures only. |
+| D13 | **Every dashboard view of this data is labelled "x28 test sample".** The sample is 200 junior-filtered postings plus 157 general ones, so shares such as "% entry-level" say nothing about the real market. |
+
+## 3. Architecture
+
+```
+vendor-data/x28/*.json (not in Git)            ESCO API (Sync)
+        │ npm run pipeline -- ingest x28 <file>        │ npm run taxonomy -- sync esco
+        ▼                                              ▼
+[1] RAW        radar_raw_records (as received, hash)   radar_occupations / radar_skills / aliases
+        ▼                                              ▲
+[2] CLEAN      x28 adapter → PII strip → rules         │ own catalogues (config/*.csv|yaml, in Git):
+               (IT/non-IT, agency, canton, dedupe,     │ tech hierarchy, role families, agencies,
+                stale, language)                       │ languages, education, cantons, NOGA
+        ▼                                              │
+[3] NORMALIZE  x28 tags → reference IDs (exact → alias → candidates + AI → review)
+        ▼
+[4] ENRICH     OpenRouter: explicit tools / languages / experience / education / entry-level,
+               each with a quote → code checks → inference through the hierarchy →
+               x28 / ai / resolved → conflicts → radar_issues
+        ▼
+[5] STAR       radar_jobs (fact) + dimensions + bridge tables (skills, languages, locations)
+        ▼
+[6] METRICS    lib/metrics: 10 functions, one shared filter → SQL
+        ▼
+[7] UI         /explorer (cross-filter through URL params, canton map) + /quality
+```
+
+Code layout (new code only; Human's code stays where it is):
+
+```
+config/            role-families.yaml, tech-skills.csv (hierarchy), skill-implications.csv,
+                   agencies.yaml, education-levels.yaml, nogas.yaml, x28-tag-map.csv (reviewed mappings)
+db/                001.sql (Human's), 002_reference.sql, 003_pipeline.sql, ...  (runner applies all in order)
+lib/domain/        types and contracts: Job, Skill, Occupation, SourceRef, Filter
+lib/taxonomy/      esco-client.ts, esco-sync.ts, normalize.ts (text normalisation), lookup.ts
+lib/pipeline/      x28/adapter.ts, pii.ts, rules/*.ts, mapping.ts, load.ts, runs.ts
+lib/ai/            openrouter.ts (client), enrich-job.ts (prompt + schema), verify.ts, resolve.ts
+lib/metrics/       filter.ts, one file per metric, index.ts
+app/explorer/      dashboard page; app/quality/ data-quality page; app/review/ spot-check page
+scripts/           pipeline.ts, taxonomy.ts, evaluate.ts
+tests/             synthetic fixtures only
+```
+
+## 4. Reference data
+
+### 4.1 ESCO through the API
+
+The API was verified with live calls on 2026-12-09.
+
+- **Base URL:** `https://ec.europa.eu/esco/api`. It is public and needs no authentication. The service logs calls.
+- **Bulk listing**
+  - Occupations: `GET /resource/occupation?isInScheme=http://data.europa.eu/esco/concept-scheme/occupations&language=en&limit=100&offset=N`. Total: **3,561**.
+  - Skills: `GET /resource/skill?isInScheme=http://data.europa.eu/esco/concept-scheme/skills&language=en&limit=100&offset=N`. Total: **14,158**.
+- **Paging:** `offset` is a **page index**, not a record offset. `limit=100` works; `limit=500` fails because the request header is too large.
+- **Known server bug:** some pages return HTTP 500 "More than one value found for field 'hasSkillType'". Seen at occupations `limit=100&offset=1` and `limit=100&offset=35`.
+  - The sync must handle this: retry the failing page with a smaller `limit` (for example 50, 10, 1) to isolate the bad records.
+  - Then fetch those records individually by URI (`/resource/occupation?uri=...`) if possible.
+  - Otherwise log and skip them, and record them in the sync report.
+- **One occupation resource includes:**
+  - `preferredLabel` in **28 languages**;
+  - `alternativeLabel` per language (DE example for data scientist: "Datenwissenschaftler", "Datenwissenschaftlerin", "Data Scientist");
+  - `code` (for example `2511.3`) and `_links.broaderIscoGroup` (ISCO `2511`, "Systems analysts");
+  - `_links.hasEssentialSkill` (23 for data scientist) and `_links.hasOptionalSkill` (16).
+- **Search** (for candidates when mapping): `GET /search?language=de|en&type=occupation|skill&text=...&limit=..&full=false`.
+- **Tech coverage**
+  - Present in ESCO: "SQL", "SQL Server", "NoSQL", "database management systems", "PostgreSQL", "Python (computer programming)".
+  - Missing: "Power BI", "Microsoft Azure".
+  - So we need **our own tech layer**, linked to ESCO where a match exists.
+- **Concept schemes** exist for ISCO, skill type (knowledge or skill/competence), skill reuse level and transversal skill groups. Transversal skills are close to soft skills.
+- **Sync result:** stored in `radar_taxonomy_versions` (source, version or date, counts, failed records). Re-running it is safe: rows are upserted by URI.
+
+### 4.2 Our own reference data (in Git)
+
+- **Role families** (`config/role-families.yaml`). Each family has an English name and a list of ESCO occupation URIs and/or ISCO codes. The initial 15 are listed below; the ESCO occupations behind each one are confirmed in step 3.
+  - Development: Software Developer, Web/Frontend Developer, Full-Stack Developer, Mobile Developer.
+  - Data: Data Analyst/BI, Data Engineer, Data Scientist/AI.
+  - Infrastructure and support: IT Support/Service Desk, System & Network Engineer, Cloud/DevOps Engineer, IT Security.
+  - Other IT roles: QA/Test, ERP/SAP Consultant, Business Analyst, UX/UI Designer.
+  - Two buckets for everything else: "Other IT" and "Non-IT".
+- **Technology catalogue** (`config/tech-skills.csv`) with three levels:
+  - **Category** (about 12): Databases, Programming languages, Web frameworks, Cloud, DevOps & CI/CD, Data & BI, OS & infrastructure, Networking, ITSM & support tools, Office & collaboration, Security, ERP.
+  - **Skill** (about 40): for example SQL / relational databases.
+  - **Tool** (200–300): PostgreSQL, Microsoft SQL Server, Oracle Database, MySQL, …
+  - Each row has an optional ESCO URI.
+  - `config/skill-implications.csv` holds the inference rules, for example tool ⇒ skill ⇒ category, and "PostgreSQL ⇒ SQL".
+- **Hard or soft.** ESCO transversal skills count as soft. ESCO knowledge items and skill/competence items count as hard, unless our catalogue overrides them. Spoken languages form a separate kind.
+- **Other lists**
+  - Languages: ISO 639-1 codes DE, FR, IT, EN plus others; CEFR levels A1–C2.
+  - Education: EBA, EFZ, HF, FH/University Bachelor, Master/PhD, mapped to ISCED 2011.
+  - Seniority: entry, junior, mid, senior. **Entry-level** means one of three things:
+    - explicit junior/entry/graduate/trainee/Quereinsteiger;
+    - "Lehrabgänger willkommen";
+    - a minimum of 1 year of experience or less, with no "senior/lead" in the title.
+  - Cantons: 26 cantons plus LI (Liechtenstein, present in x28), with BFS number and the 7 BFS large regions.
+  - NOGA 2008 sections, plus a map from the 32 x28 industries to those sections.
+- **Agencies** (`config/agencies.yaml`): the x28 `recruitmentagency` flag, plus a name list, plus phrases such as "im Auftrag unseres Kunden", "pour notre client" and "on behalf of our client".
+- **Aliases** (`radar_aliases`): every spelling of a concept in any language points to one concept ID.
+  - Sources are ESCO alternative labels, x28 tag names, our additions and AI suggestions.
+  - Matching uses `normalize()`: lower case, diacritics removed, hyphens, dots and spaces unified, gender forms such as "/in", ":in", "*in" and "(m/w/d)" removed, and percentages removed from titles.
+
+### 4.3 Mapping x28 tags
+
+Tag counts in the 357-posting sample:
+
+| x28 tag type | Distinct tags | Seen only once | Tags covering 80% of occurrences |
+|---|---|---|---|
+| SKILL | 1,607 | 1,061 | 687 |
+| JOB_EXPERIENCE | 634 | 376 | 333 |
+| JOB | 147 | 65 | 64 |
+| JOB_CLUSTER | 66 | | |
+| Company INDUSTRY | 32 | | |
+
+Mapping cannot be done by hand. The process:
+1. Exact or alias match against ESCO DE/EN labels and alternative labels.
+2. ESCO search candidates (5–10), from which the AI picks one or answers "none".
+3. Human review of frequent tags and low-confidence matches only.
+4. The long tail is accepted with `reviewed=false`.
+
+Reviewed mappings are exported to `config/x28-tag-map.csv`, in Git. The result is a coverage report: the share of tags and of occurrences mapped, by method and confidence.
+
+## 5. Database (draft; all tables prefixed `radar_`)
+
+`lib/db.ts` currently applies only `db/001.sql`. We change it to apply every `db/NNN_*.sql` in order, keeping each one idempotent.
+
+**Reference tables**
+- `taxonomy_versions`: id, source (`esco` or `radar`), version, synced_at, stats jsonb, failures jsonb.
+- `isco_groups`: code, level, parent_code, label_en, labels jsonb.
+- `occupations`: id, uri, isco_code, esco_code, label_en, labels jsonb (de/fr/it/en), alt_labels jsonb, description_en, status.
+- `occupation_skills`: occupation_id, skill_id, relation (essential or optional).
+- `skills`: id, uri (nullable), origin (`esco` or `radar`), label_en, labels, alt_labels, skill_type, reuse_level, kind (`hard`, `soft`, `language` or `other`), category_id, level (`category`, `skill` or `tool`).
+- `skill_implications`: skill_id, implies_skill_id.
+- `role_families`: extends Human's table with id, label_en, sort. `role_family_occupations`: family_id, occupation_id or isco_code.
+- `aliases`: concept_type, concept_id, alias, alias_norm, lang, origin, reviewed.
+- `languages`, `education_levels`, `cantons`, `regions`, `industries` (NOGA), `agencies`, `agency_phrases`.
+- `source_tag_map`: source, tag_type, tag_id, tag_label, concept_type, concept_id, method (exact, alias, ai or manual), confidence, reviewed, taxonomy_version.
+- `unknown_terms`: term, term_norm, concept_type, count, first_seen, suggested_concept_id, status.
+
+**Pipeline tables**
+- `pipeline_runs`: id, kind (`ingest`, `map`, `enrich`, `sync` or `evaluate`), source, started_at, finished_at, status, stats jsonb, warnings jsonb.
+- `raw_records`: source, external_id, run_id, payload jsonb, payload_hash, fetched_at. These are private and contain PII; this is the only place raw text lives.
+
+**Star schema**
+- `companies`: id, source_company_id, uid (CHE…), name, is_agency, agency_reason, size_class, industry_code.
+- `jobs` (the fact table), with these columns:
+  - identity and source: id, source, external_id, url, title, posting_language;
+  - dates: created_at, updated_at, first_seen, last_seen, deleted;
+  - classification: company_id, occupation_id, role_family_id, is_it, is_entry_level, seniority;
+  - conditions: workload_min, workload_max, remote, experience_min_years, education_level_id;
+  - housekeeping: quality_flags text[], text_clean (PII-stripped, private), text_hash, sample.
+- `job_locations`: job_id, canton, region, postal_code, is_primary.
+- `job_skills`: job_id, skill_id, origin (`x28`, `ai`, `inferred` or `manual`), explicit bool, requirement (`required`, `preferred` or `unknown`), evidence, inferred_from.
+- `job_languages`: job_id, language, min_level (CEFR), requirement, origin, evidence.
+
+**AI and verification tables**
+- `job_fields`: the three-value store. Columns: job_id, field, x28_value, ai_value, ai_evidence, ai_confidence, resolved_value, resolved_origin, status (`agree`, `ai_only`, `x28_only` or `conflict`).
+- `enrichments`: job_id, run_id, model, prompt_version, text_hash, response jsonb, valid, errors jsonb. This also caches results: the same text_hash and prompt_version are never sent twice.
+- `issues`: id, job_id, kind, field, detail, status, resolution.
+- `spot_checks`: job_id, field, item, verdict, reviewer, checked_at.
+
+Marts for history and trends come after the MVP. For the skeleton, cross-filtering runs live SQL over the star schema, which is fast enough for tens of thousands of rows.
+
+## 6. x28 loading and cleaning rules
+
+These rules come from the sample analysis:
+
+- **Adapter.** It flattens the nested JSON into the fields the pipeline needs:
+  - `company.*`;
+  - `geolocations[].province`, which already holds the canton code;
+  - `metadata[]` by type: JOB, JOB_CLUSTER, SKILL, JOB_EXPERIENCE, LANGUAGE_SKILL;
+  - `workquota`, `language`, `created`, `updated`, `deleted`;
+  - the sample flag (`junior`, `general` or `both`).
+- **PII.** Regular expressions remove emails (found in 46% of texts) and phone numbers (found in 11–24%) before storage and before any AI call. Contact names are never extracted.
+- **IT or non-IT.** JOB IDs are checked against the occupations of the role families. About 5% of the sample is non-IT (Mechatroniker, Automechaniker, "Administration und Empfang"), even though x28 tags all of it "Informatiker-Jobs". The JOB_CLUSTER tag therefore cannot be used as the filter.
+- **Agency.** The x28 flag, plus the agency list, plus the phrases. In the junior sample, **67%** of postings come from agencies; ONE Agency (55) and myitjob (33) dominate.
+- **Location.** 34% of junior postings list more than 3 cantons (myitjob alone accounts for 21), and 56 have no location. National counts count a posting once; canton counts count it in each canton; a posting with no location goes to "unknown". Postings with more than 3 cantons get the flag `multi_region`.
+- **Stale postings.** The median age of junior postings is 476 days, yet every posting was updated in Nov–Dec 2026. Postings older than 12 months get the flag `stale`. Whether to exclude them is a filter option.
+- **Duplicates.** Same x28 id, or same normalised title, company and date. The sample has 8 groups and 9 extra rows. The x28 `duplicategroup` field is requested for later.
+- **Seniority.** `JUNIOR` appears only in the junior sample; in the general sample the field is always null. **Null means "unknown", not "not junior".**
+
+## 7. AI enrichment and verification (OpenRouter)
+
+- **Client** (`lib/ai/openrouter.ts`): OpenAI-compatible chat completions, the model from configuration, JSON schema output where the model supports it, a timeout, retries, and a token and cost log per run.
+- **Input:** the cleaned text (PII stripped), the x28 fields after mapping, and the list of allowed IDs (role families, tech catalogue, languages, education levels).
+- **Output per posting**
+  - `is_it` and `role_family`, both with evidence;
+  - `entry_level` (true, false or unknown), with evidence;
+  - `tools[]`: catalogue ID or a new term, each with an exact quote and required or preferred;
+  - `languages[]`: language, minimum CEFR level, required or preferred, each with a quote;
+  - `experience_min_years` and `education_level`, both with quotes;
+  - `remote`, with a quote;
+  - `soft_skills[]`, which only confirms or adds to the x28 soft skills.
+- **Checks done by code**
+  - the response matches the schema;
+  - **every quote appears in the text** (after normalisation);
+  - every ID exists in the reference data;
+  - the answer is consistent (for example, entry-level with 3 or more years of experience is a conflict).
+  - A failed check means one retry, then an issue.
+- **Inference.** Explicit tools are expanded through `skill_implications` into skills and categories, stored with `origin=inferred` and `inferred_from`.
+- **Precedence for `resolved`**
+  - manual beats AI with a verified quote;
+  - AI beats x28 for languages, experience, education, entry-level and tools;
+  - x28 beats AI for canton, company and workload;
+  - for role and IT status, agreement is accepted and disagreement goes to `issues`;
+  - for skills, the x28-mapped skills and the AI skills are combined, each keeping its origin.
+- **Cost.** About 2.5k input tokens and 0.4k output tokens per posting. The whole sample, including tag-mapping calls, costs a few dollars. Two or three models are compared on the sample, and the cheapest one that passes the spot-check is chosen.
+- **Spot-check** (`/review`). The user marks 20 stratified postings right or wrong per item, with quotes highlighted in the text. The result is the accuracy for tools, languages, entry-level and role, shown on `/quality`, for both the AI and x28.
+
+## 8. The ten metrics
+
+Every metric takes one shared filter:
+- period;
+- cantons;
+- role families and occupations;
+- skills, at category, skill or tool level;
+- spoken language;
+- company;
+- entry-level only;
+- exclude agencies;
+- exclude stale postings.
+
+Every metric returns its value, its base and a source reference (source, as-of date, sample label).
+
+| # | Metric | Definition | Visual |
+|---|---|---|---|
+| 1 | Postings and entry-level share | Count of distinct jobs; count and % flagged entry-level (unknown is shown separately) | KPI cards |
+| 2 | Postings by canton | Jobs per canton (multi-canton jobs counted in each canton, once nationally) plus "unknown" | Swiss canton map plus list |
+| 3 | Top occupations / role families | Jobs per role family, drilling down to ESCO occupation, with entry-level share | Horizontal bars |
+| 4 | Top hard skills | % of jobs with the skill (explicit plus inferred at category and skill level; explicit only at tool level), drill-down category → skill → tool | Bars with % |
+| 5 | Top soft skills | % of jobs, from mapped x28 tags plus AI | Bars with % |
+| 6 | Spoken-language requirements | % by combination (DE only, DE+EN, EN only, FR, …) plus the KPI "German not required" | Bars plus KPI |
+| 7 | Top employers | Jobs per company, direct employers by default (agencies via toggle); a click filters everything | Table or bars |
+| 8 | Demand over time | New jobs per month by `created`, with change versus the previous period (on the sample this is illustrative only) | Columns or line |
+| 9 | Rising and falling skills and roles | Change in share between two periods, shown only when the base is large enough | ↑/↓ list |
+| 10 | Entry barrier | % by minimum experience (none or ≤1, 2–3, 4+, unknown) and by education (none, EFZ, HF/FH/Uni, unknown) | Bars |
+
+## 9. Dashboard
+
+- **`/explorer`** is one page with ten panels. The filter state lives in the URL, as in Human's existing pattern, so filtered views can be shared as links.
+  - Clicking any bar, map region or table row sets a filter, and every panel recomputes.
+  - An active-filter bar shows removable chips.
+  - Multi-select is supported.
+  - The entry-level, agency and stale toggles sit in the header.
+- **Canton map:** open swisstopo canton boundaries, simplified and shipped as a static asset. Its licence must be checked in step 9.
+- **Every panel** has a footer giving source, as-of date and "x28 test sample".
+- **`/quality`** shows:
+  - pipeline run reports;
+  - taxonomy sync status;
+  - tag-mapping coverage;
+  - exclusions with their reasons;
+  - AI/x28 agreement per field;
+  - spot-check accuracy;
+  - open issues.
+- The existing pages and the demo data stay as they are.
+
+## 10. Steps
+
+Each step ends with a commit on `feature/mvp-skeleton`.
+
+| Step | Work | Done when | Estimate |
+|---|---|---|---|
+| **0. Setup** | Create the branch (done). Write this plan (done). Copy the x28 merged sample to `vendor-data/x28/`. Add `OPENROUTER_API_KEY` to `.env.local` (the user does this). Stop the old dev server. Run `npm ci`. | Lint, typecheck, tests and build all pass | 0.5 d |
+| **1. Specification** | `docs/metrics.md` (exact definitions of the ten metrics) and `docs/data-model.md` (tables, fields, origin, precedence) | Reviewed by the user | 1 d |
+| **2. Schema and migrations** | Migration runner for every `db/NNN_*.sql`; `002_reference.sql`, `003_pipeline.sql`; types in `lib/domain` | The database builds from scratch twice in a row; tests pass | 1–1.5 d |
+| **3. Reference data** | ESCO API client and sync (paging plus server-bug handling); own catalogues (role families, tech hierarchy, implications, languages, education, cantons, NOGA, agencies); `normalize()` and aliases; "Sync" on `/quality` plus `npm run taxonomy -- sync esco` | ESCO is loaded (about 3.5k occupations and about 14k skills, 4 languages); sync report written; unit tests for normalize and implications pass | 2–3 d |
+| **4. x28 ingestion and cleaning** | Adapter, PII stripping, rules, raw layer, star tables (x28 layer), run report; `npm run pipeline -- ingest x28 <file>` | 357 postings loaded; report shows how many were loaded or excluded and why; re-running creates no duplicates | 1.5 d |
+| **5. Tag mapping** | Exact match → aliases → ESCO candidates plus AI → review of frequent and low-confidence tags → `config/x28-tag-map.csv`; coverage report | Coverage report exists; frequent JOB and SKILL tags reviewed | 1.5–2 d |
+| **6. AI enrichment** | OpenRouter client, prompt and schema, code checks, caching, inference, `resolved` precedence, issues; compare 2–3 models | Every posting enriched; check failures logged; cost logged | 2 d |
+| **7. Spot-check and evaluation** | `/review` page; the user checks 20 postings (30–40 min); `npm run evaluate` | Accuracy per field for AI and x28 shown on `/quality` | 1 d plus the user's time |
+| **8. Metrics** | `lib/metrics` (filter → SQL, ten functions) plus tests on synthetic fixtures with known answers | All ten metrics are correct on fixtures and plausible on the sample | 1 d |
+| **9. Dashboard** | `/explorer`: ten panels, canton map, cross-filtering, chips, toggles, source footers | Clicking through the views works on the x28 sample | 2 d |
+| **10. Quality page, docs, demo** | Finish `/quality`; README section; demo script (structure → load → clean → AI check → metrics → dashboard) | Demo rehearsed end to end | 1 d |
+
+Total: about 15–18 working days at an intensive pace. Steps 6–7 can overlap with 8–9: the dashboard works with x28 values first and switches to `resolved` values when they are ready.
+
+## 11. Working rules
+
+- **Branch:** `feature/mvp-skeleton`, local only. **No `git push` without the user's explicit permission.** A pull request goes to Human (repo owner, hmnhoomandev) later.
+- **Secrets:** `OPENROUTER_API_KEY` lives only in `.env.local` (Git ignores it). The key is never pasted into chat or committed.
+- **x28 data:**
+  - It stays in `vendor-data/` (ignored) and is never committed or published.
+  - The first uploaded 200-job JSON contains an x28 session token. Do not copy that file; use the merged 357-posting file.
+  - Source of the merged sample: `C:\Users\Volodymyr\.claude\uploads\b4069015-f7ea-448e-bbac-c7c3e7044ffe\7b152c69-x28_test_sample_merged.json`.
+- **Tests and checks:** tests use synthetic fixtures only. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before every commit.
+- **Next.js:** this is Next.js 16.5.1. Read `node_modules/next/dist/docs/` before writing Next-specific code (see `AGENTS.md`).
+- **Dev server:** stop any running dev server before `npm ci`; Windows gives EPERM otherwise.
+
+## 12. Open items (not blocking the skeleton)
+
+Questions for x28:
+- Can they provide `seniority` for all postings?
+- Can they provide history for past periods?
+- What does the licence allow for AI processing and for displaying data (internal or public, aggregates or individual postings)?
+- Can they provide the fields `duplicategroup`, `homeoffice`, `temporary`, `educations` and `qualityscore`?
+- Can we get access to `/updates`?
+- Do they have a mapping of their tags to ESCO or ISCO?
+
+Other open items:
+- Check the licence of the swisstopo canton boundaries (step 9).
+- After the MVP: Studio corrections for x28 records, digests, further sources, history marts and trends.
