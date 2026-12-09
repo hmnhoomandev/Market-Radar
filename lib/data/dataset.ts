@@ -4,7 +4,8 @@
 
 import { cache } from 'react';
 import { staffSession } from '../access';
-import { database, databaseEnabled, type Connection } from '../db';
+import { database, databaseEnabled, demoDatabase, type Connection } from '../db';
+import { ensureDemo } from '../sources/demo';
 import type { StaffRole } from '../staff';
 
 export type DatasetKind = 'real' | 'demo';
@@ -18,8 +19,20 @@ export type Dataset = {
 export const currentDataset = cache(async (): Promise<Dataset> => {
   const staff = await staffSession();
   if (staff) return { kind: 'real', db: databaseEnabled() ? await database() : null, staff };
-  return { kind: 'demo', db: null, staff: null };
+  return { kind: 'demo', db: await openDemo(), staff: null };
 });
+
+/** The demo database, filled on first use; null (and a log line) when it cannot be opened, so guests see a notice. */
+async function openDemo() {
+  try {
+    const db = await demoDatabase();
+    await ensureDemo(db);
+    return db;
+  } catch (error) {
+    console.error('Demo database unavailable:', error);
+    return null;
+  }
+}
 
 /** What the data banner says: the source, how many IT postings and the as-of date. */
 export const datasetSummary = cache(async () => {

@@ -3,14 +3,14 @@
 
 import type { Connection } from '../db';
 import {
-  DEMAND_MONTHS, SOURCE_LABEL, TOP_COMBINATIONS, TOP_N, TREND_MIN_ITEM_JOBS, TREND_MIN_PERIOD_JOBS, TREND_MIN_Z, TREND_ROWS,
+  DEMAND_MONTHS, SOURCE_LABELS, TOP_COMBINATIONS, TOP_N, TREND_MIN_ITEM_JOBS, TREND_MIN_PERIOD_JOBS, TREND_MIN_Z, TREND_ROWS,
 } from './constants';
 import {
   combinationKeySql, educationBuckets, educationBucketSql, experienceBuckets, experienceBucketSql, hardSkillRowsSql, jobsCte, monthSql,
   Params, statedLanguagesSql, type Dimension, type EducationBucket, type ExperienceBucket, type Filter,
 } from './filter';
 
-export type Source = { source: 'x28'; asOf: string | null; label: string };
+export type Source = { source: string; asOf: string | null; label: string };
 export type MetricResult<T> = {
   data: T;
   /** Jobs in the panel's universe after its filter: the denominator of its shares. */
@@ -31,11 +31,15 @@ export function addMonths(month: string, delta: number) {
 }
 const monthsFrom = (from: string, to: string) => Array.from({ length: Math.max(0, monthIndex(to) - monthIndex(from) + 1) }, (_, index) => addMonths(from, index));
 
-/** The as-of date: the snapshot date of the latest successful x28 ingest. */
+/**
+ * The source and as-of date: the snapshot date of the latest successful ingest. A database holds one source,
+ * x28 in the real database and the generated postings in the demo database (lib/sources/demo).
+ */
 export async function metricSource(db: Connection): Promise<Source> {
-  const asOf = (await db.query<{ as_of: string | null }>(
-    "SELECT max(as_of) AS as_of FROM radar_pipeline_runs WHERE kind = 'ingest' AND source = 'x28' AND status = 'ok'")).rows[0]?.as_of ?? null;
-  return { source: 'x28', asOf, label: SOURCE_LABEL };
+  const row = (await db.query<{ source: string; as_of: string | null }>(
+    "SELECT source, as_of FROM radar_pipeline_runs WHERE kind = 'ingest' AND status = 'ok' ORDER BY as_of DESC NULLS LAST, finished_at DESC LIMIT 1")).rows[0];
+  const source = row?.source ?? 'x28';
+  return { source, asOf: row?.as_of ?? null, label: SOURCE_LABELS[source] ?? source };
 }
 
 /**

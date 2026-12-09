@@ -17,7 +17,18 @@ export type Connection = {
   migrate(sql: string): Promise<void>;
   close(): Promise<void>;
 };
-let connection: Promise<Connection> | undefined;
+
+/**
+ * Two databases with the same schema (docs/restructure-plan.md R3): `real` holds the x28 data for signed-in
+ * staff, `demo` the invented postings for guests. Each is shared PostgreSQL when its URL is set, otherwise an
+ * embedded PGlite directory under .market-radar/.
+ */
+export type DatabaseKind = 'real' | 'demo';
+const targets: Record<DatabaseKind, () => { url: string | undefined; directory: string }> = {
+  real: () => ({ url: process.env.DATABASE_URL, directory: process.env.LOCAL_DATABASE_DIR || '.market-radar/postgres' }),
+  demo: () => ({ url: process.env.DEMO_DATABASE_URL, directory: process.env.LOCAL_DEMO_DATABASE_DIR || '.market-radar/postgres-demo' }),
+};
+const connections: Partial<Record<DatabaseKind, Promise<Connection>>> = {};
 
 const migrationName = /^(\d{3})(?:_[a-z0-9_-]+)?\.sql$/;
 
@@ -35,8 +46,8 @@ export function databaseEnabled() {
   return process.env.RADAR_DEMO_ONLY !== '1' && Boolean(process.env.DATABASE_URL || process.env.LOCAL_DATABASE === '1');
 }
 
-async function connect(): Promise<Connection> {
-  const connectionString = process.env.DATABASE_URL;
+async function connect(kind: DatabaseKind): Promise<Connection> {
+  const { url: connectionString, directory: localDirectory } = targets[kind]();
   let db: Connection;
   if (connectionString) {
     const pool = new Pool({ connectionString, max: 5, types: pgTypes });
@@ -62,7 +73,7 @@ async function connect(): Promise<Connection> {
     };
   } else {
     const { PGlite } = await import('@electric-sql/pglite');
-    const directory = resolve(process.env.LOCAL_DATABASE_DIR || '.market-radar/postgres');
+    const directory = resolve(localDirectory);
     await mkdir(directory, { recursive: true });
     const local = new PGlite(directory, { parsers: { [DATE_OID]: keepDateText } });
     db = {
@@ -82,14 +93,26 @@ async function connect(): Promise<Connection> {
   return db;
 }
 
-export function database() {
-  if (!databaseEnabled()) throw new Error('Database access is unconfigured.');
-  connection ??= connect().catch(error => { connection = undefined; throw error; });
-  return connection;
+function open(kind: DatabaseKind) {
+  connections[kind] ??= connect(kind).catch(error => { connections[kind] = undefined; throw error; });
+  return connections[kind];
 }
 
-export async function closeDatabase() {
-  const db = await connection;
-  connection = undefined;
-  await db?.close();
+/** The real database (x28 data). Only signed-in staff requests and the pipeline commands open it. */
+export function database() {
+  if (!databaseEnabled()) throw new Error('Database access is unconfigured.');
+  return open('real');
+}
+
+/** The demo database (invented postings, lib/sources/demo). Guests see only this one. */
+export function demoDatabase() {
+  return open('demo');
+}
+
+export async function closeDatabase(kind?: DatabaseKind) {
+  for (const key of kind ? [kind] : (Object.keys(targets) as DatabaseKind[])) {
+    const db = await connections[key]?.catch(() => undefined);
+    connections[key] = undefined;
+    await db?.close();
+  }
 }

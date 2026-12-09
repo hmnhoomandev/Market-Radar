@@ -26,9 +26,9 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     <div className="page-head"><div><h1>Swiss IT job market<span>.</span></h1>
       <p>Where IT jobs are, which roles and skills employers ask for, and how open they are to beginners.
         Click any bar, canton or month to filter the whole page.</p></div></div>
-    {!loaded && <section className="panel"><h2>{kind === 'demo' ? 'Demo data is not loaded' : 'Storage unavailable'}</h2>
+    {!loaded && <section className="panel"><h2>{kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}</h2>
       <p>{kind === 'demo'
-        ? <>The demo database is empty on this server. <Link className="text-link" href="/signin">Sign in</Link> to see the real market.</>
+        ? <>The demo data could not be opened on this server. <Link className="text-link" href="/signin">Sign in</Link> to see the real market.</>
         : 'Configure PostgreSQL or enable the local development database (see the README).'}</p></section>}
     {loaded && <Dashboard {...loaded} />}
   </>;

@@ -25,6 +25,8 @@ Use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env.local` and s
 
 Then run `npm run dev` and open http://localhost:3000.
 
+Guests see demo data from a second database, `.market-radar/postgres-demo` (or `DEMO_DATABASE_URL`). It fills itself on the first guest visit; `npm run demo [-- --as-of YYYY-MM-DD] [--jobs N] [--seed N]` rebuilds it. The postings are generated from hand-written distributions in `lib/sources/demo/profiles.ts` with fictional employers; nothing in them comes from x28.
+
 The embedded database serves one process at a time, so stop `npm run dev` before you run a command below.
 
 ## Data pipeline
