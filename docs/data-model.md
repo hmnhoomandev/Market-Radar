@@ -276,7 +276,9 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 
 ## 4. Field origins and precedence
 
-**Valid AI values.** An AI value counts only when the response matches the schema, every quote is found in `text_clean` (after `normalize()`), and every id exists in the reference data. An invalid value is treated as absent, and an `invalid_ai` issue is opened.
+**Valid AI values.** An AI value counts only when the response matches the schema, every quote is found as whole words in the title or `text_clean` (after `normalize()`, so "Java" is not found in "JavaScript"; a quote with "…" counts when each part is found), and every id exists in the reference data. `is_it` and `role_family` must agree with each other (an IT answer with `rf:non-it` drops both), and experience above 25 years is dropped as a misreading. A value or list item that fails is treated as absent; the rest of the answer stays usable. A text whose answer fails a check is asked once more, with the problems listed; the answer with fewer problems is kept. Every job whose kept answer still lost something, or that got no usable answer, has an open `invalid_ai` issue (field null, detail: model and problems); it closes when a later answer passes.
+
+**What the AI sees** (`lib/ai/enrich-job.ts`, prompt `enrich-1`): the title and `text_clean` of the first job with that text, and the allowed ids of role families, soft skills and education levels. It does not see x28's values, so that the comparison with x28 and the spot check measure two independent readings. Tools come back as names and are matched in code (`resolveToolNames` in `lib/pipeline/enrich.ts`): our aliases and ESCO labels, then the name without parentheses or a trailing version ("Django 4" → Django), then the compact spelling; names of spoken languages or soft skills are not tools. Names that match nothing go to `radar_unknown_terms` with the number of texts naming them.
 
 | Field | x28 value | AI value | Resolved |
 |---|---|---|---|
@@ -350,7 +352,7 @@ Observation to confirm with x28: SKILL tag ids below 1,000 (94 distinct in the s
   - jobs and companies are upserted by id. An older version of a posting (earlier `updated`) never overwrites a newer one, but its `first_seen` and `last_seen` still move;
   - per job, rows with origin `x28` in the bridge tables, and the job's tags and locations, are replaced. AI and manual rows are untouched, and inferred rows are recomputed;
   - the x28 values in `radar_job_fields` are rewritten and the touched jobs are resolved again.
-- **Enrich:** a job is skipped when a valid enrichment exists for its (`text_hash`, `prompt_version`, `model`).
+- **Enrich:** a text is skipped when a valid enrichment exists for its (`text_hash`, `prompt_version`, `model`); `--force` asks again and marks the earlier answer invalid. A text without a usable answer is asked again on the next run. Applying a model (the default; `--no-apply` only stores answers for comparison) rewrites the AI values of every x28 job from that model's answers, replacing any other model's, then recomputes inferred skills and resolves again, in one transaction.
 - **Map:** reviewed rows are reloaded from `config/x28-tag-map.csv`, automatic rows are kept (or redone with `--refresh`), and every x28 job is re-projected (x28 skill rows, the x28 values of occupation, family and IT status, inferred skills) and resolved again, in one transaction. Nothing is ingested again.
 - **Resolve:** a pure function of the x28 values, the valid AI values, the manual values and the configuration. It can be re-run at any time.
 - **ESCO sync:** upserts by URI.
@@ -385,3 +387,10 @@ Decided in step 5 by Claude on the user's behalf (2026-12-09); the user can spot
 15. **Generic JOB titles get no occupation** (Projektleiter, Projektmanager, Projektassistent, Manager, Berater, Assistent, Sachbearbeiter, Analyst, Techniker, Ingenieur), so they never make a job non-IT; the AI decides in step 6. The same holds for roles ESCO lacks (DevOps Engineer, Cloud Spezialist, Scrum Master, Mediamatiker).
 16. **Debatable JOB mappings:** "Systemingenieur" → ICT system administrator (ESCO has no IT systems engineer); ERP and SAP consultants (SAP-Berater, Abacus-Berater, ERP Consultant) → ICT application configurator, the ERP/SAP family; "Data Engineer" → data warehouse designer; "SPS Software-Ingenieur" (PLC programming) → automation engineer, so non-IT like CNC programming; "Telematiker" → telecommunications technician, non-IT; "Business Analyst" → ICT business analyst.
 17. **No confidence threshold.** The AI's confidence is poorly calibrated (many right answers at 0.4–0.5), so every automatic mapping is used. Frequent tags were reviewed instead, and low-confidence ones are listed on `/quality`.
+
+Decided in step 6 by Claude on the user's behalf (2026-12-09):
+
+18. **The AI does not see x28's values** (plan §7 lists them as input). Independent readings make the comparison with x28 and the spot check meaningful, and they keep x28 tags from steering the answer.
+19. **Tools come back as names, not catalogue ids.** Sending the whole technology catalogue with every posting would cost more than the posting itself; names are matched in code (§4), and what stays unmatched is listed on `/quality`.
+20. **One answer per text, not per job.** Jobs with the same cleaned text share it; the first job's title goes with the text.
+21. **No confidence values.** The enrichment schema asks for quotes instead of confidences (`ai_confidence` stays empty): a quote can be checked, a confidence cannot (see item 17).

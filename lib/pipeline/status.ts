@@ -3,6 +3,7 @@
 
 import type { Connection } from '../db';
 import { x28MappedTagTypes } from '../domain/vocabulary';
+import { compareModels } from './enrich';
 
 export type JobSummary = {
   jobs: number;
@@ -138,4 +139,45 @@ export async function tagCoverage(db: Connection): Promise<TagCoverage> {
   const lastRun = (await db.query<{ finished_at: string | null }>(
     "SELECT max(finished_at)::text AS finished_at FROM radar_pipeline_runs WHERE kind = 'map' AND source = 'x28' AND status = 'ok'")).rows[0].finished_at;
   return { types, jobs: jobs.jobs, jobs_with_occupation: jobs.with_occupation, jobs_with_x28_skills: jobs.with_skills, last_run: lastRun };
+}
+
+export type FieldStatusCount = { field: string } & Record<'agree' | 'refined' | 'ai_only' | 'x28_only' | 'conflict' | 'none', number>;
+export type EnrichmentStatus = {
+  applied: { model: string; finished_at: string; stats: Record<string, unknown> } | null;
+  texts: number;
+  comparison: Awaited<ReturnType<typeof compareModels>>;
+  fields: FieldStatusCount[];
+  issues: { invalid_ai: number; conflict: number; consistency: number };
+  unknown_terms: { term: string; count: number }[];
+};
+
+/** The AI layer: which model's answers are applied, how the fields resolve, open issues and the model comparison. */
+export async function enrichmentStatus(db: Connection): Promise<EnrichmentStatus> {
+  const applied = (await db.query<{ input: string; finished_at: string; stats: Record<string, unknown> }>(
+    `SELECT input, finished_at::text, stats FROM radar_pipeline_runs WHERE kind = 'enrich' AND source = 'x28' AND status = 'ok'
+       AND stats->'applied' IS NOT NULL AND stats->'applied' <> 'null'::jsonb ORDER BY finished_at DESC LIMIT 1`)).rows[0];
+  const texts = (await db.query<{ texts: number }>(
+    "SELECT count(DISTINCT text_hash)::int AS texts FROM radar_jobs WHERE source = 'x28' AND NOT deleted AND text_clean IS NOT NULL")).rows[0].texts;
+  const fields = (await db.query<FieldStatusCount>(
+    `SELECT f.field,
+       count(*) FILTER (WHERE f.status = 'agree')::int AS agree, count(*) FILTER (WHERE f.status = 'refined')::int AS refined,
+       count(*) FILTER (WHERE f.status = 'ai_only')::int AS ai_only, count(*) FILTER (WHERE f.status = 'x28_only')::int AS x28_only,
+       count(*) FILTER (WHERE f.status = 'conflict')::int AS conflict, count(*) FILTER (WHERE f.status = 'none')::int AS none
+     FROM radar_job_fields f JOIN radar_jobs j ON j.id = f.job_id
+     WHERE j.source = 'x28' AND NOT j.deleted AND j.duplicate_of IS NULL GROUP BY f.field`)).rows;
+  const order = ['is_it', 'role_family', 'occupation', 'entry_level', 'experience_min_years', 'education_level', 'remote', 'posting_language'];
+  fields.sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field));
+  const issues = Object.fromEntries((await db.query<{ kind: string; n: number }>(
+    `SELECT i.kind, count(*)::int AS n FROM radar_issues i JOIN radar_jobs j ON j.id = i.job_id
+     WHERE j.source = 'x28' AND NOT j.deleted AND j.duplicate_of IS NULL AND i.status = 'open' GROUP BY i.kind`)).rows.map(row => [row.kind, row.n]));
+  const unknown = (await db.query<{ term: string; count: number }>(
+    "SELECT term, count FROM radar_unknown_terms WHERE concept_type = 'skill' AND status = 'open' ORDER BY count DESC, term LIMIT 15")).rows;
+  return {
+    applied: applied ? { model: applied.input.split(' ')[0], finished_at: applied.finished_at, stats: applied.stats } : null,
+    texts,
+    comparison: await compareModels(db),
+    fields,
+    issues: { invalid_ai: issues.invalid_ai ?? 0, conflict: issues.conflict ?? 0, consistency: issues.consistency ?? 0 },
+    unknown_terms: unknown,
+  };
 }

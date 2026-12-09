@@ -5,7 +5,7 @@
 id,level,parent,label_en,label_de,aliases,esco_uri
 cat-programming,category,,Programming languages,Programmiersprachen,programming|Programmierung|programmation|programmazione,
 python,skill,cat-programming,Python,Python,Python 3|Python3|Python programming,http://data.europa.eu/esco/skill/ccd0a1d9-afda-43d9-b901-96344886e14d
-java,skill,cat-programming,Java,Java,Java SE|Java EE|Jakarta EE|J2EE,http://data.europa.eu/esco/skill/19a8293b-8e95-4de3-983f-77484079c389
+java,skill,cat-programming,Java,Java,Java SE|Java EE|JEE|Jakarta EE|J2EE,http://data.europa.eu/esco/skill/19a8293b-8e95-4de3-983f-77484079c389
 csharp,skill,cat-programming,C#,C#,C Sharp|CSharp|C#.NET,http://data.europa.eu/esco/skill/4c016b68-4116-468c-9dc6-42710c239e4a
 dotnet,skill,cat-programming,.NET,.NET,dotnet|.NET Core|.NET Framework|.NET-Entwicklung|.NET entwickeln|NET Core,
 javascript,skill,cat-programming,JavaScript,JavaScript,JS|ECMAScript|ES6,http://data.europa.eu/esco/skill/3cd569a2-4f88-4c1e-9995-8dce8c5e51a7

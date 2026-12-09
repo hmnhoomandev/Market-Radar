@@ -5,7 +5,7 @@ import { database, databaseEnabled } from '../../lib/db';
 import { one, type Query } from '../../lib/analytics';
 import { number } from '../../lib/market';
 import { recentRuns } from '../../lib/pipeline/runs';
-import { jobSummary, tagCoverage, type JobSummary, type TagCoverage, type TagCoverageEntry } from '../../lib/pipeline/status';
+import { enrichmentStatus, jobSummary, tagCoverage, type EnrichmentStatus, type JobSummary, type TagCoverage, type TagCoverageEntry } from '../../lib/pipeline/status';
 import { taxonomyStatus } from '../../lib/taxonomy/status';
 import { syncReferenceData } from './actions';
 
@@ -23,7 +23,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const error = one(query, 'error');
   const done = one(query, 'done');
   const data = role && databaseEnabled()
-    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), tags: await tagCoverage(db) }))
+    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), tags: await tagCoverage(db), enrichment: await enrichmentStatus(db) }))
     : null;
   const counts = data?.status.counts;
   const esco = data?.status.versions.find(version => version.source === 'esco');
@@ -31,7 +31,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const escoRunning = data?.runs.some(run => run.kind === 'sync' && run.source === 'esco' && run.status === 'running' && !run.abandoned);
 
   return <Shell path="/quality"><div className="hero"><div><p className="eyebrow">MVP SKELETON · X28 TEST SAMPLE</p><h1>Data quality<span>.</span></h1>
-    <p>Reference data, the x28 sample, pipeline runs and checks behind the Market Radar MVP. Mapping coverage, AI agreement and spot-check accuracy follow in the next steps.</p></div></div>
+    <p>Reference data, the x28 sample, pipeline runs and checks behind the Market Radar MVP. Spot-check accuracy follows in the next step.</p></div></div>
     {error && <p className="notice" role="alert">{error}</p>}
     {done === 'catalogues' && <p className="notice" role="status">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
@@ -78,6 +78,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
       </section>
       <X28Panel jobs={data.jobs} ingest={data.runs.find(run => run.kind === 'ingest' && run.source === 'x28' && run.status === 'ok')} />
       {data.jobs.jobs > 0 && <TagMappingPanel coverage={data.tags} run={data.runs.find(run => run.kind === 'map' && run.source === 'x28' && run.status === 'ok')} />}
+      {data.jobs.jobs > 0 && <EnrichmentPanel status={data.enrichment} />}
       <section className="panel"><h2>Pipeline runs</h2>
         {data.runs.length ? <div className="table-scroll"><table><thead><tr><th>Kind</th><th>Source</th><th>Status</th><th>Started</th><th>Finished</th><th>Warnings</th></tr></thead><tbody>
           {data.runs.map(run => <tr key={run.id}><td>{run.kind}</td><td>{run.source}</td>
@@ -171,5 +172,63 @@ function TagMappingPanel({ coverage, run }: { coverage: TagCoverage; run?: { fin
     <p className="footnote">Review: copy rows into <code>config/x28-tag-map.csv</code> (worksheet: <code>npm run pipeline -- review x28 &lt;file&gt;</code>), then run
       <code> npm run pipeline -- map x28</code> with the web server stopped.
       {run ? ` Last mapping run: ${when(run.finished_at)}${stats.ai?.usage?.calls ? `, ${number(stats.ai.usage.calls)} AI calls (${stats.ai.model ?? 'model'}), USD ${stats.ai.usage.cost_usd.toFixed(2)}` : ', no AI calls'}.` : ''}</p>
+  </section>;
+}
+
+const fieldNames: Record<string, string> = {
+  is_it: 'IT or not', role_family: 'Role family', occupation: 'Occupation', entry_level: 'Entry level', experience_min_years: 'Years of experience',
+  education_level: 'Education', remote: 'Remote work', posting_language: 'Posting language', text_language: 'Posting language',
+};
+type EnrichStats = { usage?: { total?: { cost_usd: number } }; applied?: { tool_names: number; tool_names_mapped: number } | null };
+
+function EnrichmentPanel({ status }: { status: EnrichmentStatus }) {
+  const { comparison } = status;
+  const percent = (value: number | null) => (value === null ? '—' : `${Math.round(100 * value)}%`);
+  const share = (part: number, whole: number) => (whole ? percent(part / whole) : '—');
+  const applied = comparison.models.find(model => model.model === status.applied?.model);
+  if (!comparison.models.length) {
+    return <section className="panel"><h2>AI enrichment</h2><p>No AI answers yet. Run <code>npm run pipeline -- enrich x28</code> with the web server stopped.</p></section>;
+  }
+  const tools = (status.applied?.stats as EnrichStats | undefined)?.applied;
+  return <section className="panel"><h2>AI enrichment</h2>
+    <p>Each distinct posting text went once to each model (plan step 6), without personal data and only to providers that keep no data.
+      The model never sees x28&apos;s values. Code checks every answer: each value needs a quote found in the posting, ids must exist,
+      and IT status and role family must agree. A failing value is dropped, and the text is asked once more with the problems listed.
+      Only the applied model&apos;s answers become AI values; the others are stored for comparison.</p>
+    <div className="metrics">
+      {([['Applied model', status.applied?.model ?? 'none', status.applied ? `answers of ${when(status.applied.finished_at)}` : 'enriched for comparison only'],
+        ['Texts answered', applied ? `${number(applied.texts)} / ${number(status.texts)}` : '—', applied ? `${number(applied.clean)} passed every check · ${number(applied.failed)} without an answer` : ''],
+        ['Check failures', number(status.issues.invalid_ai), 'jobs with an open invalid_ai issue: some value was dropped'],
+        ['Cost', applied ? `USD ${applied.cost_usd.toFixed(2)}` : '—', `all models: USD ${comparison.models.reduce((sum, model) => sum + model.cost_usd, 0).toFixed(2)}`],
+      ] as const).map(([title, value, note]) => <div className="metric" key={title}><span>{title}</span><strong>{value}</strong><small>{note}</small></div>)}
+    </div>
+    <div className="table-scroll"><table><thead><tr><th>Field (jobs not deleted, not duplicates)</th><th>Agree</th><th>AI refines</th><th>AI only</th><th>x28 only</th><th>Conflict</th><th>None</th></tr></thead><tbody>
+      {status.fields.map(field => <tr key={field.field}><td>{fieldNames[field.field] ?? field.field}</td><td>{number(field.agree)}</td><td>{number(field.refined)}</td>
+        <td>{number(field.ai_only)}</td><td>{number(field.x28_only)}</td><td>{number(field.conflict)}</td><td>{number(field.none)}</td></tr>)}
+    </tbody></table></div>
+    <p className="footnote">Open issues: {number(status.issues.conflict)} conflicts between x28 and the AI, {number(status.issues.consistency)} inconsistent answers
+      (for example an entry-level job that asks for 3 or more years).{tools ? ` Tool names: ${number(tools.tool_names_mapped)} of ${number(tools.tool_names)} distinct names found in our catalogue or ESCO.` : ''}</p>
+    <div className="table-scroll"><table><thead><tr><th>Model</th><th>Texts</th><th>All checks passed</th><th>Values dropped</th><th>No answer</th><th>Tokens in / out per request</th><th>USD</th>
+      {Object.keys(comparison.models[0].x28).map(field => <th key={field}>Agrees with x28: {fieldNames[field] ?? field}</th>)}</tr></thead><tbody>
+      {comparison.models.map(model => <tr key={model.model}><td>{model.model}{model.model === status.applied?.model ? ' (applied)' : ''}</td>
+        <td>{number(model.texts)}</td><td>{number(model.clean)}</td><td>{number(model.with_errors)}</td><td>{number(model.failed)}</td>
+        <td>{model.requests ? `${number(Math.round(model.input_tokens / model.requests))} / ${number(Math.round(model.output_tokens / model.requests))}` : '—'}</td>
+        <td>{model.cost_usd.toFixed(2)}</td>
+        {Object.entries(model.x28).map(([field, { agree, compared }]) => <td key={field}>{share(agree, compared)} of {number(compared)}</td>)}</tr>)}
+    </tbody></table></div>
+    {comparison.pairs.length > 0 && <div className="table-scroll"><table><thead><tr><th>Models compared</th><th>Texts</th>
+      {Object.keys(comparison.pairs[0].fields).map(field => <th key={field}>{fieldNames[field] ?? field}</th>)}<th>Tools</th><th>Languages</th><th>Soft skills</th></tr></thead><tbody>
+      {comparison.pairs.map(pair => <tr key={`${pair.a} ${pair.b}`}><td>{pair.a} × {pair.b}</td><td>{number(pair.texts)}</td>
+        {Object.entries(pair.fields).map(([field, value]) => <td key={field}>{percent(value)}</td>)}
+        <td>{percent(pair.tools)}</td><td>{percent(pair.languages)}</td><td>{percent(pair.soft_skills)}</td></tr>)}
+    </tbody></table></div>}
+    {comparison.pairs.length > 0 && <p className="footnote">Fields: the share of texts where both models give the same value, “not stated” included.
+      Lists: the average overlap (shared items ÷ all items named by either model). Agreement is not accuracy: the spot check (plan step 7) measures that.</p>}
+    <div className="table-scroll"><table><thead><tr><th>Tool names the applied model found that match no skill</th><th>Texts</th></tr></thead><tbody>
+      {status.unknown_terms.length ? status.unknown_terms.map(term => <tr key={term.term}><td>{term.term}</td><td>{number(term.count)}</td></tr>)
+        : <tr><td colSpan={2}>None.</td></tr>}
+    </tbody></table></div>
+    <p className="footnote">Enrich: <code>npm run pipeline -- enrich x28 [--model M]</code>; compare without applying: <code>--no-apply</code>;
+      the comparison in the terminal: <code>npm run pipeline -- models</code>. Answers are cached by text, model and prompt version ({comparison.prompt_version}).</p>
   </section>;
 }

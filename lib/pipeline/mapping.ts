@@ -278,7 +278,8 @@ async function preferredLabels(db: Connection, type: 'occupation' | 'skill', ids
   return new Map(rows.map(item => [item.id, new Set([item.label_en, ...Object.values(item.labels ?? {})].map(label => normalize(label)))]));
 }
 
-async function compactMatches(db: Connection, type: 'occupation' | 'skill', compacts: string[]) {
+/** Concepts whose spelling equals the given terms once spaces are removed ("Software-Entwickler" = "Softwareentwickler"). */
+export async function compactMatches(db: Connection, type: 'occupation' | 'skill', compacts: string[]) {
   const map = new Map<string, { concept_id: string; origin: string }[]>();
   if (!compacts.length) return map;
   const rows = (await db.query<{ compact: string; concept_id: string; origin: string }>(

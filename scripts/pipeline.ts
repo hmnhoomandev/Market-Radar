@@ -5,6 +5,12 @@
 //   npm run pipeline -- coverage                                 show how far the tag map covers the loaded tags
 //   npm run pipeline -- review x28 <file> [--min-jobs N]         write the current map as a CSV worksheet for review;
 //                                                                reviewed rows go to config/x28-tag-map.csv
+//   npm run pipeline -- enrich x28 [--model M] [--limit N] [--force] [--no-apply] [--concurrency N]
+//                                                                AI enrichment (step 6): ask the model about every text
+//                                                                not answered yet, then apply its answers (unless
+//                                                                --no-apply, to compare models without using them;
+//                                                                --limit 0 applies stored answers without asking)
+//   npm run pipeline -- models                                   compare the models' stored answers
 // The AI step needs OPENROUTER_API_KEY in .env.local; OPENROUTER_MODEL overrides the default model.
 // Needs a database: DATABASE_URL, or LOCAL_DATABASE=1 for the embedded one (stop `next dev` first: the
 // embedded database allows one process at a time). Load the reference data first (npm run taxonomy).
@@ -13,7 +19,8 @@
 import { closeDatabase, database } from '../lib/db';
 
 const usage = 'Usage: npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD] | status | map x28 [--no-ai] [--refresh] [--model M]'
-  + ' | coverage | review x28 <file> [--min-jobs N]';
+  + ' | coverage | review x28 <file> [--min-jobs N]'
+  + ' | enrich x28 [--model M] [--limit N] [--force] [--no-apply] [--concurrency N] | models';
 
 async function main() {
   const args = process.argv.slice(2);
@@ -32,6 +39,10 @@ async function main() {
   const asOf = option('--as-of');
   const model = option('--model');
   const minJobs = Number(option('--min-jobs') ?? 1);
+  const limit = option('--limit');
+  const concurrency = option('--concurrency');
+  const force = flag('--force');
+  const noApply = flag('--no-apply');
   const noAi = flag('--no-ai');
   const refresh = flag('--refresh');
   const [command, source, file] = args;
@@ -58,6 +69,43 @@ async function main() {
     printCoverage(coverage);
     for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
     console.log(`x28 mapping finished in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
+  } else if (command === 'enrich' && source === 'x28' && !file) {
+    const { runEnrichment } = await import('../lib/pipeline/enrich');
+    const { configuredModel, emptyUsage, openRouterClient } = await import('../lib/ai/openrouter');
+    const count = (name: string, value: string | undefined, min: number) => {
+      if (value === undefined) return undefined;
+      if (!/^\d+$/.test(value) || Number(value) < min) throw new Error(`${name} needs a whole number of ${min} or more.`);
+      return Number(value);
+    };
+    const maxTexts = count('--limit', limit, 0);
+    // --limit 0 only applies stored answers, so it needs no key.
+    const ai = maxTexts === 0
+      ? { model: model ?? configuredModel(), usage: emptyUsage(), chat: async () => { throw new Error('No requests with --limit 0.'); } }
+      : openRouterClient({ model });
+    const db = await database();
+    const started = Date.now();
+    const { report } = await runEnrichment(db, {
+      ai, apply: !noApply, force, log: message => console.log(message), limit: maxTexts, concurrency: count('--concurrency', concurrency, 1),
+    });
+    console.log(JSON.stringify(report, null, 2));
+    console.log(`x28 enrichment finished in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
+  } else if (command === 'models' && !source) {
+    const { compareModels } = await import('../lib/pipeline/enrich');
+    const { models, pairs, prompt_version } = await compareModels(await database());
+    const percent = (value: number | null) => (value === null ? '–' : `${Math.round(100 * value)}%`);
+    console.log(`prompt ${prompt_version}`);
+    console.table(models.map(row => ({
+      model: row.model, texts: row.texts, clean: row.clean, with_errors: row.with_errors, failed: row.failed,
+      'tokens in/out per request': row.requests ? `${Math.round(row.input_tokens / row.requests)} / ${Math.round(row.output_tokens / row.requests)}` : '–',
+      usd: row.cost_usd.toFixed(3),
+      ...Object.fromEntries(Object.entries(row.x28).map(([field, { agree, compared }]) => [`x28 ${field}`, `${percent(compared ? agree / compared : null)} of ${compared}`])),
+    })));
+    if (!pairs.length) console.log('One model only: enrich with another (--model M --no-apply) to compare.');
+    else console.table(pairs.map(pair => ({
+      pair: `${pair.a} × ${pair.b}`, texts: pair.texts,
+      ...Object.fromEntries(Object.entries(pair.fields).map(([field, value]) => [field, percent(value)])),
+      tools: percent(pair.tools), languages: percent(pair.languages), soft_skills: percent(pair.soft_skills),
+    })));
   } else if (command === 'coverage' && !source) {
     const { tagCoverage } = await import('../lib/pipeline/status');
     printCoverage(await tagCoverage(await database()));
