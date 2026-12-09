@@ -82,8 +82,11 @@ CREATE TABLE IF NOT EXISTS radar_role_family_catalog (
   label_en text NOT NULL,
   sort integer NOT NULL DEFAULT 0,
   is_it boolean NOT NULL DEFAULT true,
-  catch_all boolean NOT NULL DEFAULT false
+  catch_all boolean NOT NULL DEFAULT false,
+  refines text[] NOT NULL DEFAULT '{}' -- families this one specialises: AI value wins as "refined", no conflict
 );
+-- Added after the first local databases were built.
+ALTER TABLE radar_role_family_catalog ADD COLUMN IF NOT EXISTS refines text[] NOT NULL DEFAULT '{}';
 
 CREATE TABLE IF NOT EXISTS radar_role_family_members (
   family_id text NOT NULL REFERENCES radar_role_family_catalog(id) ON DELETE CASCADE,

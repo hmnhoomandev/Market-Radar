@@ -95,6 +95,8 @@ test('catalogue checks catch broken hierarchies, implications and families', asy
       { skill_id: 'sql', implies: 'postgresql', note: '' },
       { skill_id: 'cat-databases', implies: 'nosql', note: '' },
       { skill_id: 'nosql', implies: 'sql', note: '' }],
+    roleFamilies: [...config.roleFamilies.filter(row => row.id !== 'qa-test'),
+      { ...config.roleFamilies.find(row => row.id === 'qa-test')!, refines: 'software-developer|other-it|astronomy' }],
     roleFamilyMembers: [{ family: 'astronaut', esco_uri: '', isco_code: '', label: 'nobody', note: '' }],
   };
   const { errors, warnings } = checkCatalogues(broken);
@@ -103,6 +105,9 @@ test('catalogue checks catch broken hierarchies, implications and families', asy
   assert.ok(errors.some(error => /form a cycle/.test(error)));
   assert.ok(errors.some(error => /unknown family "astronaut"/.test(error)));
   assert.ok(errors.some(error => /give either esco_uri or isco_code/.test(error)));
+  assert.ok(errors.some(error => /qa-test: catch-all families neither refine nor are refined/.test(error)));
+  assert.ok(errors.some(error => /qa-test: refines unknown family "astronomy"/.test(error)));
+  assert.ok(!errors.some(error => /software-developer/.test(error)));
   assert.ok(warnings.some(warning => /"postgres" names postgresql and orphan-tool/.test(warning)));
 });
 
@@ -135,6 +140,8 @@ test('catalogues load into a fresh database, link ESCO skills and resolve aliase
   assert.equal(report.counts.escoLinks, 1);
   assert.equal(report.counts.escoOtherProfessional, 1);
   assert.ok(report.counts.aliases > 1000);
+  const fullStack = await db.query<{ refines: string[] }>("SELECT refines FROM radar_role_family_catalog WHERE id = 'rf:full-stack-developer'");
+  assert.deepEqual(fullStack.rows[0].refines, ['rf:software-developer', 'rf:web-frontend-developer']);
 
   const skills = await db.query<{ id: string; canonical_id: string | null; level: string | null; parent_id: string | null }>(
     "SELECT id,canonical_id,level,parent_id FROM radar_skills WHERE origin='esco' ORDER BY id");

@@ -1,6 +1,6 @@
 # Members of the role families (docs/data-model.md §2). Give either esco_uri (one ESCO occupation) or isco_code
 # (an ISCO group, matched as a prefix of the occupation's code). An occupation's own row wins, then the longest
-# ISCO prefix, otherwise non-it. Drafted from ESCO v1.2 occupations on 2026-12-09; to be reviewed.
+# ISCO prefix, otherwise non-it. Drafted from ESCO v1.2 occupations and accepted by the user on 2026-12-09.
 family,esco_uri,isco_code,label,note
 software-developer,,2512,Software developers,
 software-developer,,2514,Applications programmers,

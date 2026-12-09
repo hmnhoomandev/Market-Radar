@@ -49,7 +49,15 @@ export type SkillRow = {
 
 export type OccupationSkillRow = { occupation_id: string; skill_id: string; relation: OccupationRelation };
 
-export type RoleFamilyRow = { id: string; label_en: string; sort: number; is_it: boolean; catch_all: boolean };
+export type RoleFamilyRow = {
+  id: string;
+  label_en: string;
+  sort: number;
+  is_it: boolean;
+  catch_all: boolean;
+  /** Families this one specialises; an AI answer naming this family refines an x28 answer naming one of them. */
+  refines: string[];
+};
 
 export type CantonRow = {
   code: string;

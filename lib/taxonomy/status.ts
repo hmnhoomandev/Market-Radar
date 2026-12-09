@@ -36,9 +36,9 @@ export async function taxonomyStatus(db: Connection) {
        (SELECT count(*)::int FROM radar_skills WHERE origin = 'esco' AND labels ? lang) AS skills
      FROM unnest(ARRAY['de','fr','it','en']) AS lang`)).rows;
   // ESCO occupations per role family, through the membership rules (docs/data-model.md §2).
-  const families = (await db.query<{ id: string; label_en: string; is_it: boolean; occupations: number }>(
-    `SELECT c.id, c.label_en, c.is_it, count(f.occupation_id)::int AS occupations
+  const families = (await db.query<{ id: string; label_en: string; is_it: boolean; refines: string[]; occupations: number }>(
+    `SELECT c.id, c.label_en, c.is_it, c.refines, count(f.occupation_id)::int AS occupations
      FROM radar_role_family_catalog c LEFT JOIN radar_occupation_families f ON f.family_id = c.id
-     GROUP BY c.id, c.label_en, c.is_it, c.sort ORDER BY c.sort`)).rows;
+     GROUP BY c.id, c.label_en, c.is_it, c.refines, c.sort ORDER BY c.sort`)).rows;
   return { versions, counts, languages, families };
 }

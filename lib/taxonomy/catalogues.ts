@@ -109,6 +109,13 @@ export function checkCatalogues(config: Catalogues): CatalogueCheck {
   const families = new Map(config.roleFamilies.map(row => [row.id, row]));
   unique('role-families.csv id', config.roleFamilies.map(row => row.id));
   for (const id of ['other-it', 'non-it']) if (families.get(id)?.catch_all !== 'true') errors.push(`role-families.csv: ${id} must exist as a catch-all family`);
+  for (const row of config.roleFamilies) {
+    for (const parent of listCell(row.refines)) {
+      const target = families.get(parent);
+      if (!target || parent === row.id) errors.push(`role-families.csv ${row.id}: refines unknown family "${parent}"`);
+      else if (target.catch_all === 'true' || row.catch_all === 'true') errors.push(`role-families.csv ${row.id}: catch-all families neither refine nor are refined`);
+    }
+  }
   unique('role-family-members.csv esco_uri', config.roleFamilyMembers.map(row => row.esco_uri).filter(Boolean));
   unique('role-family-members.csv isco_code', config.roleFamilyMembers.map(row => row.isco_code).filter(Boolean));
   for (const row of config.roleFamilyMembers) {
@@ -201,8 +208,9 @@ export async function loadCatalogues(db: Connection, config: Catalogues): Promis
 
     // Role families and their members.
     counts.roleFamilies = await upsert('radar_role_family_catalog',
-      [['id', 'text'], ['label_en', 'text'], ['sort', 'integer'], ['is_it', 'boolean'], ['catch_all', 'boolean']],
-      config.roleFamilies.map(row => ({ id: familyId(row.id), label_en: row.label_en, sort: Number(row.sort), is_it: row.is_it === 'true', catch_all: row.catch_all === 'true' })), ['id']);
+      [['id', 'text'], ['label_en', 'text'], ['sort', 'integer'], ['is_it', 'boolean'], ['catch_all', 'boolean'], ['refines', 'text[]']],
+      config.roleFamilies.map(row => ({ id: familyId(row.id), label_en: row.label_en, sort: Number(row.sort), is_it: row.is_it === 'true',
+        catch_all: row.catch_all === 'true', refines: listCell(row.refines).map(familyId) })), ['id']);
     await tx.query('DELETE FROM radar_role_family_members');
     const members = config.roleFamilyMembers;
     if (members.length && !escoOccupations) {

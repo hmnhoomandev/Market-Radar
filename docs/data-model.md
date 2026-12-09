@@ -89,7 +89,8 @@ This document fixes the tables, the fields, where each value comes from and whic
 - `label_en` text;
 - `sort` int;
 - `is_it` boolean: false only for `rf:non-it`;
-- `catch_all` boolean: true for `rf:other-it` and `rf:non-it`.
+- `catch_all` boolean: true for `rf:other-it` and `rf:non-it`;
+- `refines` text[]: the families this one specialises. Full-Stack Developer refines Software Developer and Web/Frontend Developer; Mobile Developer refines Software Developer; Cloud/DevOps Engineer refines System & Network Engineer and Software Developer. Catch-all families neither refine nor are refined.
 - This table is separate from Human's `radar_role_families`, which holds the tracked-role toggles of Data Studio (see §8).
 
 **`radar_role_family_members`**
@@ -102,7 +103,9 @@ This document fixes the tables, the fields, where each value comes from and whic
 2. its ISCO code, or an ISCO prefix of it, is listed as a member; the longest listed prefix wins. The IT prefixes (`133`, `25`, `35`) are listed as members of `rf:other-it`, so a more specific code such as `2512` can still point to a named family;
 3. otherwise → `rf:non-it`.
 
-The view `radar_occupation_families` applies these rules to every ESCO occupation (`occupation_id`, `family_id`, `via`). Full-Stack Developer and Cloud/DevOps Engineer have no ESCO occupation, so jobs reach them only through the AI (§4, `role_family`). Open for step 5: when an x28 JOB tag such as "DevOps Engineer" maps to a near occupation (ICT system administrator), the x28 family and the AI family differ and §4 raises an issue for every such job.
+The view `radar_occupation_families` applies these rules to every ESCO occupation (`occupation_id`, `family_id`, `via`).
+
+Full-Stack Developer and Cloud/DevOps Engineer have no ESCO occupation, so jobs reach them only through the AI. An x28 JOB tag such as "DevOps Engineer" maps to the nearest ESCO occupation, for example ICT system administrator, and so to System & Network Engineer. Without a rule, every such job would raise a conflict between the x28 family and the AI family. The `refines` list settles this: when the AI names a family that refines the x28 family, the AI value wins with status `refined` and no issue (§4). Two families that do not refine each other still raise a conflict.
 
 Families live in `config/role-families.csv`, members in `config/role-family-members.csv` (columns `family`, `esco_uri`, `isco_code`, `label`, `note`; exactly one of `esco_uri` and `isco_code`).
 
@@ -263,7 +266,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 | Field | x28 value | AI value | Resolved |
 |---|---|---|---|
 | `is_it` | the family of the x28 occupation: `rf:non-it` gives false; an unmapped JOB tag gives null | true or false, with a quote | manual; otherwise the value both agree on; otherwise the single value present; on conflict the x28 value (provisional) and an issue. When neither exists: true (origin `rule`), because x28 tags the whole sample as IT |
-| `role_family` | the family of the x28 occupation | a family id from the allowed list, with a quote | manual; if `is_it` is false, `rf:non-it`; agree → that value; x28 gives a catch-all or nothing and the AI a specific family → the AI value (`refined`); two different specific families → the x28 value (provisional) and an issue |
+| `role_family` | the family of the x28 occupation | a family id from the allowed list, with a quote | manual; if `is_it` is false, `rf:non-it`; agree → that value; x28 gives a catch-all or nothing and the AI a specific family → the AI value (`refined`); the AI family refines the x28 family (`refines`, §2) → the AI value (`refined`); two other specific families → the x28 value (provisional) and an issue; nothing at all → `rf:other-it` (origin `rule`) |
 | `occupation` | the primary JOB tag, mapped | none | primary = the first JOB tag that maps to an occupation. If the AI's family matches the family of another JOB tag of the same job, that tag becomes primary |
 | `entry_level` | `seniority = JUNIOR` → true; null → null (null never means false) | true, false or unknown, with a quote | the first rule that applies: (1) manual; (2) resolved experience ≥ 3 years → false, plus a `consistency` issue if something says true; (3) a valid AI value; (4) rules on the title and resolved fields: a senior keyword → false, experience ≤ 1 → true, an entry keyword or "Lehrabgänger" phrase → true, experience ≥ 2 → false; (5) x28 JUNIOR → true; (6) otherwise null |
 | `experience_min_years` | none | a number with a quote | manual, otherwise AI, otherwise null. Vague phrases have fixed values: "erste Erfahrung" / "first experience" = 1, "mehrjährige" / "several years" / "plusieurs années" = 3, "langjährige" / "extensive" = 5. A range takes its minimum |
@@ -345,3 +348,8 @@ The user accepted all of them on 2026-12-09.
 8. **`radar_spot_checks`** gains `subject` and the verdict `missed`, so that recall can be measured.
 9. **Languages are a union.** Plan §7 says "AI beats x28 for languages". Here the AI wins on level and requirement, but a language that only x28 found is kept.
 10. **The entry-level decision order** is in §4. Experience of 3 years or more overrides an entry-level signal.
+
+Decided after step 3 (accepted by the user on 2026-12-09):
+
+11. **Role-family members.** The 49 members in `config/role-family-members.csv` are accepted as drafted, including the debatable ones: "computer scientist" (a generic title) → Other IT, CNC programmer and ISCO 3521 (broadcast and audio-visual technicians) → Non-IT, ICT sales roles and ICT trainer → Other IT, IT auditor → IT Security, ICT application configurator → ERP/SAP Consultant.
+12. **Families without ESCO occupations** (Full-Stack, Cloud/DevOps) are reached through `refines` (§2), so the AI refines an x28 family instead of contradicting it.
