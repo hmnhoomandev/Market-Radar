@@ -35,3 +35,13 @@ export async function exportCleanRun(id: string) {
       FROM radar_clean_candidates WHERE run_id=$1 GROUP BY candidate->>'id' ORDER BY min(ordinal),min(reference)`, [id]);
   return result.rows;
 }
+
+export async function cleanDataset(dataset: Source['dataset']) {
+  const db = await cleanDatabase();
+  const result = await db.query<{ candidate: Posting; references: string[] }>(
+    `SELECT (array_agg(c.candidate ORDER BY r.created_at DESC,c.ordinal,c.reference))[1] AS candidate,
+      array_agg(c.reference ORDER BY r.created_at DESC,c.ordinal,c.reference) AS references
+      FROM radar_clean_candidates c JOIN radar_clean_runs r ON r.id=c.run_id
+      WHERE r.dataset=$1 GROUP BY c.candidate->>'id' ORDER BY min(c.title)`, [dataset]);
+  return result.rows;
+}
