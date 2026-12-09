@@ -96,6 +96,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS radar_role_family_members_occupation
 CREATE UNIQUE INDEX IF NOT EXISTS radar_role_family_members_isco
   ON radar_role_family_members(isco_code) WHERE isco_code IS NOT NULL;
 
+-- The family of every occupation: its own member row first, then the longest ISCO prefix that is a member,
+-- otherwise rf:non-it. `via` names the rule that applied.
+CREATE OR REPLACE VIEW radar_occupation_families AS
+SELECT o.id AS occupation_id,
+       coalesce(direct.family_id, prefix.family_id, 'rf:non-it') AS family_id,
+       CASE WHEN direct.family_id IS NOT NULL THEN 'occupation'
+            WHEN prefix.family_id IS NOT NULL THEN 'isco:' || prefix.isco_code
+            ELSE 'default' END AS via
+FROM radar_occupations o
+LEFT JOIN radar_role_family_members direct ON direct.occupation_id = o.id
+LEFT JOIN LATERAL (
+  SELECT m.family_id, m.isco_code FROM radar_role_family_members m
+  WHERE m.isco_code IS NOT NULL AND o.isco_code LIKE m.isco_code || '%'
+  ORDER BY length(m.isco_code) DESC
+  LIMIT 1
+) prefix ON true;
+
 -- Mapping --------------------------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS radar_aliases (

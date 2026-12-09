@@ -1,0 +1,25 @@
+# Phrases that show a posting is written for a client. Matched in the PII-stripped text after normalize().
+# The plural "für unsere Kunden" is left out: IT service companies use it for their own work.
+phrase,lang
+im Auftrag unseres Kunden,de
+im Auftrag unserer Kundin,de
+für unseren Kunden,de
+für unsere Kundin,de
+unser Kunde ist,de
+unser Kunde sucht,de
+unsere Kundin ist,de
+unsere Kundin sucht,de
+unser Auftraggeber,de
+pour notre client,fr
+pour le compte de notre client,fr
+pour notre mandant,fr
+notre client est,fr
+notre client recherche,fr
+on behalf of our client,en
+our client is,en
+our client seeks,en
+for our client,en
+per un nostro cliente,it
+per conto di un nostro cliente,it
+il nostro cliente è,it
+il nostro cliente cerca,it

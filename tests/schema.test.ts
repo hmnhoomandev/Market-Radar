@@ -14,7 +14,7 @@ const newTables = [
   'radar_pipeline_runs', 'radar_raw_records', 'radar_companies', 'radar_jobs', 'radar_job_locations',
   'radar_job_skills', 'radar_job_languages', 'radar_job_fields', 'radar_enrichments', 'radar_issues', 'radar_spot_checks',
 ];
-const newViews = ['radar_job_languages_resolved', 'radar_universe'];
+const newViews = ['radar_job_languages_resolved', 'radar_occupation_families', 'radar_universe'];
 const humanTables = ['radar_postings', 'radar_role_families', 'radar_sources', 'radar_staff'];
 
 async function useDirectory(directory: string) {
@@ -167,6 +167,29 @@ test('schema contract on a fresh database', async context => {
       { language: 'en', min_level: 'C1', requirement: 'preferred', resolved_origin: 'ai', origins: ['ai', 'x28'] },
       // A manual value beats the AI.
       { language: 'fr', min_level: 'A2', requirement: 'preferred', resolved_origin: 'manual', origins: ['manual', 'ai'] },
+    ]);
+
+    await statements(`
+      INSERT INTO radar_isco_groups(code,level,parent_code,label_en) VALUES
+        ('2',1,null,'Professionals'),('25',2,'2','ICT professionals'),('251',3,'25','Software developers and analysts'),
+        ('2512',4,'251','Software developers'),('2514',4,'251','Applications programmers');
+      INSERT INTO radar_role_family_catalog(id,label_en,sort,is_it,catch_all) VALUES
+        ('rf:mobile-developer','Mobile Developer',4,true,false),('rf:other-it','Other IT',98,true,true);
+      INSERT INTO radar_occupations(id,uri,isco_code,label_en) VALUES
+        ('esco:o1','http://data.europa.eu/esco/occupation/o1','2512','software developer'),
+        ('esco:o2','http://data.europa.eu/esco/occupation/o2','2514','mobile application developer'),
+        ('esco:o3','http://data.europa.eu/esco/occupation/o3','2514','ICT application configurator'),
+        ('esco:o4','http://data.europa.eu/esco/occupation/o4',null,'mechatronics technician');
+      INSERT INTO radar_role_family_members(family_id,occupation_id,isco_code) VALUES
+        ('rf:other-it',null,'25'),('rf:software-developer',null,'2512'),('rf:mobile-developer','esco:o2',null);
+    `);
+    const families = await db.query<{ occupation_id: string; family_id: string; via: string }>(
+      'SELECT occupation_id,family_id,via FROM radar_occupation_families ORDER BY occupation_id');
+    assert.deepEqual(families.rows.map(row => ({ ...row })), [
+      { occupation_id: 'esco:o1', family_id: 'rf:software-developer', via: 'isco:2512' }, // the longest prefix wins
+      { occupation_id: 'esco:o2', family_id: 'rf:mobile-developer', via: 'occupation' }, // an occupation member beats its ISCO group
+      { occupation_id: 'esco:o3', family_id: 'rf:other-it', via: 'isco:25' },
+      { occupation_id: 'esco:o4', family_id: 'rf:non-it', via: 'default' },
     ]);
   });
 

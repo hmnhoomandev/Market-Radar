@@ -1,0 +1,20 @@
+# Role families (plan D8): curated groups of ESCO occupations with English names. Ids get the prefix rf:.
+# Members are in role-family-members.csv. catch_all families take whatever no other family claims.
+id,label_en,sort,is_it,catch_all,description
+software-developer,Software Developer,1,true,false,"Designs, writes and maintains software, mainly backend and desktop applications."
+web-frontend-developer,Web / Frontend Developer,2,true,false,Builds websites and the browser side of web applications.
+full-stack-developer,Full-Stack Developer,3,true,false,Works on both frontend and backend of web applications.
+mobile-developer,Mobile Developer,4,true,false,Builds apps for iOS and Android.
+data-analyst-bi,Data Analyst / BI,5,true,false,"Analyses data and builds reports and dashboards."
+data-engineer,Data Engineer,6,true,false,"Builds data pipelines, warehouses and databases."
+data-scientist-ai,Data Scientist / AI,7,true,false,Builds statistical and machine-learning models and AI applications.
+it-support,IT Support / Service Desk,8,true,false,"Helps users with hardware, software and accounts; first and second level support."
+system-network-engineer,System & Network Engineer,9,true,false,"Runs servers, networks and IT infrastructure."
+cloud-devops-engineer,Cloud / DevOps Engineer,10,true,false,"Automates builds, deployments and cloud infrastructure."
+it-security,IT Security,11,true,false,Protects systems and data; security operations and governance.
+qa-test,QA / Test Engineer,12,true,false,Plans and automates software tests.
+erp-sap-consultant,ERP / SAP Consultant,13,true,false,"Configures and supports ERP systems such as SAP, Dynamics and Abacus."
+business-analyst,Business Analyst,14,true,false,Translates business needs into requirements for IT systems.
+ux-ui-designer,UX / UI Designer,15,true,false,Designs user experience and interfaces of digital products.
+other-it,Other IT,16,true,true,"IT occupations outside the families above, such as IT managers and architects."
+non-it,Non-IT,17,false,true,Occupations outside IT. Excluded from the dashboard (docs/metrics.md §1.1).

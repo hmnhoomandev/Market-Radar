@@ -1,0 +1,53 @@
+# Members of the role families (docs/data-model.md §2). Give either esco_uri (one ESCO occupation) or isco_code
+# (an ISCO group, matched as a prefix of the occupation's code). An occupation's own row wins, then the longest
+# ISCO prefix, otherwise non-it. Drafted from ESCO v1.2 occupations on 2026-12-09; to be reviewed.
+family,esco_uri,isco_code,label,note
+software-developer,,2512,Software developers,
+software-developer,,2514,Applications programmers,
+software-developer,http://data.europa.eu/esco/occupation/a7c1d23d-aeca-4bee-9a08-5993ed98b135,,ICT system developer,
+software-developer,http://data.europa.eu/esco/occupation/9ebaf3f0-0be0-47b7-b2b1-b3b04130fa81,,digital games developer,ISCO 2513
+software-developer,http://data.europa.eu/esco/occupation/10469d70-78a3-4650-9e29-d04de13c62c1,,embedded system designer,
+web-frontend-developer,,2513,Web and multimedia developers,
+web-frontend-developer,http://data.europa.eu/esco/occupation/866c7813-2c03-47d7-9bdc-192cfbace57c,,user interface developer,ISCO 2512
+mobile-developer,http://data.europa.eu/esco/occupation/bb6198c4-1d3e-40b9-9cc4-ad2dd9d7c74b,,industrial mobile devices software developer,
+mobile-developer,http://data.europa.eu/esco/occupation/2ed56c3f-61d6-4f7e-9ef8-8849eb102e4c,,mobile application developer,
+data-analyst-bi,http://data.europa.eu/esco/occupation/207d7b18-6540-432e-8aa6-785ed434572f,,business intelligence manager,outside the IT prefixes (ISCO 2421)
+data-analyst-bi,http://data.europa.eu/esco/occupation/d3edb8f8-3a06-47a0-8fb9-9b212c006aa2,,data analyst,
+data-engineer,,2521,Database designers and administrators,
+data-engineer,http://data.europa.eu/esco/occupation/7086d0ca-1e77-4690-89c9-7ed1a0478fa3,,data quality specialist,ISCO 2519
+data-scientist-ai,http://data.europa.eu/esco/occupation/35553663-deab-4d9a-bf22-15c1625d28e8,,ICT intelligent systems designer,
+data-scientist-ai,http://data.europa.eu/esco/occupation/258e46f9-0075-4a2e-adae-1ff0477e0f30,,data scientist,
+data-scientist-ai,http://data.europa.eu/esco/occupation/812c217d-32b7-4f6a-9faf-993d3577ac7f,,knowledge engineer,ISCO 2529
+it-support,,3512,ICT user support technicians,
+it-support,http://data.europa.eu/esco/occupation/b7aa4b4e-dbb6-4f58-b36c-35b9a7267972,,computer hardware repair technician,outside the IT prefixes (ISCO 7422)
+system-network-engineer,,2522,Systems administrators,
+system-network-engineer,,2523,Computer network professionals,
+system-network-engineer,,3511,ICT operations technicians,
+system-network-engineer,,3513,Computer network and systems technicians,
+system-network-engineer,http://data.europa.eu/esco/occupation/bd9d395a-d587-45c6-8d72-ceef226df9e1,,ICT system integration consultant,
+system-network-engineer,http://data.europa.eu/esco/occupation/07e60525-1aad-4099-aaf3-2c7014c92212,,integration engineer,"German ""Fachinformatiker Systemintegration"": system administration"
+it-security,,2529,Database and network professionals n.e.c.,mostly security in ESCO
+it-security,http://data.europa.eu/esco/occupation/76a1a76c-b014-4600-8901-56cb936de7ed,,ICT auditor manager,ISCO 2519
+it-security,http://data.europa.eu/esco/occupation/102e75c8-3b47-4964-9b47-30a980aed25c,,ICT disaster recovery analyst,ISCO 2519
+it-security,http://data.europa.eu/esco/occupation/a44a1dc5-be08-4840-8bd5-770c4ac1ca6d,,ICT security technician,ISCO 3512
+it-security,http://data.europa.eu/esco/occupation/cdd3d773-75a4-4f35-bd1d-1ac720afcf9d,,IT auditor,
+qa-test,,2519,Software and applications developers and analysts n.e.c.,mostly testers in ESCO
+erp-sap-consultant,http://data.europa.eu/esco/occupation/456ed487-02f2-45c9-9213-d0fd8e9a069d,,ICT application configurator,configures business software for customers: the closest ESCO match for ERP/SAP consultants
+business-analyst,http://data.europa.eu/esco/occupation/4b3201cb-ffc5-4f61-9fc3-5c0f0038fa5f,,ICT business analysis manager,
+business-analyst,http://data.europa.eu/esco/occupation/fe0fa514-b48d-4a53-9757-a283c0baacf0,,ICT business analyst,
+business-analyst,http://data.europa.eu/esco/occupation/a6a0b60f-08da-4faa-bf54-942987efb471,,ICT system analyst,
+ux-ui-designer,http://data.europa.eu/esco/occupation/faed411a-f920-4100-86a8-b877928b429c,,user experience analyst,
+ux-ui-designer,http://data.europa.eu/esco/occupation/96e20037-0a25-4bf6-a25e-808d1605d890,,user interface designer,ISCO 2513
+other-it,,133,ICT service managers,IT prefix: every ICT manager is IT
+other-it,,25,ICT professionals,IT prefix; the unit groups below are more specific
+other-it,,35,ICT technicians,IT prefix; the unit groups below are more specific
+other-it,http://data.europa.eu/esco/occupation/89b85c45-ddc7-4fe1-be5a-d3db2be11f3b,,ICT account manager,"outside the IT prefixes (ISCO 2434, ICT sales)"
+other-it,http://data.europa.eu/esco/occupation/57b459d4-655c-4053-b189-3c249ce33faf,,ICT business development manager,"outside the IT prefixes (ISCO 2434, ICT sales)"
+other-it,http://data.europa.eu/esco/occupation/16605833-c196-48d7-a6f5-bbdebdc353df,,ICT presales engineer,"outside the IT prefixes (ISCO 2434, ICT sales)"
+other-it,http://data.europa.eu/esco/occupation/9db7d74c-b46d-45c0-b611-6bcb7456ecc6,,ICT research manager,outside the IT prefixes (ISCO 1223)
+other-it,http://data.europa.eu/esco/occupation/9e657046-67ce-4e16-ab2e-ddb918638910,,ICT trainer,outside the IT prefixes (ISCO 2356)
+other-it,http://data.europa.eu/esco/occupation/e3229e40-f571-4b26-baca-29edc8fe313e,,computer scientist,"German ""Informatiker/in"": a generic title, so the AI step picks the specific family"
+other-it,http://data.europa.eu/esco/occupation/092fdeeb-a76f-4ed2-b248-90fd6eaaffef,,search engine optimisation expert,ISCO 2513; online marketing rather than development
+other-it,http://data.europa.eu/esco/occupation/a74f6c51-37e5-423e-aa5b-044e98663027,,web content manager,ISCO 2513; content rather than development
+non-it,,3521,Broadcasting and audio-visual technicians,"event and broadcast technology, not IT"
+non-it,http://data.europa.eu/esco/occupation/6e5ceba0-df96-465f-adb4-2e06ae715d43,,numerical tool and process control programmer,"German ""CNC-Programmierer/in"": machining, although ISCO puts it in 2514"

@@ -1,0 +1,30 @@
+# The 26 cantons with their BFS numbers and large regions, plus Liechtenstein, which appears in x28 data.
+# label is the official name in the canton's own language.
+code,bfs_number,label,label_de,label_fr,label_it,label_en,region,country
+ZH,1,Zürich,Zürich,Zurich,Zurigo,Zurich,CH04,CH
+BE,2,Bern,Bern,Berne,Berna,Bern,CH02,CH
+LU,3,Luzern,Luzern,Lucerne,Lucerna,Lucerne,CH06,CH
+UR,4,Uri,Uri,Uri,Uri,Uri,CH06,CH
+SZ,5,Schwyz,Schwyz,Schwytz,Svitto,Schwyz,CH06,CH
+OW,6,Obwalden,Obwalden,Obwald,Obvaldo,Obwalden,CH06,CH
+NW,7,Nidwalden,Nidwalden,Nidwald,Nidvaldo,Nidwalden,CH06,CH
+GL,8,Glarus,Glarus,Glaris,Glarona,Glarus,CH05,CH
+ZG,9,Zug,Zug,Zoug,Zugo,Zug,CH06,CH
+FR,10,Fribourg,Freiburg,Fribourg,Friburgo,Fribourg,CH02,CH
+SO,11,Solothurn,Solothurn,Soleure,Soletta,Solothurn,CH02,CH
+BS,12,Basel-Stadt,Basel-Stadt,Bâle-Ville,Basilea Città,Basel-Stadt,CH03,CH
+BL,13,Basel-Landschaft,Basel-Landschaft,Bâle-Campagne,Basilea Campagna,Basel-Landschaft,CH03,CH
+SH,14,Schaffhausen,Schaffhausen,Schaffhouse,Sciaffusa,Schaffhausen,CH05,CH
+AR,15,Appenzell Ausserrhoden,Appenzell Ausserrhoden,Appenzell Rhodes-Extérieures,Appenzello Esterno,Appenzell Ausserrhoden,CH05,CH
+AI,16,Appenzell Innerrhoden,Appenzell Innerrhoden,Appenzell Rhodes-Intérieures,Appenzello Interno,Appenzell Innerrhoden,CH05,CH
+SG,17,St. Gallen,St. Gallen,Saint-Gall,San Gallo,St. Gallen,CH05,CH
+GR,18,Graubünden,Graubünden,Grisons,Grigioni,Graubünden,CH05,CH
+AG,19,Aargau,Aargau,Argovie,Argovia,Aargau,CH03,CH
+TG,20,Thurgau,Thurgau,Thurgovie,Turgovia,Thurgau,CH05,CH
+TI,21,Ticino,Tessin,Tessin,Ticino,Ticino,CH07,CH
+VD,22,Vaud,Waadt,Vaud,Vaud,Vaud,CH01,CH
+VS,23,Valais,Wallis,Valais,Vallese,Valais,CH01,CH
+NE,24,Neuchâtel,Neuenburg,Neuchâtel,Neuchâtel,Neuchâtel,CH02,CH
+GE,25,Genève,Genf,Genève,Ginevra,Geneva,CH01,CH
+JU,26,Jura,Jura,Jura,Giura,Jura,CH02,CH
+LI,,Liechtenstein,Liechtenstein,Liechtenstein,Liechtenstein,Liechtenstein,,LI

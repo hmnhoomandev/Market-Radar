@@ -64,9 +64,9 @@ This document fixes the tables, the fields, where each value comes from and whic
 - `origin`: `esco` or `radar`;
 - `label_en`, `labels`, `alt_labels`: as for occupations;
 - ESCO attributes, null for our own concepts:
-  - `skill_type`: `knowledge` or `skill/competence`;
+  - `skill_type`: the last segment of the ESCO skill-type URI, `knowledge` or `skill` (ESCO's "skill/competence"); a record with both is stored as `knowledge+skill`;
   - `reuse_level`: `transversal`, `cross-sector`, `sector-specific` or `occupation-specific`;
-- `kind`: `hard`, `soft`, `language` or `other`. ESCO transversal skills are `soft`; other ESCO knowledge and skill/competence items are `hard` unless the catalogue overrides them;
+- `kind`: `hard`, `soft`, `language` or `other`. ESCO skills in the `skill-language-groups` scheme are `language` (they are also marked transversal, so this is checked first); other transversal skills are `soft`; the remaining knowledge and skill/competence items are `hard`. A re-sync keeps `kind`, so a catalogue override survives it;
 - `level`: `category`, `skill` or `tool`, for hard skills only;
 - `parent_id` text → `radar_skills`: a tool's skill, or a skill's category. This tree drives the drill-down in M4. ESCO hard skills that the catalogue does not cover get level `skill` and parent `tech:cat-other-professional`;
 - `canonical_id` text → `radar_skills`. It is set on an ESCO skill that a catalogue entry covers; for example, ESCO "PostgreSQL" points to `tech:postgresql`. Lookups follow it, so metrics only ever see the canonical id;
@@ -99,9 +99,12 @@ This document fixes the tables, the fields, where each value comes from and whic
 
 **From an occupation to its family**, first match wins:
 1. the occupation is listed as a member;
-2. its ISCO code, or an ISCO prefix of it, is listed as a member;
-3. its ISCO code starts with one of the IT prefixes in `config/role-families.yaml` (proposal: `133`, `25`, `35`) → `rf:other-it`;
-4. otherwise → `rf:non-it`.
+2. its ISCO code, or an ISCO prefix of it, is listed as a member; the longest listed prefix wins. The IT prefixes (`133`, `25`, `35`) are listed as members of `rf:other-it`, so a more specific code such as `2512` can still point to a named family;
+3. otherwise → `rf:non-it`.
+
+The view `radar_occupation_families` applies these rules to every ESCO occupation (`occupation_id`, `family_id`, `via`). Full-Stack Developer and Cloud/DevOps Engineer have no ESCO occupation, so jobs reach them only through the AI (§4, `role_family`). Open for step 5: when an x28 JOB tag such as "DevOps Engineer" maps to a near occupation (ICT system administrator), the x28 family and the AI family differ and §4 raises an issue for every such job.
+
+Families live in `config/role-families.csv`, members in `config/role-family-members.csv` (columns `family`, `esco_uri`, `isco_code`, `label`, `note`; exactly one of `esco_uri` and `isco_code`).
 
 ### Mapping
 
@@ -113,7 +116,7 @@ This document fixes the tables, the fields, where each value comes from and whic
 - `lang`;
 - `origin`: `esco`, `x28`, `radar` or `ai`;
 - `reviewed` boolean;
-- unique on (`concept_type`, `alias_norm`, `concept_id`). When one `alias_norm` points to several concepts it is ambiguous, and the term goes to the candidate step.
+- unique on (`concept_type`, `alias_norm`, `concept_id`). Our own aliases (`radar`) take precedence: if one matches, only `radar` aliases count. ESCO alternative labels are noisy across languages (French "CMS" names surface-mount technology, German "SQL" names database management systems). When the remaining candidates point to several concepts, the term is ambiguous and goes to the candidate step.
 
 **`radar_source_tag_map`**
 - `source`, `tag_type`, `tag_id`: PK;
@@ -274,7 +277,7 @@ This document fixes the tables, the fields, where each value comes from and whic
 | soft skills | mapped SKILL tags of kind `soft` | confirmations and additions | the union of all origins |
 | languages | LANGUAGE_SKILL: ELEMENTARY → A2, GOOD → B2, NATIVE → C2 (approximate); requirement `unknown` | language, minimum CEFR level and requirement, with a quote | per language and attribute (level, requirement, evidence): the first value present in the order manual, AI, x28, so an AI answer without a level keeps x28's level. A language from only one source is kept, so the result is the union |
 
-Keyword lists for the entry-level rules (entry: junior, entry level, Einsteiger, Berufseinsteiger, Quereinsteiger, graduate, Absolvent, trainee, Praktikum/intern, Lehrabgänger; senior: senior, lead, principal, head of, Leiter/Leitung) live in `config/entry-level.yaml`. In the sample, 4 postings from the junior subset have a senior keyword in their title; these are expected to become `conflict` cases.
+Keyword lists for the entry-level rules (entry: junior, entry level, Einsteiger, Berufseinsteiger, Quereinsteiger, graduate, Absolvent, trainee, Praktikum/intern, Lehrabgänger; senior: senior, lead, principal, head of, Leiter/Leitung) live in `config/entry-level.csv`. In the sample, 4 postings from the junior subset have a senior keyword in their title; these are expected to become `conflict` cases.
 
 ## 5. From x28 to the model (adapter)
 

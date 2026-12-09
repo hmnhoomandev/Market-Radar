@@ -11,7 +11,7 @@ const pgTypes = {
     id === DATE_OID ? keepDateText : types.getTypeParser(id, format)) as typeof types.getTypeParser,
 };
 
-type Connection = {
+export type Connection = {
   query<T extends object>(sql: string, args?: unknown[]): Promise<{ rows: T[] }>;
   transaction<T>(callback: (connection: Connection) => Promise<T>): Promise<T>;
   migrate(sql: string): Promise<void>;

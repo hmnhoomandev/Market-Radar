@@ -58,7 +58,7 @@ vendor-data/x28/*.json (not in Git)            ESCO API (Sync)
         ▼                                              ▼
 [1] RAW        radar_raw_records (as received, hash)   radar_occupations / radar_skills / aliases
         ▼                                              ▲
-[2] CLEAN      x28 adapter → PII strip → rules         │ own catalogues (config/*.csv|yaml, in Git):
+[2] CLEAN      x28 adapter → PII strip → rules         │ own catalogues (config/*.csv, in Git):
                (IT/non-IT, agency, canton, dedupe,     │ tech hierarchy, role families, agencies,
                 stale, language)                       │ languages, education, cantons, NOGA
         ▼                                              │
@@ -78,12 +78,15 @@ vendor-data/x28/*.json (not in Git)            ESCO API (Sync)
 Code layout (new code only; Human's code stays where it is):
 
 ```
-config/            role-families.yaml, tech-skills.csv (hierarchy), skill-implications.csv,
-                   agencies.yaml, education-levels.yaml, nogas.yaml, x28-tag-map.csv (reviewed mappings)
+config/            role-families.csv, role-family-members.csv, tech-skills.csv (hierarchy),
+                   skill-implications.csv, agencies.csv, agency-phrases.csv, languages.csv,
+                   cefr-levels.csv, education-levels.csv, cantons.csv, regions.csv, nogas.csv,
+                   x28-industries.csv, x28-tag-map.csv (reviewed mappings); all CSV, `#` starts a comment
 db/                001.sql (Human's), 002_reference.sql, 003_pipeline.sql, ...  (runner applies all in order)
 lib/domain/        types and contracts: Job, Skill, Occupation, SourceRef, Filter
-lib/taxonomy/      esco-client.ts, esco-sync.ts, normalize.ts (text normalisation), lookup.ts
-lib/pipeline/      x28/adapter.ts, pii.ts, rules/*.ts, mapping.ts, load.ts, runs.ts
+lib/taxonomy/      esco-client.ts, esco-sync.ts, catalogues.ts, implications.ts, normalize.ts, csv.ts,
+                   lookup.ts, status.ts
+lib/pipeline/      x28/adapter.ts, pii.ts, rules/*.ts, mapping.ts, load.ts, runs.ts, sql.ts
 lib/ai/            openrouter.ts (client), enrich-job.ts (prompt + schema), verify.ts, resolve.ts
 lib/metrics/       filter.ts, one file per metric, index.ts
 app/explorer/      dashboard page; app/quality/ data-quality page; app/review/ spot-check page
@@ -99,13 +102,15 @@ The API was verified with live calls on 2026-12-09.
 
 - **Base URL:** `https://ec.europa.eu/esco/api`. It is public and needs no authentication. The service logs calls.
 - **Bulk listing**
-  - Occupations: `GET /resource/occupation?isInScheme=http://data.europa.eu/esco/concept-scheme/occupations&language=en&limit=100&offset=N`. Total: **3,561**.
-  - Skills: `GET /resource/skill?isInScheme=http://data.europa.eu/esco/concept-scheme/skills&language=en&limit=100&offset=N`. Total: **14,158**.
+  - Occupations: `GET /resource/occupation?isInScheme=http://data.europa.eu/esco/concept-scheme/occupations&language=en&limit=100&offset=N`. Total: **3,561**: 2,942 occupations plus 619 ISCO groups (URIs `/isco/C…`).
+  - Skills: `GET /resource/skill?isInScheme=http://data.europa.eu/esco/concept-scheme/skills&language=en&limit=100&offset=N`. Total: **14,158**, including skill groups such as `S1.2`, which the sync skips. Loaded on 2026-12-09: 13,499 skills (13,046 hard, 108 soft, 345 language).
 - **Paging:** `offset` is a **page index**, not a record offset. `limit=100` works; `limit=500` fails because the request header is too large.
-- **Known server bug:** some pages return HTTP 500 "More than one value found for field 'hasSkillType'". Seen at occupations `limit=100&offset=1` and `limit=100&offset=35`.
-  - The sync must handle this: retry the failing page with a smaller `limit` (for example 50, 10, 1) to isolate the bad records.
-  - Then fetch those records individually by URI (`/resource/occupation?uri=...`) if possible.
-  - Otherwise log and skip them, and record them in the sync report.
+- **Known server bug:** some pages return HTTP 500 "More than one value found for field 'hasSkillType'" (on 2026-12-09: 7 of 142 skill pages and 4 of 36 occupation pages).
+  - Smaller pages do not isolate the bad records, because the record order changes with the page size.
+  - What the sync does instead: list every concept URI through `/search?full=false`, fetch the missing ones by URI in batches of 20 (`/resource/{kind}?uris=…`), retry a failing batch one record at a time, and fetch a record that still fails through `/resource/concept?uri=…`.
+  - `/resource/concept` returns labels, description, code and schemes, but no skill type, reuse level, ISCO link or skill links. The sync takes the ISCO group from the code (`2142.1` → `2142`) and lists these records as `partial` in the report (10 on 2026-12-09).
+  - Narrower occupations (code `2514.2.2`) have no ISCO link of their own either; their ISCO group also comes from the code.
+  - A full sync takes about 25 minutes and about 580 requests.
 - **One occupation resource includes:**
   - `preferredLabel` in **28 languages**;
   - `alternativeLabel` per language (DE example for data scientist: "Datenwissenschaftler", "Datenwissenschaftlerin", "Data Scientist");
@@ -116,12 +121,12 @@ The API was verified with live calls on 2026-12-09.
   - Present in ESCO: "SQL", "SQL Server", "NoSQL", "database management systems", "PostgreSQL", "Python (computer programming)".
   - Missing: "Power BI", "Microsoft Azure".
   - So we need **our own tech layer**, linked to ESCO where a match exists.
-- **Concept schemes** exist for ISCO, skill type (knowledge or skill/competence), skill reuse level and transversal skill groups. Transversal skills are close to soft skills.
+- **Concept schemes** exist for ISCO, skill type (knowledge or skill/competence), skill reuse level, transversal skill groups and language skills (`skill-language-groups`). Transversal skills are close to soft skills. Language skills are also marked transversal, so the language scheme is checked first.
 - **Sync result:** stored in `radar_taxonomy_versions` (source, version or date, counts, failed records). Re-running it is safe: rows are upserted by URI.
 
 ### 4.2 Our own reference data (in Git)
 
-- **Role families** (`config/role-families.yaml`). Each family has an English name and a list of ESCO occupation URIs and/or ISCO codes. The initial 15 are listed below; the ESCO occupations behind each one are confirmed in step 3.
+- **Role families** (`config/role-families.csv`, members in `config/role-family-members.csv`). Each family has an English name and a list of ESCO occupation URIs and/or ISCO codes. The initial 15 are listed below; the ESCO occupations behind each one are confirmed in step 3.
   - Development: Software Developer, Web/Frontend Developer, Full-Stack Developer, Mobile Developer.
   - Data: Data Analyst/BI, Data Engineer, Data Scientist/AI.
   - Infrastructure and support: IT Support/Service Desk, System & Network Engineer, Cloud/DevOps Engineer, IT Security.
@@ -143,7 +148,7 @@ The API was verified with live calls on 2026-12-09.
     - a minimum of 1 year of experience or less, with no "senior/lead" in the title.
   - Cantons: 26 cantons plus LI (Liechtenstein, present in x28), with BFS number and the 7 BFS large regions.
   - NOGA 2008 sections, plus a map from the 32 x28 industries to those sections.
-- **Agencies** (`config/agencies.yaml`): the x28 `recruitmentagency` flag, plus a name list, plus phrases such as "im Auftrag unseres Kunden", "pour notre client" and "on behalf of our client".
+- **Agencies** (`config/agencies.csv`, phrases in `config/agency-phrases.csv`): the x28 `recruitmentagency` flag, plus a name list, plus phrases such as "im Auftrag unseres Kunden", "pour notre client" and "on behalf of our client".
 - **Aliases** (`radar_aliases`): every spelling of a concept in any language points to one concept ID.
   - Sources are ESCO alternative labels, x28 tag names, our additions and AI suggestions.
   - Matching uses `normalize()`: lower case, diacritics removed, hyphens, dots and spaces unified, gender forms such as "/in", ":in", "*in" and "(m/w/d)" removed, and percentages removed from titles.
@@ -311,7 +316,7 @@ Each step ends with a commit on `feature/mvp-skeleton`.
 | **0. Setup** ✅ 2026-12-09 | Branch created. Plan written. x28 sample copied to `vendor-data/x28/x28_test_sample_merged.json` (git-ignored). Old dev server stopped. `npm ci` run. Lint, typecheck, 6/6 tests and build pass. Still to do: the user adds `OPENROUTER_API_KEY` to `.env.local` before step 6. | Lint, typecheck, tests and build all pass | 0.5 d |
 | **1. Specification** ✅ 2026-12-09 | `docs/metrics.md` (exact definitions of the ten metrics) and `docs/data-model.md` (tables, fields, origin, precedence). The user accepted every proposed refinement; they are listed at the end of each document. | Reviewed by the user | 1 d |
 | **2. Schema and migrations** ✅ 2026-12-09 | Migration runner for every `db/NNN_*.sql`; `002_reference.sql`, `003_pipeline.sql`; types in `lib/domain` (`vocabulary.ts`, `model.ts`, `ids.ts`). `tests/schema.test.ts` builds the database from scratch twice, re-applies all migrations over existing data, checks that the TypeScript value lists match the SQL CHECK constraints, and tests the views and uniqueness rules. Lint, typecheck, 15/15 tests and build pass. | The database builds from scratch twice in a row; tests pass | 1–1.5 d |
-| **3. Reference data** | ESCO API client and sync (paging plus server-bug handling); own catalogues (role families, tech hierarchy, implications, languages, education, cantons, NOGA, agencies); `normalize()` and aliases; "Sync" on `/quality` plus `npm run taxonomy -- sync esco` | ESCO is loaded (about 3.5k occupations and about 14k skills, 4 languages); sync report written; unit tests for normalize and implications pass | 2–3 d |
+| **3. Reference data** ✅ 2026-12-09 | ESCO client and sync (`lib/taxonomy/esco-*.ts`): paging, gap filling through the search index, the `/resource/concept` fallback. Loaded: 2,942 occupations, 619 ISCO groups, 13,499 skills, 113,739 occupation-skill links, about 227k ESCO aliases; DE, FR, IT and EN labels for 100%; 0 failures, 10 partial records. Own catalogues in `config/*.csv` (`lib/taxonomy/catalogues.ts`): 15 categories, 69 skills, 284 tools, 56 implications, 69 links to ESCO, 17 role families with 49 members (drafted, for the user to review), languages, CEFR, education, cantons, NOGA, x28 industries, agencies. `normalize()`, alias lookup (our aliases win over ESCO's), view `radar_occupation_families`. `npm run taxonomy -- sync esco | sync catalogues | status`; `/quality` (staff only) shows the reference data and runs the sync. Lint, typecheck, 23/23 tests and build pass. | ESCO is loaded (about 3.5k occupations and about 14k skills, 4 languages); sync report written; unit tests for normalize and implications pass | 2–3 d |
 | **4. x28 ingestion and cleaning** | Adapter, PII stripping, rules, raw layer, star tables (x28 layer), run report; `npm run pipeline -- ingest x28 <file>` | 357 postings loaded; report shows how many were loaded or excluded and why; re-running creates no duplicates | 1.5 d |
 | **5. Tag mapping** | Exact match → aliases → ESCO candidates plus AI → review of frequent and low-confidence tags → `config/x28-tag-map.csv`; coverage report | Coverage report exists; frequent JOB and SKILL tags reviewed | 1.5–2 d |
 | **6. AI enrichment** | OpenRouter client, prompt and schema, code checks, caching, inference, `resolved` precedence, issues; compare 2–3 models | Every posting enriched; check failures logged; cost logged | 2 d |
