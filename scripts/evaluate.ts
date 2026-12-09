@@ -38,6 +38,7 @@ async function main() {
   }
 }
 
+// Close first, then set the failure code: PGlite writes process.exitCode itself while it runs and when it closes.
 main()
-  .catch(error => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; })
-  .finally(() => closeDatabase());
+  .finally(() => closeDatabase())
+  .catch(error => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });
