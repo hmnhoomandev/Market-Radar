@@ -119,3 +119,12 @@ CREATE TABLE IF NOT EXISTS radar_intake_revisions (
   prior_cells jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS radar_analysis_reports (
+  id text PRIMARY KEY,
+  owner_id text NOT NULL,
+  title text NOT NULL,
+  parameters jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (owner_id,title)
+);

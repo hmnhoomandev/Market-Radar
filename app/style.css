@@ -842,3 +842,7 @@ td small,th small {
 .analysis-bars > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(60px, 3fr) auto; align-items: center; gap: 10px; }
 .analysis-bars meter { width: 100%; accent-color: var(--accent); }
 .analysis-bars strong, .analysis-heat td { font-variant-numeric: tabular-nums; text-align: right; }
+
+.analysis-trend { margin: 20px 0; }
+.analysis-trend svg { width: 100%; height: auto; display: block; }
+.analysis-trend text { fill: var(--muted); font-size: 12px; }

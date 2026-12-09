@@ -1,4 +1,4 @@
-import { indicators } from './indicators';
+import { indicators, skillAlias } from './indicators';
 import { vendorJsonRows, vendorWorkbookRow } from './vendor-formats';
 import ExcelJS from 'exceljs';
 import { createHash } from 'node:crypto';
@@ -74,7 +74,8 @@ export function mapRows(rows: InputRow[], mapping: Mapping, source: string): Imp
     const mapped = splits(get('skills')).map(original => {
       const [term, qualifier] = original.split(':').map(part => part.trim());
       const use = (['Required', 'Preferred', 'Used', 'Mentioned'] as const).find(item => normalize(item) === normalize(qualifier ?? '')) ?? 'Mentioned';
-      return { name: skills[normalize(term)] ?? term, use, original, method: cells.vendorOccupation !== undefined ? 'Supplier tag' : 'Mapped column', reference };
+      const configured = skillAlias(term);
+      return { name: configured?.name ?? skills[normalize(term)] ?? term, taxonomyId: configured?.taxonomyId, category: configured?.category, use, original, method: cells.vendorOccupation !== undefined ? 'Supplier tag' : 'Mapped column', reference };
     }).filter(skill => skill.name);
     const recorded = new Set(mapped.map(skill => normalize(skill.name)));
     const aiSkills = splits(cells.aiSkills ?? '').filter(name => !recorded.has(normalize(name))).map(name => ({

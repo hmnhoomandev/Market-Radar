@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { speechAvailable } from '../../lib/speech';
 import { readCleanRun } from '../../lib/clean-records';
 import { roleCatalog } from '../../lib/roles';
 import { aiConfigured } from '../../lib/ai-extraction';
@@ -69,6 +70,11 @@ export default async function Studio({ searchParams }: { searchParams: Promise<Q
         {run.run.status === 'asset only' && mediaConfigured(run.run.filename.toLowerCase().split('.').at(-1) ?? '') && <form className="actions" action={updateStudio}>
           <input name="id" type="hidden" value={run.run.id} />
           <button name="action" value="transcribe-intake">Transcribe locally</button>
+        </form>}
+        {run.run.status === 'asset only' && run.source.ai_allowed && speechAvailable(run.run.filename.toLowerCase().split('.').at(-1) ?? '') && <form className="actions" action={updateStudio}>
+          <input name="id" type="hidden" value={run.run.id} />
+          <label><input type="checkbox" name="approved" value="yes" required /> This file is cleared for external transcription</label>
+          <button name="action" value="transcribe-approved">Transcribe approved media</button>
         </form>}
         {['asset only','Extraction failed','No readable text','extracted for review'].includes(run.run.status) && <details>
           <summary>Add or correct a transcript</summary><form className="source-form" action={updateStudio}>

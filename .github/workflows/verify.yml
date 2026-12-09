@@ -20,3 +20,18 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag market-radar:ci .
+      - run: |
+          docker run --rm -d --name market-radar-ci -p 127.0.0.1:3010:3000 -e RADAR_DEMO_ONLY=1 market-radar:ci
+          trap 'docker logs market-radar-ci; docker stop market-radar-ci' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3010/health; then break; fi
+            sleep 2
+          done
+          curl --fail --silent 'http://127.0.0.1:3010/analysis?x=month&view=trend' -o /tmp/radar-ci.html
+          grep -q 'Monthly trend' /tmp/radar-ci.html
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' 'http://127.0.0.1:3010/analysis/export?data=review')" = 403

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { transcribeApprovedFile } from './speech';
 import { saveCleanRun } from './clean-records';
 import { extractPostingCandidates } from './ai-extraction';
 import { readOriginal, storeOriginal } from './assets';
@@ -130,6 +131,19 @@ export async function transcribeIntake(id: string) {
   const transcript = await transcribeMedia(new File([bytes],run.filename),ext);
   if (!transcript) throw new Error('The source contained no readable speech.');
   await db.query("UPDATE radar_imports SET extracted_text=$2,status='extracted for review' WHERE id=$1 AND status='asset only'",[id,transcript]);
+}
+
+export async function transcribeIntakeWithProvider(id: string) {
+  const db = await database();
+  await db.transaction(async tx => {
+    const run = (await tx.query<ImportRun>(`SELECT i.* FROM radar_imports i JOIN radar_sources s ON s.id=i.source_id
+      WHERE i.id=$1 AND i.status='asset only' AND s.enabled AND s.ai_allowed FOR UPDATE OF i,s`, [id])).rows[0];
+    if (!run?.asset_key) throw new Error('Select a source authorised for external media transcription.');
+    const bytes = await readOriginal(run.asset_key,id);
+    if (!bytes) throw new Error('The source original file is unavailable.');
+    const text = await transcribeApprovedFile(new File([bytes],run.filename));
+    await tx.query("UPDATE radar_imports SET extracted_text=$2,status='extracted for review' WHERE id=$1",[id,text]);
+  });
 }
 
 export async function saveIntakeText(id: string, text: string) {
@@ -286,4 +300,10 @@ export async function changeRecord(dataset: Dataset, id: string, action: string,
     await tx.query('UPDATE radar_postings SET correction=$3,published=$4,status=$5 WHERE dataset=$1 AND id=$2', [dataset,id,JSON.stringify(correction),published ? JSON.stringify(published) : null,status]);
     await tx.query('INSERT INTO radar_revisions(dataset,posting_id,action,snapshot) VALUES($1,$2,$3,$4)', [dataset,id,action,JSON.stringify({ ...row.imported, ...correction })]);
   });
+}
+
+export async function reviewMetadata(dataset: Dataset) {
+  const db = await database();
+  return (await db.query<Pick<RecordRow,'id'|'correction'|'status'>>(
+    'SELECT id,correction,status FROM radar_postings WHERE dataset=$1',[dataset])).rows;
 }

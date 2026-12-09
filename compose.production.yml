@@ -1,0 +1,20 @@
+services:
+  market-radar:
+    build: .
+    env_file: ${RADAR_PRODUCTION_ENV_FILE:-.env.production.local}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - assets:/app/private/assets
+  worker:
+    build: .
+    env_file: ${RADAR_PRODUCTION_ENV_FILE:-.env.production.local}
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+    command: ["sh", "scripts/worker.sh"]
+    volumes:
+      - assets:/app/private/assets
+volumes:
+  assets:

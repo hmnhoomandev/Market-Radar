@@ -28,3 +28,8 @@ export function cube(rows: Posting[], axes: Dimension[]) {
   return [...groups.values()].map(({labels,postings}) => ({labels,count:postings.size}))
     .sort((a,b) => b.count-a.count || a.labels.join().localeCompare(b.labels.join()));
 }
+
+
+export function drillGroup(rows: Posting[], axes: Dimension[], labels: string[]) {
+  return rows.filter(row => axes.every((axis,index) => values(row,axis).includes(labels[index])));
+}

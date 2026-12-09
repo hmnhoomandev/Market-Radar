@@ -45,3 +45,13 @@ export async function cleanDataset(dataset: Source['dataset']) {
       WHERE r.dataset=$1 GROUP BY c.candidate->>'id' ORDER BY min(c.title)`, [dataset]);
   return result.rows;
 }
+
+export async function reviewedCleanDataset(dataset: Source['dataset']) {
+  const { reviewMetadata } = await import('./records');
+  const [base, metadata] = await Promise.all([cleanDataset(dataset),reviewMetadata(dataset)]);
+  const editorState = new Map(metadata.map(row => [row.id,row]));
+  return base.flatMap(row => {
+    const record = editorState.get(row.candidate.id);
+    return record ? [{ ...row, candidate: {...row.candidate,...record.correction}, status:record.status }] : [];
+  });
+}
