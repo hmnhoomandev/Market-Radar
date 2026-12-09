@@ -65,12 +65,13 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
     fields.posting_language = result(value, origin, compare(x28, ai, value));
   }
 
-  // IT or not: agreement, else the single value, else x28 (provisional); nothing at all → IT, because x28
-  // tags the whole sample as IT.
+  // IT or not: agreement, else the single value; on a conflict the AI wins (the spot check found it more
+  // accurate, data-model §8); nothing at all → IT, because x28 tags the whole sample as IT.
   {
     const { x28_value: x28, ai_value: ai, manual_value: manual } = get('is_it');
     const [value, origin]: [unknown, ResolvedOrigin] = present(manual) ? [manual, 'manual']
-      : present(x28) ? [x28, 'x28'] : present(ai) ? [ai, 'ai'] : [true, 'rule'];
+      : present(x28) && present(ai) && x28 !== ai ? [ai, 'ai']
+        : present(x28) ? [x28, 'x28'] : present(ai) ? [ai, 'ai'] : [true, 'rule'];
     fields.is_it = result(value, origin, compare(x28, ai, value));
   }
   const isIt = fields.is_it.resolved_value !== false;
@@ -95,7 +96,7 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
       const ai = family(ai_value)?.is_it ? ai_value : null;
       if (present(x28) && present(ai) && x28 !== ai) {
         const refines = specific(ai) && (!specific(x28) || family(ai)!.refines.includes(x28 as string));
-        [value, origin, status] = refines ? [ai, 'ai', 'refined'] : [x28, 'x28', 'conflict'];
+        [value, origin, status] = refines ? [ai, 'ai', 'refined'] : [ai, 'ai', 'conflict'];
       } else if (present(x28)) [value, origin, status] = [x28, 'x28', present(ai) ? 'agree' : 'x28_only'];
       else if (present(ai)) [value, origin, status] = [ai, 'ai', 'ai_only'];
       else [value, origin, status] = [OTHER_IT, 'rule', 'none'];

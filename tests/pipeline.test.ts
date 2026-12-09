@@ -150,24 +150,28 @@ test('resolve follows the precedence rules of data-model §4', async () => {
   assert.deepEqual(result.fields.posting_language, { resolved_value: null, resolved_origin: 'none', status: 'none' });
   assert.deepEqual(result.issues, []);
 
-  // A family that refines the x28 family wins without an issue; an unrelated one is a conflict.
+  // A family that refines the x28 family wins without an issue; an unrelated one is a conflict the AI wins.
   result = resolveJob(job({ is_it: value(true, true), role_family: value('rf:software-developer', 'rf:full-stack-developer') }), config);
   assert.deepEqual(result.fields.role_family, { resolved_value: 'rf:full-stack-developer', resolved_origin: 'ai', status: 'refined' });
   assert.deepEqual(result.issues, []);
   result = resolveJob(job({ role_family: value('rf:other-it', 'rf:data-engineer') }), config);
   assert.equal(result.fields.role_family.status, 'refined');
   result = resolveJob(job({ role_family: value('rf:software-developer', 'rf:data-engineer') }), config);
-  assert.deepEqual(result.fields.role_family, { resolved_value: 'rf:software-developer', resolved_origin: 'x28', status: 'conflict' });
+  assert.deepEqual(result.fields.role_family, { resolved_value: 'rf:data-engineer', resolved_origin: 'ai', status: 'conflict' });
   assert.deepEqual(result.issues.map(issue => [issue.kind, issue.field]), [['conflict', 'role_family']]);
   result = resolveJob(job({ role_family: value('rf:software-developer', 'rf:data-engineer', 'rf:data-engineer') }), config);
   assert.equal(result.fields.role_family.resolved_origin, 'manual');
   assert.deepEqual(result.issues, []);
 
-  // x28 says non-IT, the AI says IT: x28 holds provisionally, the family follows, one issue.
+  // x28 says non-IT, the AI says IT: the AI wins, the family is the AI's, and the IT status is the one issue.
   result = resolveJob(job({ is_it: value(false, true), role_family: value('rf:non-it', 'rf:data-engineer') }), config);
-  assert.deepEqual(result.fields.is_it, { resolved_value: false, resolved_origin: 'x28', status: 'conflict' });
-  assert.deepEqual(result.fields.role_family, { resolved_value: 'rf:non-it', resolved_origin: 'x28', status: 'conflict' });
-  assert.deepEqual(result.issues.map(issue => issue.field).sort(), ['is_it', 'role_family']);
+  assert.deepEqual(result.fields.is_it, { resolved_value: true, resolved_origin: 'ai', status: 'conflict' });
+  assert.deepEqual(result.fields.role_family, { resolved_value: 'rf:data-engineer', resolved_origin: 'ai', status: 'ai_only' });
+  assert.deepEqual(result.issues.map(issue => issue.field), ['is_it']);
+  // x28 says IT, the AI says non-IT: the AI wins and the family becomes non-IT.
+  result = resolveJob(job({ is_it: value(true, false), role_family: value('rf:data-engineer', 'rf:non-it') }), config);
+  assert.deepEqual(result.fields.is_it, { resolved_value: false, resolved_origin: 'ai', status: 'conflict' });
+  assert.equal(result.fields.role_family.resolved_value, 'rf:non-it');
 
   // The occupation follows the AI's family when another JOB tag has it.
   result = resolveJob(job({ role_family: value('rf:other-it', 'rf:data-engineer') }, {

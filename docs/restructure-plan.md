@@ -48,12 +48,13 @@ One product on one data model:
 | R2 | **Demo data lives in a separate demo database with the same schema.** `npm run demo` fills it from the `config/` catalogues and a generator. The generator's distributions are hand-written, not derived from x28, because the x28 rights are still open. |
 | R3 | **The session chooses the database:** guests get the demo, staff get the real one. No URL parameter switches it, and a guest request never opens the real database. |
 | R4 | **Every page states its data.** In demo it says "Synthetic demo data · sign in for the real market". For staff it says "x28 sample · 357 postings · as of 1 Dec 2026". |
-| R5 | **Navigation by task.** Market (everyone): Overview, Builder, Jobs. Data (staff only): Quality. Sign-in moves to `/signin`, with sign-in and sign-out in the header. |
+| R5 | **Navigation by task, in a left sidebar** that collapses to icons (chosen by the user on 2026-12-09 from the mockups: variant A's pages with the menu on the left). Market (everyone): Overview, Builder, Jobs. Data (staff only): Quality. At the bottom: Settings, and Sign in or Sign out. Sign-in moves to `/signin`. |
 | R6 | **The AI wins `is_it` and `role_family` conflicts**, accepted by the user on 2026-12-09. It replaces "x28 wins (provisional)" in data-model §4. The conflict issue is still recorded for review. |
 | R7 | **One AI provider:** OpenRouter with `data_collection: deny` (D4). |
 | R8 | **Parked, not dropped.** These come back on the new model after the demo: email digests, people and policy (BFS, SEM), file intake with OCR and transcription, and saved reports. |
 | R9 | The interface stays in English (Claude's assumption, as on `main`). |
 | R10 | The new data source the user received comes after the demo, as a second adapter in `lib/sources/`. |
+| R11 | **Page layout from mockup variant A:** a short page title and one-line lead, a filter bar that stays at the top, a row of key figures, then sections titled as questions ("Where are the jobs?", "Which roles?", …). Each panel ends with a "How we count" line. Hard and soft skills share one panel with a switch. |
 
 ## 4. Target structure
 
@@ -67,6 +68,7 @@ One product on one data model:
 | `/jobs/[id]` | everyone | **One posting:** each field with its origin (x28, AI, rule) and the AI's quote; skills and languages. Staff also get the link to the original. |
 | `/quality` | staff | **Data quality:** a short summary first (loaded, kept, mapped, AI accuracy, open issues); the existing sections follow, folded. `/review` is reached from here. |
 | `/signin` | everyone | Sign-in form: local editor password or staff account. |
+| `/settings` | everyone | The signed-in account, the data shown (database, source, as-of date) and the sidebar preference; links to the docs. |
 
 These are removed: `/analysis` (Human's), `/roles`, `/skills`, `/employers`, `/digests`, `/policy`, `/posting`, `/export` and `/studio/*`.
 
@@ -105,8 +107,8 @@ Each step ends with lint, typecheck, tests and build, then a browser check and a
 | # | Step | Result | Status |
 |---|---|---|---|
 | 1 | This plan, the branch | `docs/restructure-plan.md` | ✅ |
-| 2 | AI wins `is_it` and `role_family` conflicts (R6) | `resolve.ts`, data-model §4, tests; resolve re-run, numbers checked | |
-| 3 | New skeleton: shell with grouped navigation and data banner, `/signin`, dashboard moved to `/`; Human's pages, libraries, scripts and tests removed; clean database dropped; `001.sql` trimmed; `.env.example` and CI updated | **Checkpoint A:** a clean app with the real data for staff | |
+| 2 | AI wins `is_it` and `role_family` conflicts (R6) | `resolve.ts`, data-model §4 and §8 item 30, tests. Re-applied on the sample: 62 jobs are now non-IT (was 37), so the universe is 286 (was 311); entry level 54.5%; open issues 123, because a job the AI moves out of IT also gets a role-family conflict | ✅ |
+| 3 | New skeleton: collapsible left sidebar with grouped navigation, data banner, `/signin`, `/settings`, dashboard moved to `/`; Human's pages, libraries, scripts and tests removed; clean database dropped; `001.sql` trimmed; `.env.example` and CI updated | **Checkpoint A:** a clean app with the real data for staff | |
 | 4 | Demo database: generator in `lib/sources/demo`, `npm run demo`, database chosen by session, banners | **Checkpoint B:** guests see the same dashboard on demo data | |
 | 5 | Builder | `/builder` with presets, four views, CSV, drill-down to jobs | |
 | 6 | Jobs list and posting page | `/jobs`, `/jobs/[id]`, CSV | |
