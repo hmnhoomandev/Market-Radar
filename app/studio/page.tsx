@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { readCleanRun } from '../../lib/clean-records';
 import { roleCatalog } from '../../lib/roles';
 import { aiConfigured } from '../../lib/ai-extraction';
 import { batchFields, readBatch } from '../../lib/batch';
@@ -9,7 +10,7 @@ import { editorEnabled, localSignInEnabled, staffRole } from '../../lib/access';
 import { databaseEnabled } from '../../lib/db';
 import { importPreview, studioData, type Source } from '../../lib/records';
 import { feedEnabled } from '../../lib/feeds';
-import { extractionCapabilities } from '../../lib/extraction';
+import { extractionCapabilities, mediaConfigured } from '../../lib/extraction';
 import { fields } from '../../lib/imports';
 import { one, type Query } from '../../lib/analytics';
 
@@ -36,6 +37,10 @@ export default async function Studio({ searchParams }: { searchParams: Promise<Q
   const batch = data && one(query, 'batch') ? await readBatch(one(query, 'batch')) : null;
   const familySettings = data ? await roleCatalog() : [];
   const run = data && one(query, 'run') ? await importPreview(one(query, 'run')) : null;
+  const intakePageSize = 15;
+  const intakePages = Math.max(1,Math.ceil((run?.run.input.length ?? 0) / intakePageSize));
+  const intakePage = Math.min(intakePages,Math.max(1,Number.parseInt(one(query,'intakePage'),10) || 1));
+  const clean = run?.run.status === 'staged' ? await readCleanRun(run.run.id).catch(() => null) : null;
   return <Shell path="/studio"><div className="hero"><div><p className="eyebrow">EDITOR WORKSPACE</p><h1>Data Studio<span>.</span></h1><p>Manage sources, review imports and publish corrections.</p></div></div>
     {error && <p className="notice" role="alert">{error === 'sign-in' ? 'Sign-in failed.' : error}</p>}
     {role === 'viewer' && <section className="panel"><h2>Viewer access</h2><p>Data Studio requires the editor role.</p><Link href="/?dataset=real" className="text-link">Open the staff dashboard</Link></section>}
@@ -51,13 +56,55 @@ export default async function Studio({ searchParams }: { searchParams: Promise<Q
       <section className="panel" id="import"><h2>Import wizard</h2><p>Structured data is parsed locally. {extractionCapabilities().join(' · ')}. {aiConfigured() ? 'External AI extraction is configured for authorised sources.' : 'External AI extraction is unconfigured.'}</p>
         <form action={updateStudio}><input type="hidden" name="action" value="upload" />
           <div className="field-grid source-form"><label>Source<select name="source" required defaultValue=""><option value="" disabled>Select an enabled source</option>{data.sources.filter(source => source.enabled).map(source => <option value={source.id} key={source.id}>{source.label} ({source.dataset})</option>)}</select></label>
-          <label>File<input type="file" name="file" accept=".csv,.tsv,.xlsx,.json,.jsonl,.pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" /></label>
+          <label>File (up to 32 MB)<input type="file" name="file" /></label>
           <label>Or paste text<textarea name="paste" placeholder="Title: Financial Controller" rows={3} /></label></div><button>Preview import</button>
         </form>
       </section>
       {run && <section className="panel"><h2>{run.run.filename}</h2><p>{run.source.label} · {run.run.status} · {run.rows.length} input rows</p>
         {run.run.asset_key && <a className="text-link" href={'/studio/asset?id=' + run.run.id}>Download private original</a>}{run.run.extracted_text && <details><summary>Extracted text</summary><pre className="extracted">{run.run.extracted_text}</pre></details>}
+        {['Intake saved','Import failed','Extraction failed'].includes(run.run.status) && <form className="actions" action={updateStudio}>
+          <input name="id" type="hidden" value={run.run.id} />
+          <button name="action" value="retry-intake">Retry from private original</button>
+        </form>}
+        {run.run.status === 'asset only' && mediaConfigured(run.run.filename.toLowerCase().split('.').at(-1) ?? '') && <form className="actions" action={updateStudio}>
+          <input name="id" type="hidden" value={run.run.id} />
+          <button name="action" value="transcribe-intake">Transcribe locally</button>
+        </form>}
+        {['asset only','Extraction failed','No readable text','extracted for review'].includes(run.run.status) && <details>
+          <summary>Add or correct a transcript</summary><form className="source-form" action={updateStudio}>
+            <input type="hidden" name="id" value={run.run.id} />
+            <label>Readable text <textarea name="text" rows={6} maxLength={256000} required defaultValue={run.run.extracted_text ?? ''} /></label>
+            <div className="actions"><button name="action" value="intake-text">Save text for review</button></div>
+          </form>
+        </details>}
+        {run.run.status === 'mapping' && run.run.input.length > 0 && <details open={intakePage > 1}>
+          <summary>View and correct intake rows</summary><div className="group-grid">
+            {run.run.input.slice((intakePage - 1) * intakePageSize,intakePage * intakePageSize).map(row => <details key={row.reference}><summary>{row.reference}</summary>
+              <form action={updateStudio} className="source-form">
+                <input type="hidden" name="id" value={run.run.id} /><input type="hidden" name="reference" value={row.reference} />
+                <div className="field-grid">{Object.entries(row.cells).filter(([,value]) => value.length <= 50_000).map(([key,value]) => <label key={key}>{key}<textarea name={'cell:' + key} defaultValue={value} rows={value.length > 100 ? 4 : 1} /></label>)}</div>
+                <div className="actions"><button name="action" value="intake-row">Save intake correction</button></div>
+              </form>
+              {aiConfigured() && run.source.ai_allowed && row.cells.description && <form className="actions" action={updateStudio}>
+                <input type="hidden" name="id" value={run.run.id} /><input type="hidden" name="reference" value={row.reference} />
+                <button name="action" value="enrich-row">Extract skills from approved text with AI</button>
+              </form>}
+            </details>)}
+          </div>
+          <nav className="actions" aria-label="Intake row pages">
+            {intakePage > 1 && <Link href={`/studio?run=${run.run.id}&intakePage=${intakePage - 1}`}>Previous intake rows</Link>}
+            <span>Page {intakePage} of {intakePages}</span>
+            {intakePage < intakePages && <Link href={`/studio?run=${run.run.id}&intakePage=${intakePage + 1}`}>Next intake rows</Link>}
+          </nav>
+        </details>}
         {run.run.status === 'extracted for review' && aiConfigured() && run.source.ai_allowed && run.run.extracted_text && <form action={updateStudio} className="actions"><input name="id" type="hidden" value={run.run.id} /><button name="action" value="extract-ai">Send approved text for AI extraction</button></form>}
+        {clean && clean.count > 0 && <details open><summary>Clean data · {clean.count} validated rows · {clean.distinct} distinct postings</summary>
+          <a className="text-link" href={'/studio/asset?format=clean&id=' + run.run.id}>Download distinct clean candidates</a>
+          <p>Stored in the separate clean database. Review and publication remain in the review queue.</p>
+          <div className="table-scroll"><table><thead><tr><th>Source reference</th><th>Occupation</th><th>Employer</th><th>Date</th><th>Skills with evidence</th></tr></thead><tbody>
+            {clean.candidates.map(({reference,candidate}) => <tr key={reference}><td>{reference}</td><td>{candidate.role}</td><td>{candidate.employer}</td><td>{candidate.date}</td><td>{candidate.skills.map(skill => `${skill.name} (${skill.use})`).join(', ') || 'Unknown'}</td></tr>)}
+          </tbody></table></div>
+        </details>}
         {run.run.status === 'mapping' && <form action={updateStudio} className="source-form"><input type="hidden" name="action" value="mapping" /><input type="hidden" name="id" value={run.run.id} />
           <div className="field-grid">{fields.map(field => <label key={field}>{field}<select name={field} defaultValue={run.run.mapping[field] ?? ''}><option value="">Unmapped</option>{run.headers.map(header => <option key={header}>{header}</option>)}</select></label>)}</div>
           <div className="actions"><label><input type="checkbox" name="template" /> Save source template</label><button>Update dry run</button></div>

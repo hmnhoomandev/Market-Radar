@@ -21,6 +21,7 @@ export type Posting = {
   internship: boolean;
   skills: { name: string; use: SkillUse }[];
   source: string;
+  indicators?: Record<string,string>;
   evidence?: string;
   experience?: string;
   qualification?: string;

@@ -11,7 +11,8 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "digests:run": "node --env-file-if-exists=.env.local --import tsx scripts/digests.ts",
     "staff": "node --env-file-if-exists=.env.local --import tsx scripts/staff.ts",
-    "feeds:run": "node --env-file-if-exists=.env.local --import tsx scripts/feeds.ts"
+    "feeds:run": "node --env-file-if-exists=.env.local --import tsx scripts/feeds.ts",
+    "intake:private": "node --env-file-if-exists=.env.local --import tsx scripts/intake-private.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1186.0",

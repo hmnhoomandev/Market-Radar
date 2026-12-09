@@ -38,6 +38,11 @@ try {
   await upload.locator('input[type=file]').setInputFiles({ name: 'multilingual.csv', mimeType: 'text/csv', buffer: csv });
   await upload.getByRole('button', { name: 'Preview import' }).click();
   await page.getByRole('button', { name: 'Send valid rows for review' }).click();
+  const cleanLink = page.getByRole('link', { name: 'Download distinct clean candidates' });
+  await cleanLink.waitFor();
+  const cleanExport = await page.request.get(new URL((await cleanLink.getAttribute('href')), page.url()).href);
+  assert.equal(cleanExport.status(), 200);
+  assert.equal((await cleanExport.json()).length, 1);
   const review = page.locator('#review');
   await review.locator('summary').first().click();
   await review.locator('input[name=title]').fill('Corrected Browser Posting');
