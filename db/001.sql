@@ -112,3 +112,19 @@ CREATE TABLE IF NOT EXISTS radar_role_families (
   name text PRIMARY KEY,
   enabled boolean NOT NULL DEFAULT true
 );
+CREATE TABLE IF NOT EXISTS radar_intake_revisions (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  run_id text NOT NULL REFERENCES radar_imports(id),
+  reference text NOT NULL,
+  prior_cells jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS radar_analysis_reports (
+  id text PRIMARY KEY,
+  owner_id text NOT NULL,
+  title text NOT NULL,
+  parameters jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (owner_id,title)
+);

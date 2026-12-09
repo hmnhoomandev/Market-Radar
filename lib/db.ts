@@ -18,10 +18,12 @@ export type Connection = {
   close(): Promise<void>;
 };
 let connection: Promise<Connection> | undefined;
+let cleanConnection: Promise<Connection> | undefined;
 
 const migrationName = /^(\d{3})(?:_[a-z0-9_-]+)?\.sql$/;
 
-// Every db/NNN.sql or db/NNN_name.sql file, in number order. Each file must be idempotent: all of them
+// Every db/NNN.sql or db/NNN_name.sql file of the main database, in number order (db/002-clean.sql belongs to
+// the separate clean database and does not match). Each file must be idempotent: all of them
 // are applied on every start.
 export async function migrationFiles(directory = resolve('db')) {
   const files = (await readdir(directory)).filter(name => migrationName.test(name)).sort();
@@ -35,10 +37,11 @@ export function databaseEnabled() {
   return process.env.RADAR_DEMO_ONLY !== '1' && Boolean(process.env.DATABASE_URL || process.env.LOCAL_DATABASE === '1');
 }
 
-async function connect(): Promise<Connection> {
+async function connect(clean = false): Promise<Connection> {
+  const connectionString = clean ? process.env.CLEAN_DATABASE_URL : process.env.DATABASE_URL;
   let db: Connection;
-  if (process.env.DATABASE_URL) {
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, types: pgTypes });
+  if (connectionString) {
+    const pool = new Pool({ connectionString, max: 5, types: pgTypes });
     db = {
       query: (sql, args) => pool.query(sql, args),
       close: () => pool.end(),
@@ -61,7 +64,10 @@ async function connect(): Promise<Connection> {
     };
   } else {
     const { PGlite } = await import('@electric-sql/pglite');
-    const directory = resolve(process.env.LOCAL_DATABASE_DIR || '.market-radar/postgres');
+    if (clean && process.env.DATABASE_URL) throw new Error('The source staging workflow requires CLEAN_DATABASE_URL for a second private database.');
+    const intakeDirectory = resolve(process.env.LOCAL_DATABASE_DIR || '.market-radar/postgres');
+    const directory = clean ? resolve(process.env.LOCAL_CLEAN_DATABASE_DIR || intakeDirectory + '-clean') : intakeDirectory;
+    if (clean && directory === intakeDirectory) throw new Error('The source staging workflow requires a separate clean database directory.');
     await mkdir(directory, { recursive: true });
     const local = new PGlite(directory, { parsers: { [DATE_OID]: keepDateText } });
     db = {
@@ -72,7 +78,7 @@ async function connect(): Promise<Connection> {
     };
   }
   try {
-    for (const file of await migrationFiles()) await db.migrate(await readFile(file, 'utf8'));
+    for (const file of clean ? [resolve('db/002-clean.sql')] : await migrationFiles()) await db.migrate(await readFile(file, 'utf8'));
   } catch (error) {
     // Release the pool or the local database files, so that a retry can connect again.
     await db.close().catch(() => undefined);
@@ -87,8 +93,16 @@ export function database() {
   return connection;
 }
 
+export function cleanDatabase() {
+  if (!databaseEnabled()) throw new Error('Database access is unconfigured.');
+  if (process.env.CLEAN_DATABASE_URL && process.env.CLEAN_DATABASE_URL === process.env.DATABASE_URL) throw new Error('The source staging workflow requires a separate database.');
+  cleanConnection ??= connect(true).catch(error => { cleanConnection = undefined; throw error; });
+  return cleanConnection;
+}
+
 export async function closeDatabase() {
-  const db = await connection;
+  const [db, clean] = await Promise.all([connection, cleanConnection]);
   connection = undefined;
-  await db?.close();
+  cleanConnection = undefined;
+  await Promise.all([db?.close(), clean?.close()]);
 }

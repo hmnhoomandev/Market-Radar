@@ -835,3 +835,14 @@ td small,th small {
 @media (max-width: 650px) {
   .studio-demo-grid { grid-template-columns: 1fr; }
 }
+
+.analysis-presets { margin-bottom: 18px; }
+.analysis-presets a { border: 1px solid var(--line); padding: 8px 12px; background: var(--white); }
+.analysis-bars { display: grid; gap: 9px; margin-top: 14px; }
+.analysis-bars > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(60px, 3fr) auto; align-items: center; gap: 10px; }
+.analysis-bars meter { width: 100%; accent-color: var(--accent); }
+.analysis-bars strong, .analysis-heat td { font-variant-numeric: tabular-nums; text-align: right; }
+
+.analysis-trend { margin: 20px 0; }
+.analysis-trend svg { width: 100%; height: auto; display: block; }
+.analysis-trend text { fill: var(--muted); font-size: 12px; }

@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { transcribeApprovedFile } from './speech';
+import { saveCleanRun } from './clean-records';
 import { extractPostingCandidates } from './ai-extraction';
-import { storeOriginal } from './assets';
+import { readOriginal, storeOriginal } from './assets';
 import { database, databaseEnabled } from './db';
-import { extractText } from './extraction';
+import { extractText, transcribeMedia } from './extraction';
 import { fetchStructuredFeed } from './feeds';
 import { demo, type Posting } from './market';
 import { fields, infer, mapRows, parseFile, type InputRow, type Mapping } from './imports';
@@ -53,7 +55,13 @@ export async function refreshSource(sourceId: string, jobId?: string) {
   const db = await database();
   const source = (await db.query<Source>("SELECT * FROM radar_sources WHERE id=$1 AND enabled AND mode='feed'", [sourceId])).rows[0];
   if (!source?.url) throw new Error('Select an enabled structured feed with a URL.');
-  if (jobId && (await db.query('SELECT 1 FROM radar_imports WHERE id=$1', [jobId])).rows.length) return jobId;
+  if (jobId) {
+    const existing = (await db.query<ImportRun>('SELECT * FROM radar_imports WHERE id=$1', [jobId])).rows[0];
+    if (existing) {
+      if (['Import failed','Intake saved'].includes(existing.status) && !await retryIntake(jobId)) throw new Error('The source feed could not be parsed.');
+      return jobId;
+    }
+  }
   try {
     return await createRun(sourceId, await fetchStructuredFeed(source.url), jobId);
   } catch (error) {
@@ -68,20 +76,119 @@ export async function createRun(sourceId: string, file: File, scheduledRunId?: s
   const source = (await db.query<Source>('SELECT * FROM radar_sources WHERE id=$1 AND enabled', [sourceId])).rows[0];
   if (!source) throw new Error('Select an enabled source.');
   const id = scheduledRunId ?? randomUUID();
-  const ext = file.name.toLowerCase().split('.').at(-1) || '';
-  if (!['csv','tsv','xlsx','json','jsonl','pdf','docx','txt','png','jpg','jpeg','webp'].includes(ext)) throw new Error('Choose a supported source format.');
-  let rows = await parseFile(file);
-  let extracted = await extractText(file, ext);
-  if (ext === 'txt' && !rows.length) extracted = { text: (await file.text()).slice(0,256_000), state: 'extracted for review' };
-  if (extracted.text) {
-    const structured = await parseFile(new File([extracted.text], 'extracted.txt'));
-    rows = structured.map(row => ({ ...row, reference: 'Extracted text · ' + row.reference }));
-  }
-  if (rows.length > 10_000 || headers(rows).length > 160) throw new Error('Import up to 10,000 rows and 160 columns at a time.');
+  if (file.size > 32_000_000) throw new Error('Files must be 32 MB or smaller.');
   const assetKey = await storeOriginal(id,file,Boolean(scheduledRunId));
-  const mapping = { ...infer(headers(rows)), ...Object.fromEntries(Object.entries(source.mapping).filter(([, value]) => headers(rows).includes(value))) };
-  await db.query('INSERT INTO radar_imports(id,source_id,filename,status,input,mapping,asset_key,extracted_text) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [id,sourceId,file.name.slice(0,220),rows.length ? 'mapping' : extracted.state,JSON.stringify(rows),JSON.stringify(mapping),assetKey,extracted.text || null]);
+  await db.query(`INSERT INTO radar_imports(id,source_id,filename,status,input,mapping,asset_key)
+    VALUES($1,$2,$3,'Intake saved','[]','{}',$4)`, [id,sourceId,file.name.slice(0,220),assetKey]);
+  const parsed = await processIntake(id,source,file);
+  if (scheduledRunId && !parsed) throw new Error('The source feed could not be parsed.');
   return id;
+}
+
+async function processIntake(id: string, source: Source, file: File) {
+  const db = await database();
+  const ext = file.name.toLowerCase().split('.').at(-1) || '';
+  const structuredTypes = ['csv','tsv','xlsx','json','jsonl','txt'];
+  const extractableTypes = ['pdf','docx','png','jpg','jpeg','webp'];
+  try {
+    let rows = structuredTypes.includes(ext) ? await parseFile(file) : [];
+    let extracted = extractableTypes.includes(ext) ? await extractText(file, ext) : { text: '', state: 'asset only' };
+    if (ext === 'txt' && !rows.length) extracted = { text: (await file.text()).slice(0,256_000), state: 'extracted for review' };
+    if (extracted.text) {
+      const structured = await parseFile(new File([extracted.text], 'extracted.txt'));
+      rows = structured.map(row => ({ ...row, reference: 'Extracted text · ' + row.reference }));
+    }
+    const available = headers(rows);
+    if (rows.length > 10_000 || available.length > 160) throw new Error('Import exceeds row or column limits.');
+    const mapping = { ...infer(available), ...Object.fromEntries(Object.entries(source.mapping).filter(([, value]) => available.includes(value))) };
+    await db.query(`UPDATE radar_imports SET status=$2,input=$3,mapping=$4,extracted_text=$5
+      WHERE id=$1 AND status IN ('Intake saved','Import failed','Extraction failed')`,
+      [id,rows.length ? 'mapping' : extracted.state,JSON.stringify(rows),JSON.stringify(mapping),extracted.text || null]);
+    return true;
+  } catch {
+    await db.query(`UPDATE radar_imports SET status='Import failed' WHERE id=$1 AND status IN ('Intake saved','Import failed','Extraction failed')`, [id]);
+    return false;
+  }
+}
+
+export async function retryIntake(id: string) {
+  const db = await database();
+  const run = (await db.query<ImportRun>(`SELECT * FROM radar_imports WHERE id=$1 AND status IN ('Intake saved','Import failed','Extraction failed')`, [id])).rows[0];
+  if (!run?.asset_key) throw new Error('Select an intake with a retained original.');
+  const source = (await db.query<Source>('SELECT * FROM radar_sources WHERE id=$1 AND enabled',[run.source_id])).rows[0];
+  const bytes = await readOriginal(run.asset_key,id);
+  if (!source || !bytes) throw new Error('The source or original file is unavailable.');
+  return processIntake(id,source,new File([bytes],run.filename));
+}
+
+export async function transcribeIntake(id: string) {
+  const db = await database();
+  const run = (await db.query<ImportRun>(`SELECT * FROM radar_imports WHERE id=$1 AND status='asset only'`, [id])).rows[0];
+  if (!run?.asset_key) throw new Error('Select a retained media original.');
+  const bytes = await readOriginal(run.asset_key,id);
+  if (!bytes) throw new Error('The source original file is unavailable.');
+  const ext = run.filename.toLowerCase().split('.').at(-1) ?? '';
+  const transcript = await transcribeMedia(new File([bytes],run.filename),ext);
+  if (!transcript) throw new Error('The source contained no readable speech.');
+  await db.query("UPDATE radar_imports SET extracted_text=$2,status='extracted for review' WHERE id=$1 AND status='asset only'",[id,transcript]);
+}
+
+export async function transcribeIntakeWithProvider(id: string) {
+  const db = await database();
+  await db.transaction(async tx => {
+    const run = (await tx.query<ImportRun>(`SELECT i.* FROM radar_imports i JOIN radar_sources s ON s.id=i.source_id
+      WHERE i.id=$1 AND i.status='asset only' AND s.enabled AND s.ai_allowed FOR UPDATE OF i,s`, [id])).rows[0];
+    if (!run?.asset_key) throw new Error('Select a source authorised for external media transcription.');
+    const bytes = await readOriginal(run.asset_key,id);
+    if (!bytes) throw new Error('The source original file is unavailable.');
+    const text = await transcribeApprovedFile(new File([bytes],run.filename));
+    await tx.query("UPDATE radar_imports SET extracted_text=$2,status='extracted for review' WHERE id=$1",[id,text]);
+  });
+}
+
+export async function saveIntakeText(id: string, text: string) {
+  if (!text.trim() || text.length > 256_000) throw new Error('Enter readable text up to 256,000 characters.');
+  const db = await database();
+  await db.query(`UPDATE radar_imports SET extracted_text=$2,status='extracted for review'
+    WHERE id=$1 AND status IN ('asset only','Extraction failed','No readable text','extracted for review')`, [id,text.trim()]);
+}
+
+export async function saveIntakeRow(id: string, reference: string, form: FormData) {
+  const db = await database();
+  await db.transaction(async tx => {
+    const run = (await tx.query<ImportRun>(`SELECT * FROM radar_imports WHERE id=$1 AND status='mapping' FOR UPDATE`, [id])).rows[0];
+    const row = run?.input.find(item => item.reference === reference);
+    if (!run || !row) throw new Error('Select a row in an intake under review.');
+    const original = { ...row.cells };
+    for (const key of Object.keys(row.cells)) {
+      const value = form.get('cell:' + key);
+      if (typeof value === 'string' && value.length <= 50_000) row.cells[key] = value;
+    }
+    await tx.query('INSERT INTO radar_intake_revisions(run_id,reference,prior_cells) VALUES($1,$2,$3)', [id,reference,JSON.stringify(original)]);
+    await tx.query('UPDATE radar_imports SET input=$2 WHERE id=$1', [id,JSON.stringify(run.input)]);
+  });
+}
+
+export async function enrichIntakeRow(id: string, reference: string) {
+  const db = await database();
+  const eligible = `SELECT i.* FROM radar_imports i JOIN radar_sources s ON s.id=i.source_id
+    WHERE i.id=$1 AND i.status='mapping' AND s.enabled AND s.ai_allowed`;
+  const run = (await db.query<ImportRun>(eligible,[id])).rows[0];
+  const description = run?.input.find(row => row.reference === reference)?.cells.description;
+  if (!description?.trim()) throw new Error('The source row does not have authorised readable text.');
+  const candidates = await extractPostingCandidates(description);
+  const excerpt = description.slice(0,24_000).toLocaleLowerCase();
+  const names = [...new Set(candidates.flatMap(item => (item.cells.skills ?? '').split(/[;|]/).map(term => term.split(':',1)[0].trim())
+    .filter(term => term.length > 1 && term.length < 100 && excerpt.includes(term.toLocaleLowerCase()))))];
+  if (!names.length) throw new Error('The source extraction provider found no skills with direct evidence.');
+  await db.transaction(async tx => {
+    const current = (await tx.query<ImportRun>(eligible + ' FOR UPDATE OF i', [id])).rows[0];
+    const row = current?.input.find(item => item.reference === reference);
+    if (!current || !row || row.cells.description !== description) throw new Error('The source row changed. Review its current text before retrying.');
+    await tx.query('INSERT INTO radar_intake_revisions(run_id,reference,prior_cells) VALUES($1,$2,$3)', [id,reference,JSON.stringify(row.cells)]);
+    row.cells.aiSkills = names.join('; ');
+    await tx.query('UPDATE radar_imports SET input=$2 WHERE id=$1', [id,JSON.stringify(current.input)]);
+  });
 }
 
 export async function extractRunWithAI(id: string) {
@@ -135,13 +242,17 @@ export async function stageImport(id: string) {
     const source = (await tx.query<Source>('SELECT * FROM radar_sources WHERE id=$1 AND enabled', [run.source_id])).rows[0];
     if (!source) throw new Error('The source is disabled.');
     await tx.query('SELECT pg_advisory_xact_lock($1)', [source.dataset === 'demo' ? 601 : 602]);
+    const rows = mapRows(run.input, run.mapping, source.id);
+    const cleanRows = [];
     const seen = new Set<string>();
-    for (const row of mapRows(run.input, run.mapping, source.id)) {
+    for (const row of rows) {
       if (!row.posting || !row.fingerprint) continue;
       const posting = { ...row.posting, source: source.label };
       const known = (await tx.query<{ id: string; source_id: string }>('SELECT id,source_id FROM radar_postings WHERE dataset=$1 AND (id=$2 OR fingerprint=$3) ORDER BY (id=$2) DESC LIMIT 1', [source.dataset, posting.id, row.fingerprint])).rows[0];
       const postingId = known?.id ?? posting.id;
-      const snapshot = JSON.stringify({ ...posting, id: postingId });
+      const normalized = { ...posting, id: postingId };
+      const snapshot = JSON.stringify(normalized);
+      cleanRows.push({ ...row, posting: normalized });
       if (!seen.has(postingId)) {
         if (!known) {
           await tx.query('INSERT INTO radar_postings(dataset,id,fingerprint,source_id,imported) VALUES($1,$2,$3,$4,$5)', [source.dataset,postingId,row.fingerprint,source.id,snapshot]);
@@ -152,6 +263,7 @@ export async function stageImport(id: string) {
       }
       await tx.query('INSERT INTO radar_observations(run_id,dataset,posting_id,reference,snapshot) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', [id,source.dataset,postingId,row.reference,snapshot]);
     }
+    await saveCleanRun(id,source,cleanRows);
     await tx.query(`UPDATE radar_imports SET status='staged' WHERE id=$1`, [id]);
   });
 }
@@ -188,4 +300,10 @@ export async function changeRecord(dataset: Dataset, id: string, action: string,
     await tx.query('UPDATE radar_postings SET correction=$3,published=$4,status=$5 WHERE dataset=$1 AND id=$2', [dataset,id,JSON.stringify(correction),published ? JSON.stringify(published) : null,status]);
     await tx.query('INSERT INTO radar_revisions(dataset,posting_id,action,snapshot) VALUES($1,$2,$3,$4)', [dataset,id,action,JSON.stringify({ ...row.imported, ...correction })]);
   });
+}
+
+export async function reviewMetadata(dataset: Dataset) {
+  const db = await database();
+  return (await db.query<Pick<RecordRow,'id'|'correction'|'status'>>(
+    'SELECT id,correction,status FROM radar_postings WHERE dataset=$1',[dataset])).rows;
 }

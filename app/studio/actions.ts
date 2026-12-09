@@ -3,7 +3,7 @@ import { saveRole } from '../../lib/roles';
 import { applyBatch, createBatch } from '../../lib/batch';
 import { redirect } from 'next/navigation';
 import { requireEditor, signIn, signOut } from '../../lib/access';
-import { changeRecord, createRun, extractRunWithAI, refreshSource, saveMapping, saveSource, stageImport } from '../../lib/records';
+import { changeRecord, createRun, enrichIntakeRow, extractRunWithAI, refreshSource, retryIntake, saveIntakeRow, saveIntakeText, saveMapping, saveSource, stageImport, transcribeIntake, transcribeIntakeWithProvider } from '../../lib/records';
 
 export async function login(form: FormData) {
   const role = await signIn(String(form.get('email') ?? ''), String(form.get('password') ?? ''));
@@ -26,8 +26,25 @@ export async function updateStudio(form: FormData) {
       await saveRole(form);
       target = '/studio#role-families';
     }
-    else if (action === 'extract-ai') {
-      await extractRunWithAI(id);
+    else if (action === 'transcribe-intake' || action === 'transcribe-approved') {
+      if (action === 'transcribe-approved') {
+        if (form.get('approved') !== 'yes') throw new Error('Select the confirmation for sending this media file.');
+        await transcribeIntakeWithProvider(id);
+      } else await transcribeIntake(id);
+      target = '/studio?run=' + encodeURIComponent(id);
+    }
+    else if (action === 'retry-intake') {
+      await retryIntake(id);
+      target = '/studio?run=' + encodeURIComponent(id);
+    }
+    else if (action === 'intake-text' || action === 'intake-row') {
+      if (action === 'intake-text') await saveIntakeText(id,String(form.get('text') ?? ''));
+      else await saveIntakeRow(id,String(form.get('reference') ?? ''),form);
+      target = '/studio?run=' + encodeURIComponent(id);
+    }
+    else if (action === 'extract-ai' || action === 'enrich-row') {
+      if (action === 'enrich-row') await enrichIntakeRow(id,String(form.get('reference') ?? ''));
+      else await extractRunWithAI(id);
       target = '/studio?run=' + encodeURIComponent(id);
     } else if (action === 'batch-preview') target = '/studio?batch=' + await createBatch(form) + '#batch-edits';
     else if (action === 'batch-apply') {

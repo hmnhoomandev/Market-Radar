@@ -39,7 +39,7 @@ export async function digestChange(form: FormData, owner: string | null = null) 
   new Intl.DateTimeFormat('en', { timeZone: timezone });
   const label = get('label');
   if (!label || label.length > 100 || !['weekly','monthly'].includes(get('frequency'))) throw new Error('Invalid digest settings.');
-  const selection = { role: get('role'), skill: get('skill'), source: get('source'), topics: form.getAll('topics').map(String) };
+  const selection = { dataset: get('dataset') === 'real' && owner ? 'real' : 'demo', role: get('role'), skill: get('skill'), source: get('source'), topics: form.getAll('topics').map(String) };
   await db.query(`INSERT INTO radar_digests(id,label,timezone,frequency,selection,owner_id) VALUES($1,$2,$3,$4,$5,$6)
     ON CONFLICT(id) DO UPDATE SET label=excluded.label,timezone=excluded.timezone,frequency=excluded.frequency,selection=excluded.selection WHERE radar_digests.owner_id IS NOT DISTINCT FROM $6`, [id,label,timezone,get('frequency'),JSON.stringify(selection),owner]);
   return id;

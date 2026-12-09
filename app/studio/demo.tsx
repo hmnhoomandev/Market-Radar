@@ -18,7 +18,7 @@ export default function StudioDemo() {
       <section className="panel studio-demo-workflow">
         <p className="eyebrow">IMPORT WORKFLOW</p>
         <h2>From source to published record</h2>
-        <ol><li>Upload and map fields</li><li>Validate and review corrections</li><li>Publish approved records</li></ol>
+        <ol><li>Private intake keeps the original and editable working data.</li><li>Local or authorised AI extraction proposes indicators for review.</li><li>A separate clean database stores validated candidates before publication.</li></ol>
         <p>Editors use this workflow in the private workspace.</p>
       </section>
     </div>

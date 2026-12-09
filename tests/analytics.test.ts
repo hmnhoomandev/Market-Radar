@@ -20,3 +20,10 @@ test('monthly totals count postings nationally while canton groups can overlap',
   assert.ok(snapshot.length < demo.length);
   assert.ok(snapshot.every(row => !row.closed || row.closed > '2026-11-30'));
 });
+
+test('invalid reporting dates do not silently suppress valid postings', () => {
+  assert.equal(filterPostings(demo, { active:'2026-02-31', from:'xx' }).length, demo.length);
+  const snapshot = filterPostings(demo, { active:'2026-08-12', from:'2026-11-01' });
+  assert.ok(snapshot.length > 0);
+  assert.ok(snapshot.every(row => row.date <= '2026-08-12'));
+});
