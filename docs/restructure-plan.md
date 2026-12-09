@@ -1,0 +1,137 @@
+# Market Radar: restructure plan
+
+Status: direction set by the user on 2026-12-09; the details are Claude's proposal. Branch: `feature/restructure`, created from `feature/mvp-skeleton` at dae8fa9, the merge with Human's `main`.
+Target: an intermediate demo on the morning of 2026-12-10.
+
+`feature/mvp-skeleton` and Human's `main` stay as they are. If this version is not accepted, either can still be shown.
+
+## 1. Why
+
+A review on 2026-12-09, run as a guest and as staff on every page, found the following problems:
+
+- **Real data is hidden.** After sign-in, Overview, Analysis, Role explorer and Skill explorer still show the synthetic data. "Real dataset" shows zeros, because those pages read `radar_postings`, while the 357 x28 postings live in the star schema. Only Market explorer and Data quality show them.
+- **Three data stores:**
+  - 1,000 synthetic postings generated in code (`lib/market.ts`);
+  - Human's intake and clean databases, both empty locally;
+  - our star schema with ESCO, AI and checks.
+- **Six pages show the same postings with different vocabularies:**
+  - Human's pages: Overview, Analysis, Role explorer, Skill explorer and Employers. They use 10 roles and Junior / Intermediate / Senior.
+  - Our Market explorer uses 17 role families, entry level and ESCO skills.
+- **Ten tabs in one row**, mixing market views, admin tools and empty pages: People & policy has no records, Email digests previews synthetic data only.
+- **Two AI integrations:**
+  - Human's intake and transcription call OpenAI directly;
+  - our pipeline uses OpenRouter with `data_collection: deny` (D4).
+- **Mixed visual styles and code layout:**
+  - Analysis draws its bars as green browser-default meters;
+  - `app/explorer.tsx` and `app/explorer/` are different things;
+  - 30 loose files in `lib/`;
+  - two x28 adapters.
+
+## 2. Goal
+
+One product on one data model:
+
+- Guests see the same pages and charts as staff, filled with clearly labelled synthetic data.
+- Staff see the real data.
+- The interface is plain and consistent: each page and each chart says in a line what it shows and how it was counted.
+- Human's useful ideas are rebuilt on our model:
+  - the analysis builder;
+  - presets;
+  - CSV export;
+  - going from a group to the postings behind it.
+
+## 3. Decisions
+
+| # | Decision |
+|---|---|
+| R1 | **The star schema is the only data model.** On this branch the following go: Human's flat `Posting` model and his pages, Data Studio intake, the clean database, batch edits, digests and policy. They remain in Git history and on `main`. |
+| R2 | **Demo data lives in a separate demo database with the same schema.** `npm run demo` fills it from the `config/` catalogues and a generator. The generator's distributions are hand-written, not derived from x28, because the x28 rights are still open. |
+| R3 | **The session chooses the database:** guests get the demo, staff get the real one. No URL parameter switches it, and a guest request never opens the real database. |
+| R4 | **Every page states its data.** In demo it says "Synthetic demo data · sign in for the real market". For staff it says "x28 sample · 357 postings · as of 1 Dec 2026". |
+| R5 | **Navigation by task.** Market (everyone): Overview, Builder, Jobs. Data (staff only): Quality. Sign-in moves to `/signin`, with sign-in and sign-out in the header. |
+| R6 | **The AI wins `is_it` and `role_family` conflicts**, accepted by the user on 2026-12-09. It replaces "x28 wins (provisional)" in data-model §4. The conflict issue is still recorded for review. |
+| R7 | **One AI provider:** OpenRouter with `data_collection: deny` (D4). |
+| R8 | **Parked, not dropped.** These come back on the new model after the demo: email digests, people and policy (BFS, SEM), file intake with OCR and transcription, and saved reports. |
+| R9 | The interface stays in English (Claude's assumption, as on `main`). |
+| R10 | The new data source the user received comes after the demo, as a second adapter in `lib/sources/`. |
+
+## 4. Target structure
+
+### Pages
+
+| Path | Who | What |
+|---|---|---|
+| `/` | everyone | **Overview:** key figures and nine panels with cross-filtering (today's `/explorer`), and a link to "show these postings". |
+| `/builder` | everyone | **Builder**, the idea of Human's `/analysis` on our metrics. Pick a dimension and an optional second one, then a view: bars, heat map, monthly trend or table. Includes presets, CSV, and a click on a group opens the jobs behind it. Its dimensions are the filter dimensions (role family, occupation, canton, hard skill, soft skill, language, language set, employer, experience, education, entry level) plus month. That makes every drill-down an ordinary filter link. |
+| `/jobs` | everyone | **Jobs:** the postings that match the filter, 25 per page, with CSV. |
+| `/jobs/[id]` | everyone | **One posting:** each field with its origin (x28, AI, rule) and the AI's quote; skills and languages. Staff also get the link to the original. |
+| `/quality` | staff | **Data quality:** a short summary first (loaded, kept, mapped, AI accuracy, open issues); the existing sections follow, folded. `/review` is reached from here. |
+| `/signin` | everyone | Sign-in form: local editor password or staff account. |
+
+These are removed: `/analysis` (Human's), `/roles`, `/skills`, `/employers`, `/digests`, `/policy`, `/posting`, `/export` and `/studio/*`.
+
+### Code
+
+```
+app/
+  (market)/         page.tsx (Overview), builder/, jobs/
+  (data)/           quality/, review/
+  signin/
+  components/       shell, panel, charts, filter bar, data banner
+  style.css         brand tokens and layout; components use CSS modules
+lib/
+  auth/             sessions, sign-in, staff accounts
+  data/             connections, migrations, the real/demo choice
+  sources/          one adapter per source: x28/, demo/
+  pipeline/         load, map, enrich, resolve, review (source-independent)
+  taxonomy/         ESCO sync and our catalogues
+  ai/               OpenRouter
+  metrics/          dashboard metrics, builder, job lists
+  domain/           ids, vocabulary, types
+db/                 001 (staff accounts only), 002_reference, 003_pipeline
+```
+
+### Data
+
+| Database | Local | Production | Filled by |
+|---|---|---|---|
+| Real | `.market-radar/postgres` | `DATABASE_URL` | `npm run taxonomy`, `npm run pipeline` |
+| Demo | `.market-radar/postgres-demo` | `DEMO_DATABASE_URL` | `npm run demo` (catalogues, a fixed list of ESCO occupations, generated jobs) |
+
+## 5. Steps
+
+Each step ends with lint, typecheck, tests and build, then a browser check and a local commit. Nothing is pushed. If the night runs short, checkpoints A and B are each presentable on their own.
+
+| # | Step | Result | Status |
+|---|---|---|---|
+| 1 | This plan, the branch | `docs/restructure-plan.md` | ✅ |
+| 2 | AI wins `is_it` and `role_family` conflicts (R6) | `resolve.ts`, data-model §4, tests; resolve re-run, numbers checked | |
+| 3 | New skeleton: shell with grouped navigation and data banner, `/signin`, dashboard moved to `/`; Human's pages, libraries, scripts and tests removed; clean database dropped; `001.sql` trimmed; `.env.example` and CI updated | **Checkpoint A:** a clean app with the real data for staff | |
+| 4 | Demo database: generator in `lib/sources/demo`, `npm run demo`, database chosen by session, banners | **Checkpoint B:** guests see the same dashboard on demo data | |
+| 5 | Builder | `/builder` with presets, four views, CSV, drill-down to jobs | |
+| 6 | Jobs list and posting page | `/jobs`, `/jobs/[id]`, CSV | |
+| 7 | Data quality, summary first | `/quality` | |
+| 8 | Tidy-up: `lib/` and `app/` folders as in §4, one set of styles, plain-language texts, empty states, mobile check | | |
+| 9 | Docs and hand-over: short README, `docs/architecture.md`, demo script, "what changed compared with `main`" for Human; final pass as guest and staff | | |
+
+## 6. Working rules
+
+- The MVP plan's working rules still apply (`docs/mvp-plan.md` §11):
+  - x28 data never goes into Git;
+  - keys stay in `.env.local`;
+  - stop the dev server before scripts and the build;
+  - judgments made on the user's behalf are marked as Claude's.
+- Demo data is generated, never copied or derived from x28.
+- Removing something from Human's code is fine on this branch. The hand-over note lists what went and why.
+
+## 7. After the demo
+
+- The new data source, through `lib/sources/<name>`.
+- The parked features (R8) on the new model.
+- Earlier proposals:
+  - a "fits Powercoders graduates" figure;
+  - weekly snapshots for real trends;
+  - remote and workload panels;
+  - employer industries;
+  - real canton boundaries on the map;
+  - a comparison mode.
