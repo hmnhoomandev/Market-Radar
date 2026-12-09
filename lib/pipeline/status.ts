@@ -2,6 +2,7 @@
 // the entry-level split (docs/metrics.md §3). Shared by the ingest report and /quality.
 
 import type { Connection } from '../db';
+import { x28MappedTagTypes } from '../domain/vocabulary';
 
 export type JobSummary = {
   jobs: number;
@@ -57,4 +58,84 @@ export async function jobSummary(db: Connection, source = 'x28'): Promise<JobSum
     open_issues: row.open_issues,
     as_of: asOf,
   };
+}
+
+export type TagCoverageEntry = { tag_id: string; label: string; jobs: number; concept_id: string | null; concept_label: string | null;
+  method: string | null; confidence: number | null; reviewed: boolean };
+export type TagTypeCoverage = {
+  tag_type: string;
+  distinct: number;
+  occurrences: number;
+  /** Tags (and their occurrences) that point to a concept. */
+  mapped: number;
+  mapped_occurrences: number;
+  /** Tags with a row that says "no concept fits", and tags without any row yet. */
+  no_match: number;
+  open: number;
+  reviewed: number;
+  by_method: Record<string, number>;
+  /** Mapped tags that nobody reviewed, by the confidence of their automatic mapping. */
+  confidence: { high: number; medium: number; low: number };
+  top_unmapped: TagCoverageEntry[];
+  /** The most frequent mapped tags that nobody reviewed and whose confidence is below 0.8. */
+  top_uncertain: TagCoverageEntry[];
+};
+export type TagCoverage = { types: TagTypeCoverage[]; jobs: number; jobs_with_occupation: number; jobs_with_x28_skills: number; last_run: string | null };
+
+export type TagCoverageRow = TagCoverageEntry & { tag_type: string; has_row: boolean };
+
+/** Every mappable x28 tag of the loaded jobs with its current mapping, most frequent first. */
+export async function tagCoverageRows(db: Connection) {
+  return (await db.query<TagCoverageRow>(
+    `WITH tags AS (
+       SELECT t.tag_type, t.tag_id, min(t.label) AS label, count(*)::int AS jobs
+       FROM radar_job_tags t JOIN radar_jobs j ON j.id = t.job_id
+       WHERE j.source = 'x28' AND t.tag_type = ANY($1::text[]) AND t.tag_id !~ '^NOGA'
+       GROUP BY t.tag_type, t.tag_id)
+     SELECT t.tag_type, t.tag_id, t.label, t.jobs, m.concept_id, coalesce(o.label_en, s.label_en) AS concept_label,
+            m.method, m.confidence, coalesce(m.reviewed, false) AS reviewed, (m.tag_id IS NOT NULL) AS has_row
+     FROM tags t
+     LEFT JOIN radar_source_tag_map m ON m.source = 'x28' AND m.tag_type = t.tag_type AND m.tag_id = t.tag_id
+     LEFT JOIN radar_occupations o ON m.concept_type = 'occupation' AND o.id = m.concept_id
+     LEFT JOIN radar_skills s ON m.concept_type = 'skill' AND s.id = m.concept_id
+     ORDER BY t.jobs DESC, t.tag_type, t.tag_id`, [[...x28MappedTagTypes]])).rows;
+}
+
+/** How far the x28 tag map covers the loaded tags (plan step 5), per tag type and weighted by jobs. */
+export async function tagCoverage(db: Connection): Promise<TagCoverage> {
+  const rows = await tagCoverageRows(db);
+  const types = x28MappedTagTypes.map(tag_type => {
+    const tags = rows.filter(row => row.tag_type === tag_type);
+    const mapped = tags.filter(row => row.concept_id);
+    const automatic = mapped.filter(row => !row.reviewed);
+    const by_method: Record<string, number> = {};
+    for (const row of mapped) by_method[row.method!] = (by_method[row.method!] ?? 0) + 1;
+    const entry = ({ tag_type: _type, has_row: _row, ...row }: TagCoverageRow): TagCoverageEntry => row;
+    return {
+      tag_type,
+      distinct: tags.length,
+      occurrences: tags.reduce((sum, row) => sum + row.jobs, 0),
+      mapped: mapped.length,
+      mapped_occurrences: mapped.reduce((sum, row) => sum + row.jobs, 0),
+      no_match: tags.filter(row => row.has_row && !row.concept_id).length,
+      open: tags.filter(row => !row.has_row).length,
+      reviewed: tags.filter(row => row.reviewed).length,
+      by_method,
+      confidence: {
+        high: automatic.filter(row => row.confidence! >= 0.8).length,
+        medium: automatic.filter(row => row.confidence! >= 0.5 && row.confidence! < 0.8).length,
+        low: automatic.filter(row => row.confidence! < 0.5).length,
+      },
+      top_unmapped: tags.filter(row => !row.concept_id).slice(0, 10).map(entry),
+      top_uncertain: automatic.filter(row => row.confidence! < 0.8).slice(0, 10).map(entry),
+    };
+  });
+  const jobs = (await db.query<{ jobs: number; with_occupation: number; with_skills: number }>(
+    `SELECT count(*)::int AS jobs,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM radar_job_fields f WHERE f.job_id = j.id AND f.field = 'occupation' AND f.x28_value IS NOT NULL AND f.x28_value <> 'null'::jsonb))::int AS with_occupation,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM radar_job_skills k WHERE k.job_id = j.id AND k.origin = 'x28'))::int AS with_skills
+     FROM radar_jobs j WHERE j.source = 'x28'`)).rows[0];
+  const lastRun = (await db.query<{ finished_at: string | null }>(
+    "SELECT max(finished_at)::text AS finished_at FROM radar_pipeline_runs WHERE kind = 'map' AND source = 'x28' AND status = 'ok'")).rows[0].finished_at;
+  return { types, jobs: jobs.jobs, jobs_with_occupation: jobs.with_occupation, jobs_with_x28_skills: jobs.with_skills, last_run: lastRun };
 }

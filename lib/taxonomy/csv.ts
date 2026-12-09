@@ -48,3 +48,12 @@ export function parseCsv(text: string): Record<string, string>[] {
 
 /** Splits a multi-value cell such as "Postgres|Postgre SQL". */
 export const listCell = (value: string | undefined) => (value ?? '').split('|').map(item => item.trim()).filter(Boolean);
+
+/** Writes rows in the format parseCsv reads: quotes only where a field needs them, \n line ends. */
+export function writeCsv(columns: string[], rows: Record<string, unknown>[]) {
+  const cell = (value: unknown) => {
+    const text = value === null || value === undefined ? '' : String(value);
+    return /[",\n\r]|^#/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  return [columns.join(','), ...rows.map(row => columns.map(column => cell(row[column])).join(','))].join('\n') + '\n';
+}

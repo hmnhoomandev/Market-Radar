@@ -103,7 +103,8 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
     fields.role_family = result(value, origin, status);
   }
 
-  // Occupation: the first mapped JOB tag, unless another JOB tag of the job belongs to the AI's family.
+  // Occupation: the first mapped JOB tag (IT occupations first, as in x28/project.ts), unless another JOB tag of
+  // the job belongs to the AI's family.
   {
     const { manual_value: manual } = get('occupation');
     const aiFamily = fields.role_family.resolved_origin === 'ai' ? fields.role_family.resolved_value : null;
@@ -175,8 +176,9 @@ export async function applyResolution(db: Connection, jobIds: string[], config: 
      JOIN radar_source_tag_map m ON m.source = 'x28' AND m.tag_type = t.tag_type AND m.tag_id = t.tag_id
        AND m.concept_type = 'occupation' AND m.concept_id IS NOT NULL
      JOIN radar_occupation_families f ON f.occupation_id = m.concept_id
+     JOIN radar_role_family_catalog c ON c.id = f.family_id
      WHERE t.tag_type = 'JOB' AND t.job_id = ANY($1::text[])
-     ORDER BY t.job_id, t.position`, [jobIds])).rows;
+     ORDER BY t.job_id, c.is_it DESC, t.position`, [jobIds])).rows;
 
   const inputs = new Map<string, JobInput>(jobs.map(job => [job.id, { id: job.id, title: job.title, text: job.text_clean, fields: {}, candidates: [] }]));
   for (const row of fieldRows) inputs.get(row.job_id)!.fields[row.field] = row;

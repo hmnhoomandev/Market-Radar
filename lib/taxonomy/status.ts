@@ -19,6 +19,7 @@ export async function taxonomyStatus(db: Connection) {
       (SELECT count(*)::int FROM radar_skills WHERE id LIKE 'tech:%' AND level = 'category') AS tech_categories,
       (SELECT count(*)::int FROM radar_skills WHERE id LIKE 'tech:%' AND level = 'skill') AS tech_skills,
       (SELECT count(*)::int FROM radar_skills WHERE id LIKE 'tech:%' AND level = 'tool') AS tech_tools,
+      (SELECT count(*)::int FROM radar_skills WHERE id LIKE 'soft:%') AS soft_skills,
       (SELECT count(*)::int FROM radar_skill_implications) AS implications,
       (SELECT count(*)::int FROM radar_occupation_skills) AS occupation_skills,
       (SELECT count(*)::int FROM radar_role_family_catalog) AS role_families,

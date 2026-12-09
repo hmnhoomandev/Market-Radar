@@ -1,7 +1,8 @@
-// Our own reference data from config/*.csv (docs/data-model.md §2): code lists, the technology catalogue
-// and its implications, role families, agencies and the x28 industry map. The files in Git are the truth:
+// Our own reference data from config/*.csv (docs/data-model.md §2): code lists, the technology and soft-skill
+// catalogues, implications, role families, agencies and the x28 industry map. The files in Git are the truth:
 // loading replaces what they describe and leaves ESCO data alone, except for linking ESCO skills to the
-// catalogue (canonical_id) and placing uncovered ESCO hard skills under "Other professional skills".
+// catalogues (canonical_id), deciding which ESCO transversal skills are soft, and placing uncovered ESCO hard
+// skills under "Other professional skills".
 
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -15,7 +16,7 @@ import { normalize } from './normalize';
 type Row = Record<string, string>;
 export type Catalogues = {
   regions: Row[]; cantons: Row[]; languages: Row[]; cefr: Row[]; education: Row[]; nogas: Row[];
-  x28Industries: Row[]; agencies: Row[]; agencyPhrases: Row[]; tech: Row[]; implications: Row[];
+  x28Industries: Row[]; agencies: Row[]; agencyPhrases: Row[]; tech: Row[]; softSkills: Row[]; implications: Row[];
   roleFamilies: Row[]; roleFamilyMembers: Row[];
 };
 export type CatalogueCheck = { errors: string[]; warnings: string[] };
@@ -23,12 +24,13 @@ export type CatalogueCheck = { errors: string[]; warnings: string[] };
 const files: Record<keyof Catalogues, string> = {
   regions: 'regions.csv', cantons: 'cantons.csv', languages: 'languages.csv', cefr: 'cefr-levels.csv',
   education: 'education-levels.csv', nogas: 'nogas.csv', x28Industries: 'x28-industries.csv', agencies: 'agencies.csv',
-  agencyPhrases: 'agency-phrases.csv', tech: 'tech-skills.csv', implications: 'skill-implications.csv',
+  agencyPhrases: 'agency-phrases.csv', tech: 'tech-skills.csv', softSkills: 'soft-skills.csv', implications: 'skill-implications.csv',
   roleFamilies: 'role-families.csv', roleFamilyMembers: 'role-family-members.csv',
 };
 export const OTHER_PROFESSIONAL = 'tech:cat-other-professional';
 const slug = /^[a-z0-9][a-z0-9-]*$/;
 const techId = (id: string) => `tech:${id}`;
+const softId = (id: string) => `soft:${id}`;
 const familyId = (id: string) => `rf:${id}`;
 const labels = (row: Row) => Object.fromEntries(['de', 'fr', 'it', 'en'].flatMap(lang => row[`label_${lang}`] ? [[lang, row[`label_${lang}`]]] : []));
 
@@ -79,7 +81,12 @@ export function checkCatalogues(config: Catalogues): CatalogueCheck {
     else if (!['category', 'skill', 'tool'].includes(row.level)) errors.push(`tech-skills.csv ${row.id}: unknown level "${row.level}"`);
   }
   if (!tech.has(OTHER_PROFESSIONAL.slice(5))) errors.push(`tech-skills.csv: the category ${OTHER_PROFESSIONAL.slice(5)} is required`);
-  unique('tech-skills.csv esco_uri', config.tech.map(row => row.esco_uri).filter(Boolean));
+  unique('soft-skills.csv id', config.softSkills.map(row => row.id));
+  for (const row of config.softSkills) {
+    if (!slug.test(row.id)) errors.push(`soft-skills.csv: invalid id "${row.id}"`);
+    if (!row.label_en || !row.label_de) errors.push(`soft-skills.csv ${row.id}: label_en and label_de are required`);
+  }
+  unique('tech-skills.csv and soft-skills.csv esco_uri', [...config.tech, ...config.softSkills].map(row => row.esco_uri).filter(Boolean));
 
   const nodes = config.tech.map(row => ({ id: row.id, parent_id: row.parent || null }));
   const tree = new SkillGraph(nodes);
@@ -96,14 +103,16 @@ export function checkCatalogues(config: Catalogues): CatalogueCheck {
 
   // The same spelling for two catalogue concepts makes lookups ambiguous.
   const spellings = new Map<string, Set<string>>();
-  for (const row of config.tech) {
-    for (const alias of [row.label_en, row.label_de, ...listCell(row.aliases)].filter(Boolean)) {
+  const spell = (id: string, values: string[]) => {
+    for (const alias of values.filter(Boolean)) {
       const norm = normalize(alias);
       if (!spellings.has(norm)) spellings.set(norm, new Set());
-      spellings.get(norm)!.add(row.id);
+      spellings.get(norm)!.add(id);
     }
-  }
-  for (const [norm, ids] of spellings) if (ids.size > 1) warnings.push(`tech-skills.csv: "${norm}" names ${[...ids].join(' and ')}`);
+  };
+  for (const row of config.tech) spell(row.id, [row.label_en, row.label_de, ...listCell(row.aliases)]);
+  for (const row of config.softSkills) spell(softId(row.id), [row.label_en, row.label_de, row.label_fr, row.label_it, ...listCell(row.aliases)]);
+  for (const [norm, ids] of spellings) if (ids.size > 1) warnings.push(`tech-skills.csv / soft-skills.csv: "${norm}" names ${[...ids].join(' and ')}`);
 
   // Role families.
   const families = new Map(config.roleFamilies.map(row => [row.id, row]));
@@ -176,30 +185,44 @@ export async function loadCatalogues(db: Connection, config: Catalogues): Promis
         alt_labels: { und: listCell(row.aliases) }, kind: 'hard', level: row.level,
         parent_id: row.parent ? techId(row.parent) : null, taxonomy_version_id: version,
       })), ['id']);
-    const stale = (await tx.query<{ id: string }>("SELECT id FROM radar_skills WHERE id LIKE 'tech:%' AND NOT (id = ANY($1::text[]))",
-      [config.tech.map(row => techId(row.id))])).rows.map(row => row.id);
-    if (stale.length) warnings.push(`catalogue entries no longer in tech-skills.csv (kept, review them): ${stale.join(', ')}`);
+    counts.softSkills = await upsert('radar_skills',
+      [['id', 'text'], ['origin', 'text'], ['label_en', 'text'], ['labels', 'jsonb'], ['alt_labels', 'jsonb'], ['kind', 'text'],
+        ['level', 'text'], ['parent_id', 'text'], ['taxonomy_version_id', 'integer']],
+      config.softSkills.map(row => ({
+        id: softId(row.id), origin: 'radar', label_en: row.label_en, labels: labels(row),
+        alt_labels: { und: listCell(row.aliases) }, kind: 'soft', level: null, parent_id: null, taxonomy_version_id: version,
+      })), ['id']);
+    const stale = (await tx.query<{ id: string }>("SELECT id FROM radar_skills WHERE (id LIKE 'tech:%' OR id LIKE 'soft:%') AND NOT (id = ANY($1::text[]))",
+      [[...config.tech.map(row => techId(row.id)), ...config.softSkills.map(row => softId(row.id))]])).rows.map(row => row.id);
+    if (stale.length) warnings.push(`catalogue entries no longer in tech-skills.csv or soft-skills.csv (kept, review them): ${stale.join(', ')}`);
     await tx.query('DELETE FROM radar_skill_implications');
     counts.implications = await bulkInsert(tx, 'radar_skill_implications', [['skill_id', 'text'], ['implies_skill_id', 'text']],
       config.implications.map(row => ({ skill_id: techId(row.skill_id), implies_skill_id: techId(row.implies) })),
       { conflict: ['skill_id', 'implies_skill_id'], update: [] });
 
-    // Links from ESCO skills to the catalogue, and the home of uncovered ESCO hard skills.
-    await tx.query("UPDATE radar_skills SET canonical_id = NULL WHERE origin = 'esco' AND canonical_id LIKE 'tech:%'");
-    const links = config.tech.filter(row => row.esco_uri);
+    // Links from ESCO skills to the catalogues, and the home of uncovered ESCO hard skills.
+    await tx.query("UPDATE radar_skills SET canonical_id = NULL WHERE origin = 'esco' AND (canonical_id LIKE 'tech:%' OR canonical_id LIKE 'soft:%')");
+    const links = [...config.tech.map(row => ({ esco_uri: row.esco_uri, target: techId(row.id) })),
+      ...config.softSkills.map(row => ({ esco_uri: row.esco_uri, target: softId(row.id) }))].filter(row => row.esco_uri);
     const known = new Set((await tx.query<{ uri: string }>('SELECT uri FROM radar_skills WHERE uri = ANY($1::text[])',
       [links.map(row => row.esco_uri)])).rows.map(row => row.uri));
     const missingLinks = links.filter(row => !known.has(row.esco_uri));
     if (missingLinks.length) {
-      const message = `tech-skills.csv: ESCO skills not found for ${missingLinks.map(row => row.id).join(', ')}`;
+      const message = `tech-skills.csv / soft-skills.csv: ESCO skills not found for ${missingLinks.map(row => row.target).join(', ')}`;
       if (escoOccupations) throw new Error(message);
       warnings.push(`${message} (ESCO is not synced yet)`);
     }
     counts.escoLinks = 0;
     for (const row of links.filter(row => known.has(row.esco_uri))) {
-      await tx.query('UPDATE radar_skills SET canonical_id = $2 WHERE uri = $1', [row.esco_uri, techId(row.id)]);
+      await tx.query('UPDATE radar_skills SET canonical_id = $2 WHERE uri = $1', [row.esco_uri, row.target]);
       counts.escoLinks++;
     }
+    // ESCO transversal skills are soft only when our soft-skill catalogue covers them. The rest are mostly digital
+    // skills ("use databases", "computer programming") and count as hard. Language skills keep their kind.
+    counts.escoTransversalSoft = (await tx.query<{ n: number }>(
+      `WITH changed AS (UPDATE radar_skills SET kind = CASE WHEN canonical_id LIKE 'soft:%' THEN 'soft' ELSE 'hard' END
+         WHERE origin = 'esco' AND reuse_level = 'transversal' AND kind IN ('soft', 'hard') RETURNING kind)
+       SELECT count(*) FILTER (WHERE kind = 'soft')::int AS n FROM changed`)).rows[0].n;
     await tx.query(`UPDATE radar_skills SET level = NULL, parent_id = NULL WHERE origin = 'esco' AND (canonical_id IS NOT NULL OR kind <> 'hard')`);
     counts.escoOtherProfessional = (await tx.query<{ n: number }>(
       `WITH placed AS (UPDATE radar_skills SET level = 'skill', parent_id = $1
@@ -244,6 +267,10 @@ export async function loadCatalogues(db: Connection, config: Catalogues): Promis
       }
     };
     for (const row of config.tech) add('skill', techId(row.id), [row.label_en, row.label_de, ...listCell(row.aliases)]);
+    for (const row of config.softSkills) {
+      for (const lang of ['en', 'de', 'fr', 'it']) add('skill', softId(row.id), [row[`label_${lang}`]], lang);
+      add('skill', softId(row.id), listCell(row.aliases));
+    }
     for (const row of config.languages) {
       for (const lang of ['en', 'de', 'fr', 'it']) add('language', row.code, [row[`label_${lang}`]], lang);
       add('language', row.code, listCell(row.aliases));

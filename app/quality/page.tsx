@@ -5,7 +5,7 @@ import { database, databaseEnabled } from '../../lib/db';
 import { one, type Query } from '../../lib/analytics';
 import { number } from '../../lib/market';
 import { recentRuns } from '../../lib/pipeline/runs';
-import { jobSummary, type JobSummary } from '../../lib/pipeline/status';
+import { jobSummary, tagCoverage, type JobSummary, type TagCoverage, type TagCoverageEntry } from '../../lib/pipeline/status';
 import { taxonomyStatus } from '../../lib/taxonomy/status';
 import { syncReferenceData } from './actions';
 
@@ -23,7 +23,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const error = one(query, 'error');
   const done = one(query, 'done');
   const data = role && databaseEnabled()
-    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db) }))
+    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), tags: await tagCoverage(db) }))
     : null;
   const counts = data?.status.counts;
   const esco = data?.status.versions.find(version => version.source === 'esco');
@@ -43,6 +43,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
           {([['ESCO occupations', counts.occupations, `${number(counts.isco_groups)} ISCO groups`],
             ['ESCO skills', counts.esco_skills, `${number(counts.esco_hard)} hard · ${number(counts.esco_soft)} soft · ${number(counts.esco_language)} language`],
             ['Technology catalogue', counts.tech_tools, `tools in ${number(counts.tech_skills)} skills and ${number(counts.tech_categories)} categories · ${number(counts.esco_linked_to_catalogue)} linked to ESCO`],
+            ['Soft-skill catalogue', counts.soft_skills, 'soft skills; ESCO transversal skills count as soft only when linked here'],
             ['Role families', counts.role_families, `${number(counts.role_family_members)} ESCO members`],
             ['Aliases', counts.aliases, 'spellings that map to a concept'],
           ] as const).map(([title, value, note]) => <div className="metric" key={title}><span>{title}</span><strong>{number(value)}</strong><small>{note}</small></div>)}
@@ -76,6 +77,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
         </tbody></table></div>
       </section>
       <X28Panel jobs={data.jobs} ingest={data.runs.find(run => run.kind === 'ingest' && run.source === 'x28' && run.status === 'ok')} />
+      {data.jobs.jobs > 0 && <TagMappingPanel coverage={data.tags} run={data.runs.find(run => run.kind === 'map' && run.source === 'x28' && run.status === 'ok')} />}
       <section className="panel"><h2>Pipeline runs</h2>
         {data.runs.length ? <div className="table-scroll"><table><thead><tr><th>Kind</th><th>Source</th><th>Status</th><th>Started</th><th>Finished</th><th>Warnings</th></tr></thead><tbody>
           {data.runs.map(run => <tr key={run.id}><td>{run.kind}</td><td>{run.source}</td>
@@ -110,8 +112,8 @@ function X28Panel({ jobs, ingest }: { jobs: JobSummary; ingest?: { input: string
     <div className="table-scroll"><table><thead><tr><th>Outside the universe</th><th>Jobs</th><th>Why</th></tr></thead><tbody>
       <tr><td>Duplicate</td><td>{number(jobs.excluded.duplicate)}</td><td>same normalised title, company and day as an earlier job ({number(jobs.duplicate_groups)} groups)</td></tr>
       <tr><td>Non-IT</td><td>{number(jobs.excluded.non_it)}</td><td>{jobs.is_it_by_rule
-        ? `the x28 occupation belongs to Non-IT; ${number(jobs.is_it_by_rule)} jobs count as IT by default because their JOB tags are not mapped yet (step 5)`
-        : 'the x28 occupation belongs to Non-IT'}</td></tr>
+        ? `every x28 occupation of the job belongs to Non-IT; ${number(jobs.is_it_by_rule)} jobs count as IT by default because none of their JOB tags has an occupation (generic titles, roles ESCO lacks); the AI step decides them`
+        : 'every x28 occupation of the job belongs to Non-IT'}</td></tr>
       <tr><td>Deleted</td><td>{number(jobs.excluded.deleted)}</td><td>x28 marks the posting as deleted</td></tr>
     </tbody></table></div>
     <div className="table-scroll"><table><thead><tr><th>Flag</th><th>Jobs</th><th>Meaning</th></tr></thead><tbody>
@@ -127,5 +129,47 @@ function X28Panel({ jobs, ingest }: { jobs: JobSummary; ingest?: { input: string
       {ingest.warnings.length ? ` ${number(ingest.warnings.length)} warnings.` : ''}</p>}
     {ingest && ingest.warnings.length > 0 && <details><summary>Ingest warnings ({ingest.warnings.length})</summary><ul>
       {(ingest.warnings as string[]).slice(0, 100).map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
+  </section>;
+}
+
+const typeNames: Record<string, string> = { JOB: 'JOB → occupation', SKILL: 'SKILL → skill', JOB_EXPERIENCE: 'JOB_EXPERIENCE → skill' };
+type MapStats = { ai?: { model?: string | null; usage?: { calls: number; cost_usd: number } }; to_map?: number };
+
+function TagMappingPanel({ coverage, run }: { coverage: TagCoverage; run?: { finished_at: Date | null; stats: Record<string, unknown> } }) {
+  if (!coverage.types.some(type => type.distinct)) return null;
+  const percent = (part: number, whole: number) => (whole ? `${Math.round((100 * part) / whole)}%` : '—');
+  const stats = (run?.stats ?? {}) as MapStats;
+  const label = (entry: TagCoverageEntry, type: string) => `${entry.label} (${type === 'JOB' ? 'JOB' : type === 'SKILL' ? 'SKILL' : 'EXP'})`;
+  const unmapped = coverage.types.flatMap(type => type.top_unmapped.filter(entry => !entry.reviewed).map(entry => ({ ...entry, type: type.tag_type })))
+    .sort((a, b) => b.jobs - a.jobs).slice(0, 12);
+  const uncertain = coverage.types.flatMap(type => type.top_uncertain.map(entry => ({ ...entry, type: type.tag_type })))
+    .sort((a, b) => b.jobs - a.jobs).slice(0, 12);
+  return <section className="panel"><h2>x28 tag mapping</h2>
+    <p>x28 tags turned into ESCO occupations and skills or our catalogue entries (plan step 5): reviewed rows from <code>config/x28-tag-map.csv</code> first,
+      then exact and alias matches, then local candidates with the AI&apos;s choice. Occurrences count each tag once per job.</p>
+    <div className="metrics">
+      {([['Jobs with an occupation', coverage.jobs_with_occupation, `of ${number(coverage.jobs)} x28 jobs (${percent(coverage.jobs_with_occupation, coverage.jobs)})`],
+        ['Jobs with x28 skills', coverage.jobs_with_x28_skills, `of ${number(coverage.jobs)} x28 jobs (${percent(coverage.jobs_with_x28_skills, coverage.jobs)})`],
+      ] as const).map(([title, value, note]) => <div className="metric" key={title}><span>{title}</span><strong>{number(value)}</strong><small>{note}</small></div>)}
+    </div>
+    <div className="table-scroll"><table><thead><tr><th>Tag type</th><th>Tags</th><th>Mapped</th><th>Occurrences covered</th><th>No concept</th><th>Reviewed</th><th>Method</th><th>Unreviewed ≥0.8 / 0.5–0.8 / &lt;0.5</th></tr></thead><tbody>
+      {coverage.types.map(type => <tr key={type.tag_type}><td>{typeNames[type.tag_type] ?? type.tag_type}</td><td>{number(type.distinct)}</td>
+        <td>{number(type.mapped)} ({percent(type.mapped, type.distinct)})</td>
+        <td>{number(type.mapped_occurrences)} of {number(type.occurrences)} ({percent(type.mapped_occurrences, type.occurrences)})</td>
+        <td>{number(type.no_match)}{type.open ? ` + ${number(type.open)} not tried` : ''}</td><td>{number(type.reviewed)}</td>
+        <td>{Object.entries(type.by_method).map(([method, n]) => `${method} ${number(n)}`).join(' · ') || '—'}</td>
+        <td>{number(type.confidence.high)} / {number(type.confidence.medium)} / {number(type.confidence.low)}</td></tr>)}
+    </tbody></table></div>
+    <div className="table-scroll"><table><thead><tr><th>Most frequent tags without a concept, not reviewed</th><th>Jobs</th></tr></thead><tbody>
+      {unmapped.length ? unmapped.map(entry => <tr key={`${entry.type}:${entry.tag_id}`}><td>{label(entry, entry.type)}</td><td>{number(entry.jobs)}</td></tr>)
+        : <tr><td colSpan={2}>None.</td></tr>}
+    </tbody></table></div>
+    <div className="table-scroll"><table><thead><tr><th>Most frequent automatic mappings below 0.8, not reviewed</th><th>Concept</th><th>Method</th><th>Confidence</th><th>Jobs</th></tr></thead><tbody>
+      {uncertain.length ? uncertain.map(entry => <tr key={`${entry.type}:${entry.tag_id}`}><td>{label(entry, entry.type)}</td><td>{entry.concept_label ?? entry.concept_id}</td>
+        <td>{entry.method}</td><td>{entry.confidence?.toFixed(2)}</td><td>{number(entry.jobs)}</td></tr>) : <tr><td colSpan={5}>None.</td></tr>}
+    </tbody></table></div>
+    <p className="footnote">Review: copy rows into <code>config/x28-tag-map.csv</code> (worksheet: <code>npm run pipeline -- review x28 &lt;file&gt;</code>), then run
+      <code> npm run pipeline -- map x28</code> with the web server stopped.
+      {run ? ` Last mapping run: ${when(run.finished_at)}${stats.ai?.usage?.calls ? `, ${number(stats.ai.usage.calls)} AI calls (${stats.ai.model ?? 'model'}), USD ${stats.ai.usage.cost_usd.toFixed(2)}` : ', no AI calls'}.` : ''}</p>
   </section>;
 }

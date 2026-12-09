@@ -108,6 +108,20 @@ export async function ingestX28(db: Connection, records: unknown[], options: Ing
   }
 }
 
+/**
+ * Re-applies the tag map and the resolve rules to every x28 job, in one transaction: after new mappings
+ * (step 5) occupations, families, IT status and skills follow without a new ingest.
+ */
+export async function reprojectX28(db: Connection, configDirectory?: string) {
+  const ids = (await db.query<{ id: string }>('SELECT id FROM radar_jobs WHERE source = $1', [SOURCE])).rows.map(row => row.id);
+  const entry = await readEntryTerms(configDirectory);
+  return db.transaction(async tx => {
+    const projection = await projectX28Tags(tx, ids);
+    const resolution = await applyResolution(tx, ids, { families: await readFamilies(tx), entry });
+    return { jobs: ids.length, x28_skills: projection.skills, jobs_with_mapped_occupation: projection.withOccupation, issues_opened_or_kept: resolution.issues };
+  });
+}
+
 async function load(db: Connection, runId: string, postings: { job: X28Job; raw: unknown }[], asOf: string,
   entry: Awaited<ReturnType<typeof readEntryTerms>>, warn: (message: string) => void) {
   const jobs = postings.map(posting => posting.job);

@@ -66,10 +66,11 @@ This document fixes the tables, the fields, where each value comes from and whic
 - ESCO attributes, null for our own concepts:
   - `skill_type`: the last segment of the ESCO skill-type URI, `knowledge` or `skill` (ESCO's "skill/competence"); a record with both is stored as `knowledge+skill`;
   - `reuse_level`: `transversal`, `cross-sector`, `sector-specific` or `occupation-specific`;
-- `kind`: `hard`, `soft`, `language` or `other`. ESCO skills in the `skill-language-groups` scheme are `language` (they are also marked transversal, so this is checked first); other transversal skills are `soft`; the remaining knowledge and skill/competence items are `hard`. A re-sync keeps `kind`, so a catalogue override survives it;
+- `kind`: `hard`, `soft`, `language` or `other`. ESCO skills in the `skill-language-groups` scheme are `language` (they are also marked transversal, so this is checked first); the remaining knowledge and skill/competence items are `hard`. Other transversal skills are `soft` only when our soft-skill catalogue covers them (`canonical_id` is a `soft:` id); the rest are mostly digital skills ("use databases", "computer programming") and are `hard`. The catalogue load sets this every time, so it follows the catalogue;
 - `level`: `category`, `skill` or `tool`, for hard skills only;
 - `parent_id` text → `radar_skills`: a tool's skill, or a skill's category. This tree drives the drill-down in M4. ESCO hard skills that the catalogue does not cover get level `skill` and parent `tech:cat-other-professional`;
 - `canonical_id` text → `radar_skills`. It is set on an ESCO skill that a catalogue entry covers; for example, ESCO "PostgreSQL" points to `tech:postgresql`. Lookups follow it, so metrics only ever see the canonical id;
+- our soft-skill catalogue (`config/soft-skills.csv`, 32 `soft:` entries with DE, FR, IT and EN labels) groups x28's 94 soft tags and ESCO's transversal skills under a few clear names for M5. Its aliases include x28's soft-tag names; 22 entries link to an ESCO transversal skill through `canonical_id`;
 - `status` text and `taxonomy_version_id` integer.
 
 **`radar_skill_implications`**
@@ -129,7 +130,15 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 - `confidence` real, 0 to 1;
 - `reviewed` boolean;
 - `taxonomy_version_id`, `updated_at`.
-- It covers the x28 tag types `JOB`, `SKILL`, `JOB_EXPERIENCE`, `LANGUAGE_SKILL` and company `INDUSTRY`. Reviewed rows are exported to `config/x28-tag-map.csv`.
+- It covers the x28 tag types `JOB`, `SKILL`, `JOB_EXPERIENCE` (numeric ids) and company `INDUSTRY`. INDUSTRY rows come from `config/x28-industries.csv`; LANGUAGE_SKILL ids are already ISO codes and need no row.
+
+**Mapping x28 tags** (plan step 5, `lib/pipeline/mapping.ts`, `npm run pipeline -- map x28`). Every JOB, SKILL and numeric JOB_EXPERIENCE tag of the loaded jobs gets a row, in this order:
+1. **Reviewed rows** from `config/x28-tag-map.csv` (columns `tag_type`, `tag_id`, `tag_label`, `concept_id`, `concept_label`, `method`, `note`). They win and are never overwritten; an empty `concept_id` is a reviewed "no concept fits". A row naming an unknown concept stops the run before anything changes. Removing a row hands the tag back to the automatic steps.
+2. **Exact or alias match** of the label, also without parenthesised qualifiers and with spaces removed ("Software-Entwickler" = "Softwareentwickler"). Confidence: exact 1.0 for our catalogues and 0.95 for ESCO; alias 0.95 and 0.8; space-free 0.9 and 0.75. A match through our own aliases counts as reviewed.
+3. **Candidates and the AI.** The candidate search is local (`lib/taxonomy/candidates.ts`) instead of ESCO's search API: it covers our catalogues too, and needs no calls. It scores character trigrams (German compounds), shared words after light stemming weighted by rarity ("solve problems" ~ "problem solving"; "engineer" counts little), and known names inside longer terms. The AI (`lib/ai/map-tags.ts`, OpenRouter) works in two passes: English search terms in ESCO style per tag ("ICT-Supporter" → "ICT help desk agent"), then a choice among at most 14 candidates, or none, with a confidence. Only tag labels and up to three short x28 example phrases are sent, never posting texts. Code rejects answers that name no offered candidate or answer a tag twice.
+- Automatic rows are kept on later runs; `--refresh` maps them again. Tags without a row are always tried.
+- A tag in 3 or more jobs that ends without a concept and without review opens an `unmapped_tag` issue; it closes once the tag is mapped or reviewed.
+- After mapping, all x28 jobs are re-projected and resolved again (§7). The run report and `/quality` show the coverage: tags and occurrences mapped per tag type, by method and by confidence, and the most frequent unmapped and uncertain tags. `npm run pipeline -- review x28 <file>` writes the whole current map as a worksheet.
 
 **`radar_unknown_terms`**
 - `concept_type`, `term_norm`: PK;
@@ -252,7 +261,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 
 **`radar_issues`**
 - `id` integer identity PK;
-- `job_id`, `kind` (`conflict`, `invalid_ai`, `consistency` or `unmapped_tag`), `field`;
+- `job_id`, `kind` (`conflict`, `invalid_ai`, `consistency` or `unmapped_tag`), `field`. An `unmapped_tag` issue has no job; its field is `x28:<tag type>:<tag id>`;
 - `detail` jsonb;
 - `status`: `open`, `resolved` or `ignored`; `resolution`;
 - `created_at`, `resolved_at`.
@@ -271,9 +280,9 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 
 | Field | x28 value | AI value | Resolved |
 |---|---|---|---|
-| `is_it` | the family of the x28 occupation: `rf:non-it` gives false; an unmapped JOB tag gives null | true or false, with a quote | manual; otherwise the value both agree on; otherwise the single value present; on conflict the x28 value (provisional) and an issue. When neither exists: true (origin `rule`), because x28 tags the whole sample as IT |
+| `is_it` | the family of the x28 occupation: `rf:non-it` gives false; a job without any JOB tag that maps to an occupation gives null | true or false, with a quote | manual; otherwise the value both agree on; otherwise the single value present; on conflict the x28 value (provisional) and an issue. When neither exists: true (origin `rule`), because x28 tags the whole sample as IT |
 | `role_family` | the family of the x28 occupation | a family id from the allowed list, with a quote | manual; if `is_it` is false, `rf:non-it`; agree → that value; x28 gives a catch-all or nothing and the AI a specific family → the AI value (`refined`); the AI family refines the x28 family (`refines`, §2) → the AI value (`refined`); two other specific families → the x28 value (provisional) and an issue; nothing at all → `rf:other-it` (origin `rule`) |
-| `occupation` | the primary JOB tag, mapped | none | primary = the first JOB tag that maps to an occupation. If the AI's family matches the family of another JOB tag of the same job, that tag becomes primary |
+| `occupation` | the primary JOB tag, mapped | none | primary = the first JOB tag that maps to an IT occupation, else the first that maps to any occupation: x28 also tags context words of a title as JOB ("ICT System Engineer Healthcare" carries "Pflegefachmann"), so a job is non-IT only when none of its JOB tags is IT. If the AI's family matches the family of another JOB tag of the same job, that tag becomes primary |
 | `entry_level` | `seniority = JUNIOR` → true; null → null (null never means false) | true, false or unknown, with a quote | the first rule that applies: (1) manual; (2) resolved experience ≥ 3 years → false, plus a `consistency` issue if something says true; (3) a valid AI value; (4) rules on the title and resolved fields: a senior keyword → false, experience ≤ 1 → true, an entry keyword or "Lehrabgänger" phrase → true, experience ≥ 2 → false; (5) x28 JUNIOR → true; (6) otherwise null |
 | `experience_min_years` | none | a number with a quote | manual, otherwise AI, otherwise null. Vague phrases have fixed values: "erste Erfahrung" / "first experience" = 1, "mehrjährige" / "several years" / "plusieurs années" = 3, "langjährige" / "extensive" = 5. A range takes its minimum |
 | `education_level` | none | the *minimum accepted* level, with a quote; `none` only when the text says so explicitly | manual, otherwise AI, otherwise null |
@@ -288,7 +297,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 
 Keyword lists for the entry-level rules (entry: junior, entry level, Einsteiger, Berufseinsteiger, Quereinsteiger, graduate, Absolvent, trainee, Praktikum/intern, Lehrabgänger; senior: senior, lead, principal, head of, Leiter/Leitung) live in `config/entry-level.csv`, with a column saying whether a term is looked for in the title or in the text. Terms match whole words after `normalize()`, so "Leiter" does not match inside "Projektleiter". The earlier estimate of 4 conflicts in the junior subset counted such substrings ("Junior-Projektleiter"); with whole words the sample has no senior keyword in a junior title.
 
-The resolve step lives in `lib/pipeline/resolve.ts` and runs from step 4 on, with x28 values and rules only; step 6 adds the AI values. On the sample after step 4, every job is IT by the `rule` origin and in Other IT, because the JOB tags are mapped only in step 5.
+The resolve step lives in `lib/pipeline/resolve.ts` and runs from step 4 on, with x28 values and rules only; step 6 adds the AI values. After step 5, 343 of the 357 sample jobs have an x28 occupation and 35 of them are non-IT. The other 14 carry only generic JOB tags ("Projektleiter", "Berater") or roles without an ESCO occupation ("DevOps Engineer", "Cloud Spezialist"); they stay IT by `rule` until the AI decides in step 6.
 
 ## 5. From x28 to the model (adapter)
 
@@ -314,7 +323,7 @@ The resolve step lives in `lib/pipeline/resolve.ts` and runs from step 4 on, wit
 | `sample` | `radar_jobs.sample` |
 | `origin` (WEBSITE, PORTAL, UNKNOWN) | not used |
 
-Observation to confirm with x28: SKILL tag ids below 100,000 (94 distinct in the sample, for example 213 "Teamfähigkeit") look like x28's list of soft skills, and the larger ids look like competences. The mapping step uses this only as a hint for `kind` when a tag is still unmapped.
+Observation to confirm with x28: SKILL tag ids below 1,000 (94 distinct in the sample, for example 213 "Teamfähigkeit") are x28's list of soft skills, and the larger ids are competences. Step 5 maps 90 of the 94 to our soft-skill catalogue; "Selbstverwirklichung", "Fachkompetenz", "Hygienebewusstsein" and "Nachhaltigkeitsorientierung" have no counterpart (reviewed, no concept).
 
 ## 6. Cleaning rules
 
@@ -342,6 +351,7 @@ Observation to confirm with x28: SKILL tag ids below 100,000 (94 distinct in the
   - per job, rows with origin `x28` in the bridge tables, and the job's tags and locations, are replaced. AI and manual rows are untouched, and inferred rows are recomputed;
   - the x28 values in `radar_job_fields` are rewritten and the touched jobs are resolved again.
 - **Enrich:** a job is skipped when a valid enrichment exists for its (`text_hash`, `prompt_version`, `model`).
+- **Map:** reviewed rows are reloaded from `config/x28-tag-map.csv`, automatic rows are kept (or redone with `--refresh`), and every x28 job is re-projected (x28 skill rows, the x28 values of occupation, family and IT status, inferred skills) and resolved again, in one transaction. Nothing is ingested again.
 - **Resolve:** a pure function of the x28 values, the valid AI values, the manual values and the configuration. It can be re-run at any time.
 - **ESCO sync:** upserts by URI.
 
@@ -367,3 +377,11 @@ Decided after step 3 (accepted by the user on 2026-12-09):
 
 11. **Role-family members.** The 49 members in `config/role-family-members.csv` are accepted as drafted, including the debatable ones: "computer scientist" (a generic title) → Other IT, CNC programmer and ISCO 3521 (broadcast and audio-visual technicians) → Non-IT, ICT sales roles and ICT trainer → Other IT, IT auditor → IT Security, ICT application configurator → ERP/SAP Consultant.
 12. **Families without ESCO occupations** (Full-Stack, Cloud/DevOps) are reached through `refines` (§2), so the AI refines an x28 family instead of contradicting it.
+
+Decided in step 5 by Claude on the user's behalf (2026-12-09); the user can spot-check them in `config/x28-tag-map.csv`:
+
+13. **Soft-skill catalogue and kind.** `config/soft-skills.csv` is new (§2). ESCO transversal skills that it does not cover count as hard, under "Other professional skills".
+14. **The IT occupation of a job's JOB tags decides** (§4), because x28 tags context words of titles as JOB tags.
+15. **Generic JOB titles get no occupation** (Projektleiter, Projektmanager, Projektassistent, Manager, Berater, Assistent, Sachbearbeiter, Analyst, Techniker, Ingenieur), so they never make a job non-IT; the AI decides in step 6. The same holds for roles ESCO lacks (DevOps Engineer, Cloud Spezialist, Scrum Master, Mediamatiker).
+16. **Debatable JOB mappings:** "Systemingenieur" → ICT system administrator (ESCO has no IT systems engineer); ERP and SAP consultants (SAP-Berater, Abacus-Berater, ERP Consultant) → ICT application configurator, the ERP/SAP family; "Data Engineer" → data warehouse designer; "SPS Software-Ingenieur" (PLC programming) → automation engineer, so non-IT like CNC programming; "Telematiker" → telecommunications technician, non-IT; "Business Analyst" → ICT business analyst.
+17. **No confidence threshold.** The AI's confidence is poorly calibrated (many right answers at 0.4–0.5), so every automatic mapping is used. Frequent tags were reviewed instead, and low-confidence ones are listed on `/quality`.

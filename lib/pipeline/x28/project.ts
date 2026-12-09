@@ -1,6 +1,6 @@
 // From stored x28 tags to the star (docs/data-model.md §4–5, §7): mapped SKILL and numeric JOB_EXPERIENCE
 // tags become x28 skill rows, LANGUAGE_SKILL tags become x28 language rows, and the first mapped JOB tag gives
-// the x28 values of occupation, role family and IT status. Inferred skills are then recomputed. It reads the
+// the x28 values of occupation, role family and IT status (an IT occupation before a non-IT one). Inferred skills are then recomputed. It reads the
 // tag map (radar_source_tag_map), so after new mappings (step 5) it re-runs without a new ingest.
 
 import type { Connection } from '../../db';
@@ -41,7 +41,9 @@ export async function projectX28Tags(db: Connection, jobIds: string[]) {
     `SELECT DISTINCT t.tag_id FROM radar_job_tags t LEFT JOIN radar_languages l ON l.code = lower(t.tag_id)
      WHERE t.tag_type = 'LANGUAGE_SKILL' AND l.code IS NULL AND t.job_id = ANY($1::text[]) ORDER BY 1`, ids)).rows.map(row => row.tag_id);
 
-  // x28 values of occupation, role family and IT status: the first JOB tag that maps to an occupation.
+  // x28 values of occupation, role family and IT status: the first JOB tag that maps to an IT occupation, else the
+  // first that maps to any occupation. x28 tags context words of a title as JOB tags too ("ICT System Engineer
+  // Healthcare" also carries "Pflegefachmann"), so a job is non-IT only when none of its JOB tags is IT.
   const first = (await db.query<{ job_id: string; occupation_id: string; family_id: string; is_it: boolean }>(
     `SELECT DISTINCT ON (t.job_id) t.job_id, m.concept_id AS occupation_id, f.family_id, c.is_it
      FROM radar_job_tags t
@@ -50,7 +52,7 @@ export async function projectX28Tags(db: Connection, jobIds: string[]) {
      JOIN radar_occupation_families f ON f.occupation_id = m.concept_id
      JOIN radar_role_family_catalog c ON c.id = f.family_id
      WHERE t.tag_type = 'JOB' AND t.job_id = ANY($1::text[])
-     ORDER BY t.job_id, t.position`, ids)).rows;
+     ORDER BY t.job_id, c.is_it DESC, t.position`, ids)).rows;
   const byJob = new Map(first.map(row => [row.job_id, row]));
   await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text'], ['x28_value', 'jsonb']],
     jobIds.flatMap(job_id => {

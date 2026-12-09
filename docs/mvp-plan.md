@@ -81,15 +81,17 @@ Code layout (new code only; Human's code stays where it is):
 config/            role-families.csv, role-family-members.csv, tech-skills.csv (hierarchy),
                    skill-implications.csv, agencies.csv, agency-phrases.csv, languages.csv,
                    cefr-levels.csv, education-levels.csv, cantons.csv, regions.csv, nogas.csv,
-                   x28-industries.csv, entry-level.csv (keywords), x28-tag-map.csv (reviewed mappings);
+                   x28-industries.csv, entry-level.csv (keywords), soft-skills.csv,
+                   x28-tag-map.csv (reviewed tag mappings);
                    all CSV, `#` starts a comment
 db/                001.sql (Human's), 002_reference.sql, 003_pipeline.sql, ...  (runner applies all in order)
 lib/domain/        types and contracts: Job, Skill, Occupation, SourceRef, Filter
 lib/taxonomy/      esco-client.ts, esco-sync.ts, catalogues.ts, implications.ts, normalize.ts, csv.ts,
-                   lookup.ts, status.ts
+                   lookup.ts, candidates.ts (local candidate search), status.ts
 lib/pipeline/      x28/adapter.ts, x28/project.ts (tags → star), pii.ts, rules/*.ts, mapping.ts, load.ts,
                    resolve.ts (x28 / AI / manual → resolved), runs.ts, sql.ts, status.ts
-lib/ai/            openrouter.ts (client), enrich-job.ts (prompt + schema), verify.ts
+lib/ai/            openrouter.ts (client), map-tags.ts (tag mapping prompts), enrich-job.ts (prompt + schema),
+                   verify.ts
 lib/metrics/       filter.ts, one file per metric, index.ts
 app/explorer/      dashboard page; app/quality/ data-quality page; app/review/ spot-check page
 scripts/           pipeline.ts, taxonomy.ts, evaluate.ts
@@ -118,7 +120,7 @@ The API was verified with live calls on 2026-12-09.
   - `alternativeLabel` per language (DE example for data scientist: "Datenwissenschaftler", "Datenwissenschaftlerin", "Data Scientist");
   - `code` (for example `2511.3`) and `_links.broaderIscoGroup` (ISCO `2511`, "Systems analysts");
   - `_links.hasEssentialSkill` (23 for data scientist) and `_links.hasOptionalSkill` (16).
-- **Search** (for candidates when mapping): `GET /search?language=de|en&type=occupation|skill&text=...&limit=..&full=false`.
+- **Search:** `GET /search?language=de|en&type=occupation|skill&text=...&limit=..&full=false`. The sync uses it to fill gaps. Step 5 searches for mapping candidates locally instead, over the loaded ESCO labels and our catalogues (data-model §2).
 - **Tech coverage**
   - Present in ESCO: "SQL", "SQL Server", "NoSQL", "database management systems", "PostgreSQL", "Python (computer programming)".
   - Missing: "Power BI", "Microsoft Azure".
@@ -140,7 +142,7 @@ The API was verified with live calls on 2026-12-09.
   - **Tool** (200–300): PostgreSQL, Microsoft SQL Server, Oracle Database, MySQL, …
   - Each row has an optional ESCO URI.
   - `config/skill-implications.csv` holds the inference rules, for example tool ⇒ skill ⇒ category, and "PostgreSQL ⇒ SQL".
-- **Hard or soft.** ESCO transversal skills count as soft. ESCO knowledge items and skill/competence items count as hard, unless our catalogue overrides them. Spoken languages form a separate kind.
+- **Hard or soft.** Soft skills are our soft-skill catalogue (`config/soft-skills.csv`, 32 entries) and the ESCO transversal skills it covers. Other ESCO transversal skills, knowledge items and skill/competence items count as hard. Spoken languages form a separate kind.
 - **Other lists**
   - Languages: ISO 639-1 codes DE, FR, IT, EN plus others; CEFR levels A1–C2.
   - Education: EBA, EFZ, HF, FH/University Bachelor, Master/PhD, mapped to ISCED 2011.
@@ -167,13 +169,14 @@ Tag counts in the 357-posting sample:
 | JOB_CLUSTER | 66 | | |
 | Company INDUSTRY | 32 | | |
 
-Mapping cannot be done by hand. The process:
-1. Exact or alias match against ESCO DE/EN labels and alternative labels.
-2. ESCO search candidates (5–10), from which the AI picks one or answers "none".
-3. Human review of frequent tags and low-confidence matches only.
-4. The long tail is accepted with `reviewed=false`.
+Mapping cannot be done by hand. The process (details in data-model §2):
+1. Reviewed rows from `config/x28-tag-map.csv`, in Git, which always win.
+2. Exact or alias match against ESCO and catalogue labels and aliases, also with spaces removed.
+3. Local candidates (up to 14), with AI search terms in ESCO style; the AI picks one or answers "none".
+4. Review of frequent tags and low-confidence matches only, written to `config/x28-tag-map.csv`.
+5. The long tail is accepted with `reviewed=false`.
 
-Reviewed mappings are exported to `config/x28-tag-map.csv`, in Git. The result is a coverage report: the share of tags and of occurrences mapped, by method and confidence.
+The result is a coverage report (run report and `/quality`): the share of tags and of occurrences mapped, by method and confidence.
 
 ## 5. Database (draft; all tables prefixed `radar_`)
 
@@ -320,7 +323,7 @@ Each step ends with a commit on `feature/mvp-skeleton`.
 | **2. Schema and migrations** ✅ 2026-12-09 | Migration runner for every `db/NNN_*.sql`; `002_reference.sql`, `003_pipeline.sql`; types in `lib/domain` (`vocabulary.ts`, `model.ts`, `ids.ts`). `tests/schema.test.ts` builds the database from scratch twice, re-applies all migrations over existing data, checks that the TypeScript value lists match the SQL CHECK constraints, and tests the views and uniqueness rules. Lint, typecheck, 15/15 tests and build pass. | The database builds from scratch twice in a row; tests pass | 1–1.5 d |
 | **3. Reference data** ✅ 2026-12-09 | ESCO client and sync (`lib/taxonomy/esco-*.ts`): paging, gap filling through the search index, the `/resource/concept` fallback. Loaded: 2,942 occupations, 619 ISCO groups, 13,499 skills, 113,739 occupation-skill links, about 227k ESCO aliases; DE, FR, IT and EN labels for 100%; 0 failures, 10 partial records. Own catalogues in `config/*.csv` (`lib/taxonomy/catalogues.ts`): 15 categories, 69 skills, 284 tools, 56 implications, 69 links to ESCO, 17 role families with 49 members (accepted by the user; Full-Stack, Mobile and Cloud/DevOps *refine* neighbouring families, data-model §2), languages, CEFR, education, cantons, NOGA, x28 industries, agencies. `normalize()`, alias lookup (our aliases win over ESCO's), view `radar_occupation_families`. `npm run taxonomy -- sync esco | sync catalogues | status`; `/quality` (staff only) shows the reference data and runs the sync. Lint, typecheck, 23/23 tests and build pass. | ESCO is loaded (about 3.5k occupations and about 14k skills, 4 languages); sync report written; unit tests for normalize and implications pass | 2–3 d |
 | **4. x28 ingestion and cleaning** ✅ 2026-12-09 | Adapter (`lib/pipeline/x28/adapter.ts`), PII stripping (`pii.ts`), rules (`rules/`: agency, locations, duplicates, flags, entry-level keywords in `config/entry-level.csv`), raw layer, x28 layer of the star, new table `radar_job_tags` (tags as received, re-projected after mapping), resolve step (`resolve.ts`, x28 values and rules for now), run report; `npm run pipeline -- ingest x28 <file> [--as-of]` and `status`; `/quality` panel "x28 test sample", `/quality` linked in the navigation. Sample, as of 2026-12-01: 357 loaded, 0 unusable, 186 companies, 348 in the universe; excluded 9 duplicates (8 groups), 0 deleted, 0 non-IT (JOB tags are mapped in step 5, so all 357 are IT by the default rule); flags stale 164, multi_region 13, no_location 90, language_unknown 6; 215 via agencies (214 x28 flag, 1 phrase); 203 entry level; personal data removed from 154 texts (e-mail) and 74 (phone). A second run adds nothing (0 new jobs, 0 new raw payloads). Lint, typecheck, 29/29 tests and build pass. | 357 postings loaded; report shows how many were loaded or excluded and why; re-running creates no duplicates | 1.5 d |
-| **5. Tag mapping** | Exact match → aliases → ESCO candidates plus AI → review of frequent and low-confidence tags → `config/x28-tag-map.csv`; coverage report | Coverage report exists; frequent JOB and SKILL tags reviewed | 1.5–2 d |
+| **5. Tag mapping** ✅ 2026-12-09 | Soft-skill catalogue `config/soft-skills.csv` (32 entries, 22 linked to ESCO transversal skills; other transversal skills now count as hard). Mapping run (`lib/pipeline/mapping.ts`): reviewed rows from `config/x28-tag-map.csv` → exact and alias match → local candidates (`lib/taxonomy/candidates.ts`) plus OpenRouter in two passes (`lib/ai/openrouter.ts`, `map-tags.ts`; default model `anthropic/claude-haiku-5.5`, only tag labels and short phrases sent) → re-projection of all jobs. `npm run pipeline -- map x28 [--no-ai] [--refresh] [--model M] \| coverage \| review x28 <file>`; `/quality` panel "x28 tag mapping"; `unmapped_tag` issues for tags in 3+ jobs. AI run: 2,045 tags, 189 calls, USD 0.39. Review by Claude on the user's behalf: all 147 JOB tags, SKILL and JOB_EXPERIENCE tags in 5+ jobs and low-confidence ones in 3+ jobs, 340 rows (72 changed by hand, 69 "no concept"). Coverage of occurrences: JOB 93% (469/507), SKILL 80% (3,675/4,603), JOB_EXPERIENCE 80% (1,071/1,332). Jobs with an x28 occupation 343/357; non-IT 35 (mechanics, PLC programmers, installers and electricians); universe 313. A job is non-IT only when none of its JOB tags is IT (data-model §4, §8 items 13–17). Lint, typecheck, 34/34 tests and build pass. | Coverage report exists; frequent JOB and SKILL tags reviewed | 1.5–2 d |
 | **6. AI enrichment** | OpenRouter client, prompt and schema, code checks, caching; AI values go into the resolve step and the inference that step 4 already runs; compare 2–3 models | Every posting enriched; check failures logged; cost logged | 2 d |
 | **7. Spot-check and evaluation** | `/review` page; the user checks 20 postings (30–40 min); `npm run evaluate` | Accuracy per field for AI and x28 shown on `/quality` | 1 d plus the user's time |
 | **8. Metrics** | `lib/metrics` (filter → SQL, ten functions) plus tests on synthetic fixtures with known answers | All ten metrics are correct on fixtures and plausible on the sample | 1 d |
