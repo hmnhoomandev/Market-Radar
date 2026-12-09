@@ -1,0 +1,74 @@
+# Architecture
+
+Market Radar is one Next.js 16 app (App Router, server components) on PostgreSQL. Data moves in one direction: a source adapter loads postings, the pipeline cleans, maps and checks them, and the pages read metrics from the result. The tables and field rules are in `docs/data-model.md`, the metrics in `docs/metrics.md`.
+
+## Data flow
+
+```
+x28 file ─┐                                              ┌─ Overview  /
+          ├─ lib/sources ─ lib/pipeline ─ star schema ───┼─ Builder   /builder
+demo gen ─┘   (adapter)    load · map ·   (db/003)       ├─ Jobs      /jobs, /jobs/[id]
+                           enrich · resolve              └─ Quality   /quality, /review (staff)
+                    ▲              ▲
+          lib/taxonomy (ESCO,   lib/ai (OpenRouter,
+          our catalogues)       data_collection: deny)
+```
+
+1. **Reference data** (`lib/taxonomy`, `db/002_reference.sql`): ESCO occupations and skills in DE, FR, IT and EN, plus our catalogues in `config/*.csv`: role families, technology skills and tools, soft skills, aliases.
+2. **Load** (`lib/sources/x28`, `lib/pipeline/load.ts`): the raw payload is kept, personal data is stripped from the text, and the rules in `lib/pipeline/rules/` mark agencies, duplicates, locations and flags. Loading the same file again adds nothing.
+3. **Map** (`lib/pipeline/mapping.ts`): x28 tags become ESCO or catalogue concepts. Reviewed rows in `config/x28-tag-map.csv` come first, then exact and alias matches, then the AI's choice among local candidates.
+4. **Enrich** (`lib/pipeline/enrich.ts`, `lib/ai`): each distinct text goes once to the model. Code checks every answer: each value needs a quote found in the text, and ids must exist. Answers are cached by text, model and prompt version.
+5. **Resolve** (`lib/pipeline/resolve.ts`): every field keeps its x28 value, its AI value and a manual value; one rule per field picks the value the metrics use and records where it came from. The AI wins `is_it` and `role_family` conflicts, and each conflict is still recorded as an issue.
+6. **Metrics** (`lib/metrics`): every page reads the view `radar_universe` (IT jobs, not deleted, not duplicates) through one filter.
+
+## Two databases
+
+| Database | Local | Production | Who sees it |
+|---|---|---|---|
+| Real | `.market-radar/postgres` | `DATABASE_URL` | signed-in staff |
+| Demo | `.market-radar/postgres-demo` | `DEMO_DATABASE_URL` | guests |
+
+Both use the same schema. `lib/data/dataset.ts` picks one per request from the session alone, so no URL parameter can show a guest the real data. The demo database fills itself on the first guest visit (`lib/sources/demo`); `npm run demo` rebuilds it. Its postings come from hand-written distributions and fictional employers, not from x28.
+
+Locally both are PGlite (embedded PostgreSQL), which serves one process per directory: stop `npm run dev` before running a pipeline command. `lib/data/db.ts` applies every `db/NNN*.sql` file on start; each file is idempotent.
+
+## One filter, three views
+
+The filter lives in the URL (`lib/metrics/filter.ts`): period, cantons, role families, occupations, skills, languages, employers, experience, education and three switches. Every page reads it the same way, so links carry it from page to page:
+
+- **Overview** (`app/(market)/page.tsx`, `lib/metrics/index.ts`): key figures and eight panels; a click on a bar adds a filter.
+- **Builder** (`lib/metrics/builder.ts`): counts by one or two dimensions. Each group turns back into a filter (`groupFilter`), so every bar, cell and point opens its jobs.
+- **Jobs** (`lib/metrics/jobs.ts`): the matching postings, 25 per page, and one posting with the origin of each value.
+
+A count on any page and the length of the job list for the same filter are equal; `tests/jobs.test.ts` and `tests/builder.test.ts` check this.
+
+## Code layout
+
+```
+app/
+  (market)/     Overview, builder/, jobs/: pages for everyone, with the data banner
+  (data)/       quality/, review/: staff pages
+  components/   sidebar shell, filter chips, data banner, source line, small client controls
+  signin/, settings/
+lib/
+  auth/         sessions and staff accounts
+  data/         database connections and the real/demo choice
+  sources/      one adapter per source: x28/, demo/
+  pipeline/     load, map, enrich, resolve, review, status; source-independent
+  taxonomy/     ESCO sync, our catalogues, lookup
+  ai/           OpenRouter client, tag mapping and enrichment prompts, answer checks
+  metrics/      filter, Overview metrics, Builder, job lists
+  domain/       ids, vocabulary, types
+db/             001 staff accounts, 002 reference data, 003 pipeline and star schema
+config/         our catalogues and reviewed mappings (CSV)
+```
+
+## Privacy
+
+- x28 data never goes into Git: the files live in `vendor-data/x28/`, which Git ignores, and tests use generated fixtures.
+- The posting text (`text_clean`) is stored without e-mail addresses and phone numbers. Pages show only the short quotes that back each value, and real postings reach signed-in staff only.
+- AI calls go through OpenRouter with `data_collection: deny`. The key lives only in `.env.local`.
+
+## Checks
+
+`npm run lint`, `npm run typecheck`, `npm test` and `npm run build` run before every commit. The tests use small generated databases in temporary folders, never x28 data.

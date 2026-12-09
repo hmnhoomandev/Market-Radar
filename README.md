@@ -2,14 +2,16 @@
 
 Market Radar shows the Swiss IT job market: where the jobs are, which roles and skills employers ask for, which languages they need and how open they are to beginners. Signed-in Powercoders staff see real data, an x28 sample of Swiss job postings that we clean, map to ESCO and check with AI. Guests see invented demo data in the same charts, clearly labelled.
 
-This branch (`feature/restructure`) rebuilds the app around one data model. The plan and its decisions are in `docs/restructure-plan.md`. This README is updated at the end of that plan.
+This branch (`feature/restructure`) rebuilds the app around one data model. What changed compared with `main` is in `docs/changes-from-main.md`.
 
 ## Pages
 
 | Page | Who | What it shows |
 | --- | --- | --- |
 | `/` Overview | everyone | Key figures and eight panels that filter each other; the filter lives in the URL |
-| `/quality` | staff | How the data is built and how far to trust it |
+| `/builder` | everyone | Your own question: one or two dimensions as bars, heat map, trend or table; every group opens its jobs |
+| `/jobs` | everyone | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from |
+| `/quality` | staff | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
 | `/settings` | everyone | Account, the data you see and the menu |
 | `/signin` | everyone | Staff sign-in |
@@ -46,6 +48,18 @@ The tables and field rules are in `docs/data-model.md`, and the metrics are defi
 ## Staff accounts
 
 Shared PostgreSQL deployments use individual staff accounts. Create one with `npm run staff -- set <email> <viewer|editor>` and pass the password on stdin, not as an argument. Use `npm run staff -- disable <email>` to revoke access.
+
+## Docs
+
+| File | What it covers |
+| --- | --- |
+| `docs/architecture.md` | Data flow, the two databases, the shared filter, code layout, privacy |
+| `docs/demo.md` | A 12-minute demo script |
+| `docs/changes-from-main.md` | What this branch changed compared with `main`, and open questions |
+| `docs/data-model.md` | Tables, field rules and how x28, AI and manual values resolve |
+| `docs/metrics.md` | Exact definitions of the dashboard metrics |
+| `docs/restructure-plan.md` | The plan behind this branch, its decisions and steps |
+| `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 
 ## Checks and deployment
 
