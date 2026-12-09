@@ -1,8 +1,8 @@
 # Market Radar MVP: data model
 
-Status: draft for review, 2026-12-09 (step 1 of [mvp-plan.md](mvp-plan.md)). Companion: [metrics.md](metrics.md).
+Status: agreed on 2026-12-09 (step 1 of [mvp-plan.md](mvp-plan.md)). Companion: [metrics.md](metrics.md).
 
-This document fixes the tables, the fields, where each value comes from and which source wins when sources disagree. It refines plan §5–7; the changes are listed in §8 for confirmation. Sample figures come from the raw 357-posting x28 sample.
+This document fixes the tables, the fields, where each value comes from and which source wins when sources disagree. It refines plan §5–7; the changes are listed in §8. Sample figures come from the raw 357-posting x28 sample.
 
 ## 1. Principles
 
@@ -319,7 +319,9 @@ Observation to confirm with x28: SKILL tag ids below 100,000 (94 distinct in the
 - **Resolve:** a pure function of the x28 values, the valid AI values, the manual values and the configuration. It can be re-run at any time.
 - **ESCO sync:** upserts by URI.
 
-## 8. Points to confirm (changes to plan §5–7)
+## 8. Decisions confirmed in review (changes to plan §5–7)
+
+The user accepted all of them on 2026-12-09.
 
 1. **Text ids with prefixes** instead of numeric ids (§1).
 2. **`radar_role_family_catalog`** is a new table, instead of extending Human's `radar_role_families`. Adding our 17 families to Human's table would change the Data Studio role list and the overview's tracked-role count, which D9 wants untouched until the merge.

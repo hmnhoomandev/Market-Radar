@@ -1,8 +1,8 @@
 # Market Radar MVP: metric definitions
 
-Status: draft for review, 2026-12-09 (step 1 of [mvp-plan.md](mvp-plan.md)). Companion: [data-model.md](data-model.md).
+Status: agreed on 2026-12-09 (step 1 of [mvp-plan.md](mvp-plan.md)). Companion: [data-model.md](data-model.md).
 
-This document defines the ten dashboard metrics precisely enough to implement them in `lib/metrics` and to test them against fixtures with known answers. Where it refines or departs from the plan, the point is listed in §5 for confirmation.
+This document defines the ten dashboard metrics precisely enough to implement them in `lib/metrics` and to test them against fixtures with known answers. Where it refines or departs from the plan, the point is listed in §5.
 
 Sample figures quoted here come from the raw 357-posting x28 sample, before exclusions, and are for orientation only (D13).
 
@@ -234,9 +234,9 @@ These are not dashboard metrics, but they are defined here so that `/quality` an
 - Tests compare exact counts. Shares are checked to 4 decimal places.
 - The filter parser is tested separately: OR within a parameter, AND across parameters, unknown values dropped, and the own-dimension rule per panel.
 
-## 5. Points to confirm
+## 5. Decisions confirmed in review
 
-These refine or change the plan; please confirm or correct them.
+These refine or change the plan. The user accepted all of them on 2026-12-09.
 
 1. **Universe.** Non-IT jobs and duplicates are excluded from every metric and shown only on `/quality`. The plan implied this; here it is explicit.
 2. **Own-dimension rule** for cross-filtering (§1.3).
