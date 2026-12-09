@@ -389,7 +389,7 @@ export async function entryBarrierMetric(db: Connection, filter: Filter): Promis
 
 // All ------------------------------------------------------------------------------------------------
 
-/** The ten panels of /explorer, one after another (PGlite serves one query at a time anyway). */
+/** The ten panels of the Overview, one after another (PGlite serves one query at a time anyway). */
 export async function allMetrics(db: Connection, filter: Filter) {
   return {
     postings: await postingsMetric(db, filter),

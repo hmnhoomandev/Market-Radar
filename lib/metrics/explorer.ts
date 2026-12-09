@@ -1,10 +1,10 @@
 import type { Connection } from '../db';
-import { url } from '../analytics';
+import { url } from '../query';
 import { emptyFilter, filterQuery, type EducationBucket, type ExperienceBucket, type Filter } from './filter';
 
-/** Helpers for the /explorer dashboard: links that change the filter, and labels for the active-filter chips. */
+/** Helpers for the Overview dashboard: links that change the filter, and labels for the active-filter chips. */
 
-export const EXPLORER_PATH = '/explorer';
+export const OVERVIEW_PATH = '/';
 
 export const experienceLabels: Record<ExperienceBucket, string> = {
   '0-1': 'None or up to 1 year', '2-3': '2–3 years', '4+': '4 years or more', unknown: 'Not stated',
@@ -26,7 +26,7 @@ const copy = (filter: Filter): Filter => ({
 export function explorerHref(filter: Filter, change: (next: Filter) => void = () => {}) {
   const next = copy(filter);
   change(next);
-  return url(EXPLORER_PATH, filterQuery(next));
+  return url(OVERVIEW_PATH, filterQuery(next));
 }
 
 export const toggled = <T extends string>(list: T[], value: T) => (list.includes(value) ? list.filter(item => item !== value) : [...list, value]);
@@ -52,7 +52,7 @@ export const monthHref = (filter: Filter, month: string) => explorerHref(filter,
 
 /** Settings and toggles that are kept when every filter is cleared. */
 export const clearHref = (filter: Filter) => explorerHref(filter, next => {
-  Object.assign(next, emptyFilter(), { employersWithAgencies: filter.employersWithAgencies, trendMonths: filter.trendMonths });
+  Object.assign(next, emptyFilter(), { employersWithAgencies: filter.employersWithAgencies, trendMonths: filter.trendMonths, skillView: filter.skillView });
 });
 
 export type Chip = { label: string; group: string; href: string };

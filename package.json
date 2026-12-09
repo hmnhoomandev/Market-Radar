@@ -9,18 +9,13 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
-    "digests:run": "node --env-file-if-exists=.env.local --import tsx scripts/digests.ts",
     "staff": "node --env-file-if-exists=.env.local --import tsx scripts/staff.ts",
-    "feeds:run": "node --env-file-if-exists=.env.local --import tsx scripts/feeds.ts",
     "taxonomy": "node --env-file-if-exists=.env.local --import tsx scripts/taxonomy.ts",
     "pipeline": "node --env-file-if-exists=.env.local --import tsx scripts/pipeline.ts",
-    "evaluate": "node --env-file-if-exists=.env.local --import tsx scripts/evaluate.ts",
-    "intake:private": "node --env-file-if-exists=.env.local --import tsx scripts/intake-private.ts"
+    "evaluate": "node --env-file-if-exists=.env.local --import tsx scripts/evaluate.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1186.0",
     "@electric-sql/pglite": "0.4.3",
-    "exceljs": "4.4.0",
     "next": "16.5.1",
     "pg": "8.23.0",
     "react": "19.2.8",

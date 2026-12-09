@@ -32,6 +32,8 @@ jobs:
             if curl --silent --fail http://127.0.0.1:3010/health; then break; fi
             sleep 2
           done
-          curl --fail --silent 'http://127.0.0.1:3010/analysis?x=month&view=trend' -o /tmp/radar-ci.html
-          grep -q 'Monthly trend' /tmp/radar-ci.html
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' 'http://127.0.0.1:3010/analysis/export?data=review')" = 403
+          curl --fail --silent 'http://127.0.0.1:3010/' -o /tmp/radar-ci.html
+          grep -q 'Swiss IT job market' /tmp/radar-ci.html
+          grep -q 'Demo data' /tmp/radar-ci.html
+          curl --fail --silent 'http://127.0.0.1:3010/signin' -o /tmp/radar-signin.html
+          grep -q 'Sign in' /tmp/radar-signin.html

@@ -15,7 +15,7 @@ const newTables = [
   'radar_job_tags', 'radar_job_skills', 'radar_job_languages', 'radar_job_fields', 'radar_enrichments', 'radar_issues', 'radar_spot_checks',
 ];
 const newViews = ['radar_job_languages_resolved', 'radar_occupation_families', 'radar_universe'];
-const humanTables = ['radar_postings', 'radar_role_families', 'radar_sources', 'radar_staff'];
+const humanTables = ['radar_staff'];
 
 async function useDirectory(directory: string) {
   await closeDatabase();

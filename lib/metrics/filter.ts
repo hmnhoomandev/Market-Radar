@@ -3,7 +3,7 @@
 // different parameters with AND.
 
 import type { Connection } from '../db';
-import { many, one, type Query } from '../analytics';
+import { many, one, type Query } from '../query';
 import { TREND_MONTHS } from './constants';
 
 export const experienceBuckets = ['0-1', '2-3', '4+', 'unknown'] as const;
@@ -32,6 +32,8 @@ export type Filter = {
   /** Panel settings, not filters: M7 lists agency employers too; M9 compares periods of 3 or 6 months. */
   employersWithAgencies: boolean;
   trendMonths: typeof TREND_MONTHS[number];
+  /** The skills panel shows hard skills (M4) or soft skills (M5); both are computed. */
+  skillView: 'hard' | 'soft';
   /** Parameter values that were dropped because they are unknown or malformed. */
   dropped: string[];
 };
@@ -42,7 +44,7 @@ export type Dimension = 'period' | 'canton' | 'role' | 'occ' | 'skill' | 'soft' 
 export const emptyFilter = (): Filter => ({
   from: null, to: null, canton: [], role: [], occ: [], skill: [], skillMatch: 'any', soft: [], lang: [], langset: [],
   company: [], exp: [], edu: [], entry: false, excludeAgencies: false, excludeStale: false,
-  employersWithAgencies: false, trendMonths: 3, dropped: [],
+  employersWithAgencies: false, trendMonths: 3, skillView: 'hard', dropped: [],
 });
 
 const month = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -108,6 +110,7 @@ export async function readFilter(db: Connection, query: Query): Promise<Filter> 
   filter.excludeStale = one(query, 'stale') === 'exclude';
   filter.employersWithAgencies = one(query, 'employers') === 'all';
   filter.trendMonths = one(query, 'trend') === '6' ? 6 : 3;
+  filter.skillView = one(query, 'skills') === 'soft' ? 'soft' : 'hard';
   return filter;
 }
 
@@ -125,6 +128,7 @@ export function filterQuery(filter: Filter): Query {
   if (filter.excludeStale) query.stale = 'exclude';
   if (filter.employersWithAgencies) query.employers = 'all';
   if (filter.trendMonths !== 3) query.trend = String(filter.trendMonths);
+  if (filter.skillView === 'soft') query.skills = 'soft';
   return query;
 }
 
