@@ -7,7 +7,7 @@ import type {
   CefrLevel, CompanyAgencyReason, ConceptOrigin, Country, EducationBucket, FieldStatus, IssueKind, IssueStatus,
   JobAgencyReason, LanguageOrigin, Market, OccupationRelation, QualityFlag, RemoteMode, Requirement, ResolvedField,
   ResolvedOrigin, RunKind, RunStatus, Sample, SizeClass, SkillKind, SkillLevel, SkillOrigin, SpotCheckSubject,
-  SpotCheckVerdict,
+  SpotCheckVerdict, X28TagType,
 } from './vocabulary';
 
 /** Labels per language code, for example { de: 'Datenwissenschaftler', en: 'data scientist' }. */
@@ -143,6 +143,16 @@ export type JobRow = {
 export type UniverseJob = Omit<JobRow, 'deleted' | 'is_it' | 'duplicate_of' | 'text_clean' | 'text_hash' | 'run_id'>;
 
 export type JobLocationRow = { job_id: string; canton: string; n_locations: number; is_primary: boolean };
+
+export type JobTagRow = {
+  job_id: string;
+  tag_type: X28TagType;
+  tag_id: string;
+  label: string;
+  phrase: string | null;
+  level: string | null;
+  position: number;
+};
 
 export type JobSkillRow = {
   job_id: string;

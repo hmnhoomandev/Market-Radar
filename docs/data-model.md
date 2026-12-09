@@ -203,6 +203,12 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 - `is_primary`: true for the canton of the first x28 geolocation.
 - There is one row per distinct canton; postal codes are not stored.
 
+**`radar_job_tags`**: the x28 tags of each job as received.
+- `job_id`, `tag_type` (`JOB`, `JOB_CLUSTER`, `SKILL`, `JOB_EXPERIENCE` or `LANGUAGE_SKILL`), `tag_id`: PK;
+- `label` (the x28 name), `phrase` (the matched text), `level` (languages only), `position` (order in the x28 metadata).
+- A tag repeated in one posting is stored once: the first occurrence, except that a language keeps its highest level.
+- The tag map (`radar_source_tag_map`) turns these tags into occupations and skills, so a new or corrected mapping (step 5) is applied by re-projecting the stored tags, without a new ingest.
+
 **`radar_job_skills`**
 - `job_id`, `skill_id`, `origin` (`x28`, `ai`, `inferred` or `manual`): PK;
 - `requirement`: `required`, `preferred` or `unknown`. Inferred rows take the strongest requirement of their sources;
@@ -280,7 +286,9 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 | soft skills | mapped SKILL tags of kind `soft` | confirmations and additions | the union of all origins |
 | languages | LANGUAGE_SKILL: ELEMENTARY → A2, GOOD → B2, NATIVE → C2 (approximate); requirement `unknown` | language, minimum CEFR level and requirement, with a quote | per language and attribute (level, requirement, evidence): the first value present in the order manual, AI, x28, so an AI answer without a level keeps x28's level. A language from only one source is kept, so the result is the union |
 
-Keyword lists for the entry-level rules (entry: junior, entry level, Einsteiger, Berufseinsteiger, Quereinsteiger, graduate, Absolvent, trainee, Praktikum/intern, Lehrabgänger; senior: senior, lead, principal, head of, Leiter/Leitung) live in `config/entry-level.csv`. In the sample, 4 postings from the junior subset have a senior keyword in their title; these are expected to become `conflict` cases.
+Keyword lists for the entry-level rules (entry: junior, entry level, Einsteiger, Berufseinsteiger, Quereinsteiger, graduate, Absolvent, trainee, Praktikum/intern, Lehrabgänger; senior: senior, lead, principal, head of, Leiter/Leitung) live in `config/entry-level.csv`, with a column saying whether a term is looked for in the title or in the text. Terms match whole words after `normalize()`, so "Leiter" does not match inside "Projektleiter". The earlier estimate of 4 conflicts in the junior subset counted such substrings ("Junior-Projektleiter"); with whole words the sample has no senior keyword in a junior title.
+
+The resolve step lives in `lib/pipeline/resolve.ts` and runs from step 4 on, with x28 values and rules only; step 6 adds the AI values. On the sample after step 4, every job is IT by the `rule` origin and in Other IT, because the JOB tags are mapped only in step 5.
 
 ## 5. From x28 to the model (adapter)
 
@@ -295,6 +303,7 @@ Keyword lists for the entry-level rules (entry: junior, entry level, Einsteiger,
 | `geolocations[]` | `radar_job_locations`, one row per distinct `province` |
 | `location` (free text) | not used; `geolocations` is authoritative |
 | `workquota.minimum`, `maximum` | `workload_min`, `workload_max` |
+| `metadata` (every tag) | `radar_job_tags`, as received; the rows below say what each tag type becomes once it is mapped |
 | `metadata` JOB | occupation candidates, in x28 order → x28 value of `occupation` |
 | `metadata` JOB_CLUSTER | not used for classification: 356 of 357 postings carry "Informatiker-Jobs" |
 | `metadata` SKILL | `radar_job_skills`, origin `x28`, evidence = `phrase` |
@@ -309,12 +318,16 @@ Observation to confirm with x28: SKILL tag ids below 100,000 (94 distinct in the
 
 ## 6. Cleaning rules
 
-- **PII.** Regular expressions replace e-mail addresses with `[EMAIL]` and phone numbers (Swiss and international formats) with `[PHONE]`. This happens before `text_clean` is stored and before any AI call. Contact names are not extracted; `text_clean` stays private.
+- **PII.** Regular expressions (`lib/pipeline/pii.ts`) replace e-mail addresses with `[EMAIL]` and phone numbers with `[PHONE]`. This happens before `text_clean` is stored and before any AI call. Contact names are not extracted; `text_clean` stays private.
+  - E-mail: `name@firma.ch`, `name (at) firma.ch` and the typo `name@firma .ch`.
+  - Phone: international numbers with `+` or `00` (also right after a word, as in "Telefon+41…"), and Swiss national numbers with exactly ten digits (`044 123 45 67`, `079/123 45 67`, `0800 800 800`). Dots do not separate national numbers, so dates such as `01.12.2025` stay.
+  - In the sample: e-mail addresses in 154 texts, phone numbers in 74.
 - **Duplicates.**
   - The same x28 id in a later file updates the same job; it is not a duplicate.
   - Jobs with the same normalised title, company and created date (Europe/Zurich) form a group. The earliest-created job is canonical, with the smallest id breaking ties; the others get `duplicate_of`.
-  - A first count gives 9 groups and 10 extra rows; the plan's figure was 8 groups and 9 rows. The exact figure is fixed once `normalize()` is written.
-- **Flags.**
+  - With `normalize()` the sample has 8 groups and 9 extra rows, as the plan says.
+  - The groups are recomputed over every job of the source on each ingest, so a changed title can also end a pair.
+- **Flags.** They are recomputed for every job of the source on each ingest, at the latest as-of date of all ingests.
   - `stale`: `created_at` is more than 365 days before the as-of date (164 jobs in the sample).
   - `multi_region`: more than 3 distinct cantons (13).
   - `no_location`: no geolocation (90).
@@ -325,8 +338,9 @@ Observation to confirm with x28: SKILL tag ids below 100,000 (94 distinct in the
 
 - **Ingest:**
   - raw records are upserted by (`source`, `external_id`, `payload_hash`);
-  - jobs and companies are upserted by id;
-  - per job, rows with origin `x28` in the bridge tables are replaced. AI and manual rows are untouched, and inferred rows are recomputed.
+  - jobs and companies are upserted by id. An older version of a posting (earlier `updated`) never overwrites a newer one, but its `first_seen` and `last_seen` still move;
+  - per job, rows with origin `x28` in the bridge tables, and the job's tags and locations, are replaced. AI and manual rows are untouched, and inferred rows are recomputed;
+  - the x28 values in `radar_job_fields` are rewritten and the touched jobs are resolved again.
 - **Enrich:** a job is skipped when a valid enrichment exists for its (`text_hash`, `prompt_version`, `model`).
 - **Resolve:** a pure function of the x28 values, the valid AI values, the manual values and the configuration. It can be re-run at any time.
 - **ESCO sync:** upserts by URI.

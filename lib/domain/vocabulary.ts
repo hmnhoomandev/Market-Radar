@@ -27,6 +27,7 @@ export const samples = ['junior', 'general', 'both'] as const;
 export const remoteModes = ['onsite', 'hybrid', 'remote'] as const;
 export const qualityFlags = ['stale', 'multi_region', 'no_location', 'language_unknown'] as const;
 
+export const x28TagTypes = ['JOB', 'JOB_CLUSTER', 'SKILL', 'JOB_EXPERIENCE', 'LANGUAGE_SKILL'] as const;
 export const skillOrigins = ['x28', 'ai', 'inferred', 'manual'] as const;
 export const languageOrigins = ['x28', 'ai', 'manual'] as const;
 export const requirements = ['required', 'preferred', 'unknown'] as const;
@@ -61,6 +62,7 @@ export type Market = typeof markets[number];
 export type Sample = typeof samples[number];
 export type RemoteMode = typeof remoteModes[number];
 export type QualityFlag = typeof qualityFlags[number];
+export type X28TagType = typeof x28TagTypes[number];
 export type SkillOrigin = typeof skillOrigins[number];
 export type LanguageOrigin = typeof languageOrigins[number];
 export type Requirement = typeof requirements[number];

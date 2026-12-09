@@ -12,7 +12,7 @@ const newTables = [
   'radar_source_tag_map', 'radar_unknown_terms', 'radar_languages', 'radar_cefr_levels', 'radar_education_levels',
   'radar_regions', 'radar_cantons', 'radar_industries', 'radar_agencies', 'radar_agency_phrases',
   'radar_pipeline_runs', 'radar_raw_records', 'radar_companies', 'radar_jobs', 'radar_job_locations',
-  'radar_job_skills', 'radar_job_languages', 'radar_job_fields', 'radar_enrichments', 'radar_issues', 'radar_spot_checks',
+  'radar_job_tags', 'radar_job_skills', 'radar_job_languages', 'radar_job_fields', 'radar_enrichments', 'radar_issues', 'radar_spot_checks',
 ];
 const newViews = ['radar_job_languages_resolved', 'radar_occupation_families', 'radar_universe'];
 const humanTables = ['radar_postings', 'radar_role_families', 'radar_sources', 'radar_staff'];
@@ -105,6 +105,7 @@ test('schema contract on a fresh database', async context => {
       ['radar_jobs', 'remote', vocabulary.remoteModes],
       ['radar_jobs', 'agency_reason', vocabulary.jobAgencyReasons],
       ['radar_jobs', 'quality_flags', vocabulary.qualityFlags],
+      ['radar_job_tags', 'tag_type', vocabulary.x28TagTypes],
       ['radar_job_skills', 'origin', vocabulary.skillOrigins],
       ['radar_job_skills', 'requirement', vocabulary.requirements],
       ['radar_job_languages', 'origin', vocabulary.languageOrigins],

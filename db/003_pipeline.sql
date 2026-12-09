@@ -109,6 +109,20 @@ CREATE TABLE IF NOT EXISTS radar_job_locations (
 CREATE UNIQUE INDEX IF NOT EXISTS radar_job_locations_primary ON radar_job_locations(job_id) WHERE is_primary;
 CREATE INDEX IF NOT EXISTS radar_job_locations_canton ON radar_job_locations(canton);
 
+-- The source tags of each job as received, in source order (docs/data-model.md §5). The tag map
+-- (radar_source_tag_map) turns them into occupations and skills, so a new mapping needs no new ingest.
+CREATE TABLE IF NOT EXISTS radar_job_tags (
+  job_id text NOT NULL REFERENCES radar_jobs(id) ON DELETE CASCADE,
+  tag_type text NOT NULL CHECK (tag_type IN ('JOB','JOB_CLUSTER','SKILL','JOB_EXPERIENCE','LANGUAGE_SKILL')),
+  tag_id text NOT NULL,
+  label text NOT NULL,
+  phrase text,
+  level text,
+  position smallint NOT NULL CHECK (position >= 0),
+  PRIMARY KEY (job_id, tag_type, tag_id)
+);
+CREATE INDEX IF NOT EXISTS radar_job_tags_tag ON radar_job_tags(tag_type, tag_id);
+
 CREATE TABLE IF NOT EXISTS radar_job_skills (
   job_id text NOT NULL REFERENCES radar_jobs(id) ON DELETE CASCADE,
   skill_id text NOT NULL REFERENCES radar_skills(id),
