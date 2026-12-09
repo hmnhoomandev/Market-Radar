@@ -7,7 +7,13 @@ This document fixes the tables, the fields, where each value comes from and whic
 ## 1. Principles
 
 - **Next to Human's tables.** All new tables are prefixed `radar_` and sit next to Human's tables, which stay unchanged (D9).
-- **Migrations.** `lib/db.ts` applies every `db/NNN_*.sql` file in order. Each file is idempotent (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE OR REPLACE VIEW`). Reference tables go into `002_reference.sql`; pipeline, star, AI and review tables go into `003_pipeline.sql`.
+- **Migrations.** `lib/db.ts` applies every `db/NNN.sql` or `db/NNN_name.sql` file in number order, on every start, and refuses two files with the same number. Each file is idempotent (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE OR REPLACE VIEW`). Reference tables go into `002_reference.sql`; pipeline, star, AI and review tables go into `003_pipeline.sql`.
+- **Column types that both drivers read the same way.** PGlite (local and tests) and `pg` (shared PostgreSQL) differ on some types, so new tables avoid them:
+  - identity ids are `integer`, not `bigint`: `pg` returns `bigint` as text, PGlite as a number;
+  - `experience_min_years` is `real`, not `numeric`, which both return as text;
+  - `date` columns are read as `YYYY-MM-DD` text in both, through a parser set in `lib/db.ts`. By default `pg` shifts them to local midnight.
+  - Money (`cost_usd`) stays `numeric` and arrives as text; sum it in SQL.
+- **Value lists** in CHECK constraints are repeated in `lib/domain/vocabulary.ts`, and `tests/schema.test.ts` fails when the two differ.
 - **Readable text ids.** The configuration files in Git refer to these ids, and the ids survive a database rebuild.
 
   | Concept | Id format | Example |
@@ -30,7 +36,7 @@ This document fixes the tables, the fields, where each value comes from and whic
 ### Taxonomy
 
 **`radar_taxonomy_versions`**: one row per sync.
-- `id` bigint identity PK;
+- `id` integer identity PK;
 - `source`: `esco` or `radar`;
 - `version` text: the version the ESCO API reports, otherwise the sync date;
 - `synced_at` timestamptz;
@@ -50,7 +56,7 @@ This document fixes the tables, the fields, where each value comes from and whic
 - `label_en` text, `labels` jsonb `{de, fr, it, en}` and `alt_labels` jsonb `{de: [...], …}`;
 - `description_en` text;
 - `status` text;
-- `taxonomy_version_id` bigint.
+- `taxonomy_version_id` integer.
 
 **`radar_skills`**
 - `id` text PK (`esco:…`, `tech:…` or `soft:…`);
@@ -64,7 +70,7 @@ This document fixes the tables, the fields, where each value comes from and whic
 - `level`: `category`, `skill` or `tool`, for hard skills only;
 - `parent_id` text → `radar_skills`: a tool's skill, or a skill's category. This tree drives the drill-down in M4. ESCO hard skills that the catalogue does not cover get level `skill` and parent `tech:cat-other-professional`;
 - `canonical_id` text → `radar_skills`. It is set on an ESCO skill that a catalogue entry covers; for example, ESCO "PostgreSQL" points to `tech:postgresql`. Lookups follow it, so metrics only ever see the canonical id;
-- `status` text and `taxonomy_version_id` bigint.
+- `status` text and `taxonomy_version_id` integer.
 
 **`radar_skill_implications`**
 - `skill_id`, `implies_skill_id`: both → `radar_skills`; PK on the pair;
@@ -100,7 +106,7 @@ This document fixes the tables, the fields, where each value comes from and whic
 ### Mapping
 
 **`radar_aliases`**
-- `id` bigint identity PK;
+- `id` integer identity PK;
 - `concept_type`: `occupation`, `skill`, `language`, `education` or `industry`;
 - `concept_id`;
 - `alias` and `alias_norm`, the alias after `normalize()`;
@@ -177,7 +183,7 @@ This document fixes the tables, the fields, where each value comes from and whic
 | Identity | `id` PK, `source`, `external_id`, `url`, `title`, `sample` (`junior`, `general` or `both`) |
 | Dates | `created_at`, `updated_at`, `first_seen`, `last_seen` (as-of dates of runs), `deleted` |
 | Classification (resolved) | `company_id`, `occupation_id`, `role_family_id` (never null), `is_it`, `is_entry_level` (null = unknown), `posting_language` |
-| Conditions (resolved) | `workload_min`, `workload_max` (percent), `remote` (`onsite`, `hybrid`, `remote` or null), `experience_min_years` numeric(3,1), `education_level_id` |
+| Conditions (resolved) | `workload_min`, `workload_max` (percent), `remote` (`onsite`, `hybrid`, `remote` or null), `experience_min_years` real, `education_level_id` |
 | Agency | `via_agency`, `agency_reason` (`x28_flag`, `agency_list` or `phrase`) |
 | Housekeeping | `duplicate_of` → `radar_jobs`, `quality_flags` text[], `text_clean` 🔒, `text_hash`, `run_id` |
 
@@ -223,17 +229,17 @@ This document fixes the tables, the fields, where each value comes from and whic
 - The resolve step copies resolved values into the `radar_jobs` columns, so metrics only read the star.
 
 **`radar_enrichments`**
-- `id` bigint identity PK;
-- `job_id`, `run_id`;
+- `id` integer identity PK;
+- `job_id`: the job that first asked for the enrichment, nullable; `run_id`;
 - `model`, `prompt_version`, `text_hash`;
 - `input_tokens`, `output_tokens`, `cost_usd`;
 - `response` jsonb;
 - `valid` boolean, `errors` jsonb;
 - `created_at`.
-- It doubles as the cache: a unique valid row per (`text_hash`, `prompt_version`, `model`) means the same text is never sent twice to the same model.
+- It doubles as the cache, keyed by text rather than by job: a unique valid row per (`text_hash`, `prompt_version`, `model`) means the same text is never sent twice to the same model, and duplicates with the same cleaned text share one enrichment.
 
 **`radar_issues`**
-- `id` bigint identity PK;
+- `id` integer identity PK;
 - `job_id`, `kind` (`conflict`, `invalid_ai`, `consistency` or `unmapped_tag`), `field`;
 - `detail` jsonb;
 - `status`: `open`, `resolved` or `ignored`; `resolution`;
@@ -241,7 +247,7 @@ This document fixes the tables, the fields, where each value comes from and whic
 - There is at most one open issue per (`job_id`, `kind`, `field`), so re-runs do not pile up issues.
 
 **`radar_spot_checks`**
-- `id` bigint identity PK;
+- `id` integer identity PK;
 - `job_id`, `field`, `item` (a skill id, a language code or a value), `subject` (`ai` or `x28`);
 - `verdict`: `right`, `wrong` or `missed`;
 - `reviewer`: the staff id; `checked_at`;
@@ -266,7 +272,7 @@ This document fixes the tables, the fields, where each value comes from and whic
 | `via_agency` | the company's `recruitmentagency` flag | none | rule: the x28 flag, or the company name in the agency list, or an agency phrase in `text_clean`. The first match is recorded as the reason |
 | hard skills | mapped SKILL tags of kind `hard`, and mapped numeric JOB_EXPERIENCE tags | explicit tools, each with a quote and a requirement | the union of all origins, each row kept with its origin; then `inferred` rows from the closure |
 | soft skills | mapped SKILL tags of kind `soft` | confirmations and additions | the union of all origins |
-| languages | LANGUAGE_SKILL: ELEMENTARY → A2, GOOD → B2, NATIVE → C2 (approximate); requirement `unknown` | language, minimum CEFR level and requirement, with a quote | per language: manual wins; otherwise the AI's level and requirement when the AI lists the language; otherwise x28's. A language from only one source is kept, so the result is the union |
+| languages | LANGUAGE_SKILL: ELEMENTARY → A2, GOOD → B2, NATIVE → C2 (approximate); requirement `unknown` | language, minimum CEFR level and requirement, with a quote | per language and attribute (level, requirement, evidence): the first value present in the order manual, AI, x28, so an AI answer without a level keeps x28's level. A language from only one source is kept, so the result is the union |
 
 Keyword lists for the entry-level rules (entry: junior, entry level, Einsteiger, Berufseinsteiger, Quereinsteiger, graduate, Absolvent, trainee, Praktikum/intern, Lehrabgänger; senior: senior, lead, principal, head of, Leiter/Leitung) live in `config/entry-level.yaml`. In the sample, 4 postings from the junior subset have a senior keyword in their title; these are expected to become `conflict` cases.
 
