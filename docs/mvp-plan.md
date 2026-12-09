@@ -308,7 +308,7 @@ Each step ends with a commit on `feature/mvp-skeleton`.
 
 | Step | Work | Done when | Estimate |
 |---|---|---|---|
-| **0. Setup** | Create the branch (done). Write this plan (done). Copy the x28 merged sample to `vendor-data/x28/`. Add `OPENROUTER_API_KEY` to `.env.local` (the user does this). Stop the old dev server. Run `npm ci`. | Lint, typecheck, tests and build all pass | 0.5 d |
+| **0. Setup** ✅ 2026-12-09 | Branch created. Plan written. x28 sample copied to `vendor-data/x28/x28_test_sample_merged.json` (git-ignored). Old dev server stopped. `npm ci` run. Lint, typecheck, 6/6 tests and build pass. Still to do: the user adds `OPENROUTER_API_KEY` to `.env.local` before step 6. | Lint, typecheck, tests and build all pass | 0.5 d |
 | **1. Specification** | `docs/metrics.md` (exact definitions of the ten metrics) and `docs/data-model.md` (tables, fields, origin, precedence) | Reviewed by the user | 1 d |
 | **2. Schema and migrations** | Migration runner for every `db/NNN_*.sql`; `002_reference.sql`, `003_pipeline.sql`; types in `lib/domain` | The database builds from scratch twice in a row; tests pass | 1–1.5 d |
 | **3. Reference data** | ESCO API client and sync (paging plus server-bug handling); own catalogues (role families, tech hierarchy, implications, languages, education, cantons, NOGA, agencies); `normalize()` and aliases; "Sync" on `/quality` plus `npm run taxonomy -- sync esco` | ESCO is loaded (about 3.5k occupations and about 14k skills, 4 languages); sync report written; unit tests for normalize and implications pass | 2–3 d |
@@ -346,4 +346,6 @@ Questions for x28:
 
 Other open items:
 - Check the licence of the swisstopo canton boundaries (step 9).
+- `npm audit` reports 8 findings (2 high, 6 moderate). All come through `exceljs`, via `unzipper`, `uuid`, `glob` and `rimraf`. The automatic fix would downgrade `exceljs` to 1.7.0, which is a breaking change. Decide this separately with Human; it does not block the MVP.
+- `AGENTS.md` and `CLAUDE.md` are untracked. `next dev` generates them; `AGENTS.md` itself says committing them keeps the tree clean. Decide with Human whether to commit them.
 - After the MVP: Studio corrections for x28 records, digests, further sources, history marts and trends.
