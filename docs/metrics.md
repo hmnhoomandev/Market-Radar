@@ -248,3 +248,12 @@ These refine or change the plan. The user accepted all of them on 2026-12-09.
 8. **M9** uses a significance test instead of a fixed threshold on the change in share.
 9. **Toggle defaults.** Agencies and stale jobs are included by default.
 10. **Fixed values for vague experience phrases** (M10).
+
+Decided in step 8 by Claude on the user's behalf (2026-12-09). These fill gaps the definitions above leave open:
+
+11. **Panel settings in the URL.** The M7 switch is `employers=all` and the M9 period length is `trend=6`. They are not filters: they change only their own panel.
+12. **Forgiving filter values.** A `+` in a URL query arrives as a space, so `exp=4 ` is read as `4+` and `langset=de en` as `de+en`. A `from` later than `to` is swapped. Unknown values are dropped and listed once, in the notes of M1, instead of in every panel. `role` accepts only IT families, `skill` only hard skills and `soft` only soft skills.
+13. **M1 `base`** is |J′|, the denominator of its shares; `total` is still |J|.
+14. **M3 level 2** returns the selected family with its rows, so that the panel can title itself and offer "back".
+15. **M4 with a selected tool.** A tool has no children, so the panel shows its siblings, the tools of its parent skill, with the selected one highlighted.
+16. **M8 with one end selected.** With only `from`, P runs from `from` to the last complete month, or is that one month when `from` is later. With only `to`, P is that month. Bars before the 12-month range are added only for a selected `from`.
