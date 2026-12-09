@@ -1,0 +1,336 @@
+# Market Radar MVP: data model
+
+Status: draft for review, 2026-12-09 (step 1 of [mvp-plan.md](mvp-plan.md)). Companion: [metrics.md](metrics.md).
+
+This document fixes the tables, the fields, where each value comes from and which source wins when sources disagree. It refines plan §5–7; the changes are listed in §8 for confirmation. Sample figures come from the raw 357-posting x28 sample.
+
+## 1. Principles
+
+- **Next to Human's tables.** All new tables are prefixed `radar_` and sit next to Human's tables, which stay unchanged (D9).
+- **Migrations.** `lib/db.ts` applies every `db/NNN_*.sql` file in order. Each file is idempotent (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE OR REPLACE VIEW`). Reference tables go into `002_reference.sql`; pipeline, star, AI and review tables go into `003_pipeline.sql`.
+- **Readable text ids.** The configuration files in Git refer to these ids, and the ids survive a database rebuild.
+
+  | Concept | Id format | Example |
+  |---|---|---|
+  | Job | `x28:<x28 id>` | `x28:20964894` |
+  | Company | `x28:<x28 company id>` | `x28:4711` |
+  | ESCO occupation or skill | `esco:<uuid from the URI>` | `esco:258e46f9-…` |
+  | Our technology catalogue | `tech:<slug>` | `tech:postgresql`, `tech:sql`, `tech:cat-databases` |
+  | Our own soft skill | `soft:<slug>` | `soft:resilience` |
+  | Role family | `rf:<slug>` | `rf:data-engineer`, `rf:other-it`, `rf:non-it` |
+  | Code lists | natural codes | canton `ZH`, language `de`, CEFR `B2`, NOGA `J`, education `efz` |
+
+- **Privacy classes.**
+  - *Public:* reference data.
+  - *Internal:* derived job data, used for aggregates.
+  - *Private:* raw payloads and posting text, which can contain personal data. Private columns are marked 🔒 below. They never reach the dashboard; only signed-in staff see them, on `/review`.
+
+## 2. Reference tables (`002_reference.sql`)
+
+### Taxonomy
+
+**`radar_taxonomy_versions`**: one row per sync.
+- `id` bigint identity PK;
+- `source`: `esco` or `radar`;
+- `version` text: the version the ESCO API reports, otherwise the sync date;
+- `synced_at` timestamptz;
+- `stats` jsonb: counts per concept type and language;
+- `failures` jsonb: pages and records that were skipped, with the reason.
+
+**`radar_isco_groups`**
+- `code` text PK, 1 to 4 digits;
+- `level` smallint, 1 to 4;
+- `parent_code` text;
+- `label_en` text;
+- `labels` jsonb `{de, fr, it, en}`.
+
+**`radar_occupations`**
+- `id` text PK (`esco:…`) and `uri` text, unique;
+- `esco_code` text (`2511.3`) and `isco_code` text → `radar_isco_groups`;
+- `label_en` text, `labels` jsonb `{de, fr, it, en}` and `alt_labels` jsonb `{de: [...], …}`;
+- `description_en` text;
+- `status` text;
+- `taxonomy_version_id` bigint.
+
+**`radar_skills`**
+- `id` text PK (`esco:…`, `tech:…` or `soft:…`);
+- `uri` text, unique, null for our own concepts;
+- `origin`: `esco` or `radar`;
+- `label_en`, `labels`, `alt_labels`: as for occupations;
+- ESCO attributes, null for our own concepts:
+  - `skill_type`: `knowledge` or `skill/competence`;
+  - `reuse_level`: `transversal`, `cross-sector`, `sector-specific` or `occupation-specific`;
+- `kind`: `hard`, `soft`, `language` or `other`. ESCO transversal skills are `soft`; other ESCO knowledge and skill/competence items are `hard` unless the catalogue overrides them;
+- `level`: `category`, `skill` or `tool`, for hard skills only;
+- `parent_id` text → `radar_skills`: a tool's skill, or a skill's category. This tree drives the drill-down in M4. ESCO hard skills that the catalogue does not cover get level `skill` and parent `tech:cat-other-professional`;
+- `canonical_id` text → `radar_skills`. It is set on an ESCO skill that a catalogue entry covers; for example, ESCO "PostgreSQL" points to `tech:postgresql`. Lookups follow it, so metrics only ever see the canonical id;
+- `status` text and `taxonomy_version_id` bigint.
+
+**`radar_skill_implications`**
+- `skill_id`, `implies_skill_id`: both → `radar_skills`; PK on the pair;
+- These are extra inference edges beyond the tree, for example "Power BI ⇒ Data visualisation".
+- **Inference** is the transitive closure over `parent_id` plus these edges, computed in code and stored as `inferred` rows (§3).
+
+**`radar_occupation_skills`**
+- `occupation_id`, `skill_id`;
+- `relation`: `essential` or `optional`;
+- It is filled by the ESCO sync. The MVP metrics do not use it; it helps the AI choose between mapping candidates.
+
+### Role families
+
+**`radar_role_family_catalog`**
+- `id` text PK (`rf:…`);
+- `label_en` text;
+- `sort` int;
+- `is_it` boolean: false only for `rf:non-it`;
+- `catch_all` boolean: true for `rf:other-it` and `rf:non-it`.
+- This table is separate from Human's `radar_role_families`, which holds the tracked-role toggles of Data Studio (see §8).
+
+**`radar_role_family_members`**
+- `family_id`;
+- `occupation_id` *or* `isco_code`, exactly one of the two;
+- An occupation belongs to at most one family. The loader rejects the configuration otherwise.
+
+**From an occupation to its family**, first match wins:
+1. the occupation is listed as a member;
+2. its ISCO code, or an ISCO prefix of it, is listed as a member;
+3. its ISCO code starts with one of the IT prefixes in `config/role-families.yaml` (proposal: `133`, `25`, `35`) → `rf:other-it`;
+4. otherwise → `rf:non-it`.
+
+### Mapping
+
+**`radar_aliases`**
+- `id` bigint identity PK;
+- `concept_type`: `occupation`, `skill`, `language`, `education` or `industry`;
+- `concept_id`;
+- `alias` and `alias_norm`, the alias after `normalize()`;
+- `lang`;
+- `origin`: `esco`, `x28`, `radar` or `ai`;
+- `reviewed` boolean;
+- unique on (`concept_type`, `alias_norm`, `concept_id`). When one `alias_norm` points to several concepts it is ambiguous, and the term goes to the candidate step.
+
+**`radar_source_tag_map`**
+- `source`, `tag_type`, `tag_id`: PK;
+- `tag_label`;
+- `concept_type`, `concept_id`; `concept_id` is null for a reviewed "no match";
+- `method`: `exact`, `alias`, `ai` or `manual`;
+- `confidence` real, 0 to 1;
+- `reviewed` boolean;
+- `taxonomy_version_id`, `updated_at`.
+- It covers the x28 tag types `JOB`, `SKILL`, `JOB_EXPERIENCE`, `LANGUAGE_SKILL` and company `INDUSTRY`. Reviewed rows are exported to `config/x28-tag-map.csv`.
+
+**`radar_unknown_terms`**
+- `concept_type`, `term_norm`: PK;
+- `term`, `count`, `first_seen`;
+- `suggested_concept_id`;
+- `status`: `open`, `mapped` or `ignored`.
+- It collects terms that the AI returns and the catalogue lacks.
+
+### Code lists
+
+| Table | Columns | Content |
+|---|---|---|
+| `radar_languages` | `code` PK, `label_en`, `labels` | ISO 639-1 |
+| `radar_cefr_levels` | `code` PK, `rank` | A1–C2 |
+| `radar_education_levels` | `id` PK, `label_en`, `labels`, `isced`, `rank`, `bucket` | `none` (rank 0, bucket `none`), `eba`, `efz` (bucket `vocational`), `hf`, `bachelor`, `master` (bucket `tertiary`) |
+| `radar_regions` | `code` PK, `label` | the 7 BFS large regions, CH01–CH07 |
+| `radar_cantons` | `code` PK, `bfs_number`, `label`, `labels`, `region_code`, `country` | the 26 cantons plus `LI` (no BFS number, no region) |
+| `radar_industries` | `code` PK, `label_en`, `labels` | NOGA 2008 sections A–U; the 32 x28 industries map to them through `radar_source_tag_map` |
+| `radar_agencies` | `id` PK, `name`, `name_norm`, `uid` | known agencies, by name |
+| `radar_agency_phrases` | `phrase`, `phrase_norm`, `lang` | for example "im Auftrag unseres Kunden" |
+
+## 3. Pipeline, star and AI tables (`003_pipeline.sql`)
+
+### Pipeline
+
+**`radar_pipeline_runs`**
+- `id` text PK (UUID);
+- `kind`: `ingest`, `map`, `enrich`, `resolve`, `sync` or `evaluate`;
+- `source`;
+- `input`: the file name, without its path;
+- `started_at`, `finished_at`;
+- `status`: `running`, `ok` or `failed`;
+- `as_of` date;
+- `stats` jsonb, `warnings` jsonb.
+
+**`radar_raw_records`** 🔒
+- `source`, `external_id`, `payload_hash` (SHA-256 of the canonical JSON): PK;
+- `run_id`, `payload` jsonb, `fetched_at`.
+- This is the only place the original text lives.
+
+### Star schema
+
+**`radar_companies`**
+- `id` text PK (`x28:…`);
+- `source`, `source_company_id`;
+- `uid`: CHE number, for linking across sources;
+- `name`;
+- `is_agency` boolean and `agency_reason` (`x28_flag` or `agency_list`);
+- `size_class`: `micro`, `small`, `medium` or `large`, from x28 size 57000001–57000004;
+- `industry_code`: the first mapped NOGA section; `industries` text[]: every mapped section;
+- `market`: x28 MARKET, one of `national`, `regional` or `international`.
+
+**`radar_jobs`**: the fact table.
+
+| Group | Columns |
+|---|---|
+| Identity | `id` PK, `source`, `external_id`, `url`, `title`, `sample` (`junior`, `general` or `both`) |
+| Dates | `created_at`, `updated_at`, `first_seen`, `last_seen` (as-of dates of runs), `deleted` |
+| Classification (resolved) | `company_id`, `occupation_id`, `role_family_id` (never null), `is_it`, `is_entry_level` (null = unknown), `posting_language` |
+| Conditions (resolved) | `workload_min`, `workload_max` (percent), `remote` (`onsite`, `hybrid`, `remote` or null), `experience_min_years` numeric(3,1), `education_level_id` |
+| Agency | `via_agency`, `agency_reason` (`x28_flag`, `agency_list` or `phrase`) |
+| Housekeeping | `duplicate_of` → `radar_jobs`, `quality_flags` text[], `text_clean` 🔒, `text_hash`, `run_id` |
+
+`quality_flags` can hold `stale`, `multi_region`, `no_location` and `language_unknown`.
+
+**`radar_universe`** (view): `radar_jobs` where `NOT deleted AND duplicate_of IS NULL AND is_it`. Every metric starts from this view.
+
+**`radar_job_locations`**
+- `job_id`, `canton`: PK;
+- `n_locations`: how many x28 geolocations fall in that canton;
+- `is_primary`: true for the canton of the first x28 geolocation.
+- There is one row per distinct canton; postal codes are not stored.
+
+**`radar_job_skills`**
+- `job_id`, `skill_id`, `origin` (`x28`, `ai`, `inferred` or `manual`): PK;
+- `requirement`: `required`, `preferred` or `unknown`. Inferred rows take the strongest requirement of their sources;
+- `evidence`: the x28 `phrase` or the AI quote;
+- `source_tag`: the x28 tag id;
+- `inferred_from` text[].
+- Hard and soft skills both live here; the skill's `kind` tells them apart.
+
+**`radar_job_languages`**
+- `job_id`, `language`, `origin` (`x28`, `ai` or `manual`): PK;
+- `min_level` → `radar_cefr_levels`;
+- `requirement`;
+- `evidence`.
+- The view **`radar_job_languages_resolved`** gives one row per job and language, following the rules in §4.
+
+### AI, verification and review
+
+**`radar_job_fields`**: the three-value store, one row per job and scalar field.
+- `job_id`, `field`: PK;
+- `x28_value` jsonb;
+- `ai_value` jsonb, `ai_evidence`, `ai_confidence`;
+- `manual_value` jsonb;
+- `resolved_value` jsonb and `resolved_origin`: `x28`, `ai`, `manual`, `rule` or `none`;
+- `status`:
+  - `agree`: both values are present and equal;
+  - `refined`: x28 gives a catch-all and the AI a specific value;
+  - `ai_only`, `x28_only`;
+  - `conflict`: both values are present and different;
+  - `none`: neither value is present.
+- The resolve step copies resolved values into the `radar_jobs` columns, so metrics only read the star.
+
+**`radar_enrichments`**
+- `id` bigint identity PK;
+- `job_id`, `run_id`;
+- `model`, `prompt_version`, `text_hash`;
+- `input_tokens`, `output_tokens`, `cost_usd`;
+- `response` jsonb;
+- `valid` boolean, `errors` jsonb;
+- `created_at`.
+- It doubles as the cache: a unique valid row per (`text_hash`, `prompt_version`, `model`) means the same text is never sent twice to the same model.
+
+**`radar_issues`**
+- `id` bigint identity PK;
+- `job_id`, `kind` (`conflict`, `invalid_ai`, `consistency` or `unmapped_tag`), `field`;
+- `detail` jsonb;
+- `status`: `open`, `resolved` or `ignored`; `resolution`;
+- `created_at`, `resolved_at`.
+- There is at most one open issue per (`job_id`, `kind`, `field`), so re-runs do not pile up issues.
+
+**`radar_spot_checks`**
+- `id` bigint identity PK;
+- `job_id`, `field`, `item` (a skill id, a language code or a value), `subject` (`ai` or `x28`);
+- `verdict`: `right`, `wrong` or `missed`;
+- `reviewer`: the staff id; `checked_at`;
+- unique on (`job_id`, `field`, `item`, `subject`, `reviewer`).
+
+## 4. Field origins and precedence
+
+**Valid AI values.** An AI value counts only when the response matches the schema, every quote is found in `text_clean` (after `normalize()`), and every id exists in the reference data. An invalid value is treated as absent, and an `invalid_ai` issue is opened.
+
+| Field | x28 value | AI value | Resolved |
+|---|---|---|---|
+| `is_it` | the family of the x28 occupation: `rf:non-it` gives false; an unmapped JOB tag gives null | true or false, with a quote | manual; otherwise the value both agree on; otherwise the single value present; on conflict the x28 value (provisional) and an issue. When neither exists: true (origin `rule`), because x28 tags the whole sample as IT |
+| `role_family` | the family of the x28 occupation | a family id from the allowed list, with a quote | manual; if `is_it` is false, `rf:non-it`; agree → that value; x28 gives a catch-all or nothing and the AI a specific family → the AI value (`refined`); two different specific families → the x28 value (provisional) and an issue |
+| `occupation` | the primary JOB tag, mapped | none | primary = the first JOB tag that maps to an occupation. If the AI's family matches the family of another JOB tag of the same job, that tag becomes primary |
+| `entry_level` | `seniority = JUNIOR` → true; null → null (null never means false) | true, false or unknown, with a quote | the first rule that applies: (1) manual; (2) resolved experience ≥ 3 years → false, plus a `consistency` issue if something says true; (3) a valid AI value; (4) rules on the title and resolved fields: a senior keyword → false, experience ≤ 1 → true, an entry keyword or "Lehrabgänger" phrase → true, experience ≥ 2 → false; (5) x28 JUNIOR → true; (6) otherwise null |
+| `experience_min_years` | none | a number with a quote | manual, otherwise AI, otherwise null. Vague phrases have fixed values: "erste Erfahrung" / "first experience" = 1, "mehrjährige" / "several years" / "plusieurs années" = 3, "langjährige" / "extensive" = 5. A range takes its minimum |
+| `education_level` | none | the *minimum accepted* level, with a quote; `none` only when the text says so explicitly | manual, otherwise AI, otherwise null |
+| `remote` | none | `onsite`, `hybrid` or `remote`, with a quote | manual, otherwise AI, otherwise null |
+| `posting_language` | `language` | the detected text language | x28 when it is `de`, `fr`, `it` or `en`; otherwise AI; otherwise null and the flag `language_unknown`. The sample has 5 missing values and 1 `cy` |
+| locations | `geolocations[].province`; country `LI` gives canton `LI` | none | x28 |
+| company, workload, dates | x28 fields | none | x28 |
+| `via_agency` | the company's `recruitmentagency` flag | none | rule: the x28 flag, or the company name in the agency list, or an agency phrase in `text_clean`. The first match is recorded as the reason |
+| hard skills | mapped SKILL tags of kind `hard`, and mapped numeric JOB_EXPERIENCE tags | explicit tools, each with a quote and a requirement | the union of all origins, each row kept with its origin; then `inferred` rows from the closure |
+| soft skills | mapped SKILL tags of kind `soft` | confirmations and additions | the union of all origins |
+| languages | LANGUAGE_SKILL: ELEMENTARY → A2, GOOD → B2, NATIVE → C2 (approximate); requirement `unknown` | language, minimum CEFR level and requirement, with a quote | per language: manual wins; otherwise the AI's level and requirement when the AI lists the language; otherwise x28's. A language from only one source is kept, so the result is the union |
+
+Keyword lists for the entry-level rules (entry: junior, entry level, Einsteiger, Berufseinsteiger, Quereinsteiger, graduate, Absolvent, trainee, Praktikum/intern, Lehrabgänger; senior: senior, lead, principal, head of, Leiter/Leitung) live in `config/entry-level.yaml`. In the sample, 4 postings from the junior subset have a senior keyword in their title; these are expected to become `conflict` cases.
+
+## 5. From x28 to the model (adapter)
+
+| x28 field | Target |
+|---|---|
+| `id` | `radar_jobs.external_id`, id `x28:<id>` |
+| `title`, `url`, `created`, `updated`, `deleted` | `radar_jobs` |
+| `language` | x28 value of `posting_language` |
+| `plaincontent` | PII stripped → `text_clean` 🔒; the original stays only in `radar_raw_records` |
+| `company.id`, `name`, `uid`, `recruitmentagency`, `size`, `metadata` (INDUSTRY, MARKET) | `radar_companies` |
+| `company.addresses` | not used: a company address is not a job location |
+| `geolocations[]` | `radar_job_locations`, one row per distinct `province` |
+| `location` (free text) | not used; `geolocations` is authoritative |
+| `workquota.minimum`, `maximum` | `workload_min`, `workload_max` |
+| `metadata` JOB | occupation candidates, in x28 order → x28 value of `occupation` |
+| `metadata` JOB_CLUSTER | not used for classification: 356 of 357 postings carry "Informatiker-Jobs" |
+| `metadata` SKILL | `radar_job_skills`, origin `x28`, evidence = `phrase` |
+| `metadata` JOB_EXPERIENCE, numeric id | `radar_job_skills` (hard), origin `x28`, requirement `unknown` |
+| `metadata` JOB_EXPERIENCE, `NOGA2008/…` id | not used in the MVP (176 occurrences) |
+| `metadata` LANGUAGE_SKILL | `radar_job_languages`, origin `x28`; the tag id is already the ISO code |
+| `seniority` | x28 value of `entry_level` |
+| `sample` | `radar_jobs.sample` |
+| `origin` (WEBSITE, PORTAL, UNKNOWN) | not used |
+
+Observation to confirm with x28: SKILL tag ids below 100,000 (94 distinct in the sample, for example 213 "Teamfähigkeit") look like x28's list of soft skills, and the larger ids look like competences. The mapping step uses this only as a hint for `kind` when a tag is still unmapped.
+
+## 6. Cleaning rules
+
+- **PII.** Regular expressions replace e-mail addresses with `[EMAIL]` and phone numbers (Swiss and international formats) with `[PHONE]`. This happens before `text_clean` is stored and before any AI call. Contact names are not extracted; `text_clean` stays private.
+- **Duplicates.**
+  - The same x28 id in a later file updates the same job; it is not a duplicate.
+  - Jobs with the same normalised title, company and created date (Europe/Zurich) form a group. The earliest-created job is canonical, with the smallest id breaking ties; the others get `duplicate_of`.
+  - A first count gives 9 groups and 10 extra rows; the plan's figure was 8 groups and 9 rows. The exact figure is fixed once `normalize()` is written.
+- **Flags.**
+  - `stale`: `created_at` is more than 365 days before the as-of date (164 jobs in the sample).
+  - `multi_region`: more than 3 distinct cantons (13).
+  - `no_location`: no geolocation (90).
+  - `language_unknown`: see `posting_language`.
+- **Outside the universe:** `deleted` (0 in the sample), duplicates and `is_it = false`.
+
+## 7. Re-runs
+
+- **Ingest:**
+  - raw records are upserted by (`source`, `external_id`, `payload_hash`);
+  - jobs and companies are upserted by id;
+  - per job, rows with origin `x28` in the bridge tables are replaced. AI and manual rows are untouched, and inferred rows are recomputed.
+- **Enrich:** a job is skipped when a valid enrichment exists for its (`text_hash`, `prompt_version`, `model`).
+- **Resolve:** a pure function of the x28 values, the valid AI values, the manual values and the configuration. It can be re-run at any time.
+- **ESCO sync:** upserts by URI.
+
+## 8. Points to confirm (changes to plan §5–7)
+
+1. **Text ids with prefixes** instead of numeric ids (§1).
+2. **`radar_role_family_catalog`** is a new table, instead of extending Human's `radar_role_families`. Adding our 17 families to Human's table would change the Data Studio role list and the overview's tracked-role count, which D9 wants untouched until the merge.
+3. **`radar_skills`** gains `parent_id`, the tree used for drill-down, and `canonical_id`, which stops ESCO and catalogue concepts being counted twice. `category_id` is dropped: the category is the root of the `parent_id` chain.
+4. **`radar_jobs`:**
+   - `seniority` is dropped, because x28 only ever provides JUNIOR and `is_entry_level` covers it;
+   - `via_agency`, `agency_reason` and `duplicate_of` are added;
+   - the universe is a view.
+5. **`radar_job_locations`** has one row per distinct canton, with a location count; postal codes are not stored.
+6. **`radar_job_fields`** gains `manual_value` and the statuses `refined` and `none`.
+7. **The enrichment cache key** includes the model, so that 2–3 models can be compared on the same texts.
+8. **`radar_spot_checks`** gains `subject` and the verdict `missed`, so that recall can be measured.
+9. **Languages are a union.** Plan §7 says "AI beats x28 for languages". Here the AI wins on level and requirement, but a language that only x28 found is kept.
+10. **The entry-level decision order** is in §4. Experience of 3 years or more overrides an entry-level signal.
