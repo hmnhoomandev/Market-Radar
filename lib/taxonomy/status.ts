@@ -1,6 +1,6 @@
 // What the reference data looks like now: latest syncs and row counts, for /quality and the CLI.
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 
 export type TaxonomyVersion = { id: number; source: string; version: string; synced_at: Date; stats: Record<string, unknown>; failures: unknown[] };
 

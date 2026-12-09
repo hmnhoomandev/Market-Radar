@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { staffSession } from '../../../lib/access';
-import { database, databaseEnabled } from '../../../lib/db';
+import { staffSession } from '../../../lib/auth/session';
+import { database, databaseEnabled } from '../../../lib/data/db';
 import { one, type Query } from '../../../lib/query';
 import { highlight, reviewPosting, reviewSample, reviewVersion, SAMPLE_SIZE, x28ValueFields, type ListField, type ListItem, type ReviewPosting, type ValueField } from '../../../lib/pipeline/review';
 import { saveSpotCheck } from './actions';

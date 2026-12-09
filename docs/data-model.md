@@ -7,11 +7,11 @@ This document fixes the tables, the fields, where each value comes from and whic
 ## 1. Principles
 
 - **Next to Human's tables.** All new tables are prefixed `radar_` and sit next to Human's tables, which stay unchanged (D9).
-- **Migrations.** `lib/db.ts` applies every `db/NNN.sql` or `db/NNN_name.sql` file in number order, on every start, and refuses two files with the same number. Each file is idempotent (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE OR REPLACE VIEW`). Reference tables go into `002_reference.sql`; pipeline, star, AI and review tables go into `003_pipeline.sql`.
+- **Migrations.** `lib/data/db.ts` applies every `db/NNN.sql` or `db/NNN_name.sql` file in number order, on every start, and refuses two files with the same number. Each file is idempotent (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE OR REPLACE VIEW`). Reference tables go into `002_reference.sql`; pipeline, star, AI and review tables go into `003_pipeline.sql`.
 - **Column types that both drivers read the same way.** PGlite (local and tests) and `pg` (shared PostgreSQL) differ on some types, so new tables avoid them:
   - identity ids are `integer`, not `bigint`: `pg` returns `bigint` as text, PGlite as a number;
   - `experience_min_years` is `real`, not `numeric`, which both return as text;
-  - `date` columns are read as `YYYY-MM-DD` text in both, through a parser set in `lib/db.ts`. By default `pg` shifts them to local midnight.
+  - `date` columns are read as `YYYY-MM-DD` text in both, through a parser set in `lib/data/db.ts`. By default `pg` shifts them to local midnight.
   - Money (`cost_usd`) stays `numeric` and arrives as text; sum it in SQL.
 - **Value lists** in CHECK constraints are repeated in `lib/domain/vocabulary.ts`, and `tests/schema.test.ts` fails when the two differ.
 - **Readable text ids.** The configuration files in Git refer to these ids, and the ids survive a database rebuild.

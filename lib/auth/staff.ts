@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { database } from './db';
+import { database } from '../data/db';
 
 const derive = promisify(scrypt);
 export type StaffRole = 'viewer' | 'editor';

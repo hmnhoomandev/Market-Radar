@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, database } from '../lib/db';
+import { closeDatabase, database } from '../lib/data/db';
 import { escoClient, type EscoRecord, type Fetcher } from '../lib/taxonomy/esco-client';
 import { runEscoSync, skillKind } from '../lib/taxonomy/esco-sync';
 

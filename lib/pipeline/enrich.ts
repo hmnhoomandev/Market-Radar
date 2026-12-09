@@ -5,7 +5,7 @@
 // language rows), recomputes inferred skills and resolves every x28 job again. Other models can be enriched
 // without being applied, to compare them (compareModels).
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { askEnrichment, ENRICH_PROMPT_VERSION, type EnrichContext } from '../ai/enrich-job';
 import { emptyUsage, addUsage, OpenRouterError, type OpenRouterClient, type Usage } from '../ai/openrouter';
 import { verifyEnrichment, type Enrichment, type Reference } from '../ai/verify';
@@ -19,7 +19,7 @@ import { applyResolution, readFamilies } from './resolve';
 import { readEntryTerms } from './rules/entry-level';
 import { activeRun, finishRun, startRun } from './runs';
 import { bulkInsert } from './sql';
-import { recomputeInferredSkills } from './x28/project';
+import { recomputeInferredSkills } from '../sources/x28/project';
 
 const SOURCE = 'x28';
 

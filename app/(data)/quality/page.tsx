@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import s from './quality.module.css';
-import { staffRole } from '../../../lib/access';
-import { database, databaseEnabled } from '../../../lib/db';
+import { staffRole } from '../../../lib/auth/session';
+import { database, databaseEnabled } from '../../../lib/data/db';
 import { one, type Query } from '../../../lib/query';
 import { dayLabel, number } from '../../../lib/format';
 import { recentRuns } from '../../../lib/pipeline/runs';

@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import s from './overview.module.css';
 import { currentDataset } from '../../lib/data/dataset';
-import { number } from '../../lib/format';
+import { monthLabel, number, percent } from '../../lib/format';
 import { url, type Query } from '../../lib/query';
 import { allMetrics } from '../../lib/metrics';
+import { FilterChips, SwitchChip } from '../components/filters';
 import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
 import { clearHref, explorerHref, filterChips, OVERVIEW_PATH, type Chip } from '../../lib/metrics/explorer';
 import {
-  CantonPanel, DemandPanel, EmployersPanel, EntryBarrierPanel, LanguagesPanel, RolesPanel, SkillsPanel, TrendsPanel, monthLabel, percent,
+  CantonPanel, DemandPanel, EmployersPanel, EntryBarrierPanel, LanguagesPanel, RolesPanel, SkillsPanel, TrendsPanel,
   type Metrics,
 } from './panels';
 
@@ -36,6 +37,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 }
 
 function Dashboard({ filter, metrics, chips }: { filter: Filter; metrics: Metrics; chips: Chip[] }) {
+  if (!metrics.postings.data.total) return <div className={s.root}>
+    <FilterBar filter={filter} metrics={metrics} chips={chips} />
+    <section className="panel"><h2>No IT jobs match these filters</h2>
+      <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
+  </div>;
   return <div className={s.root}>
     <FilterBar filter={filter} metrics={metrics} chips={chips} />
     <Kpis filter={filter} metrics={metrics} />
@@ -59,7 +65,7 @@ function FilterBar({ filter, metrics, chips }: { filter: Filter; metrics: Metric
   const hidden = Object.entries(filterQuery({ ...filter, from: null, to: null }))
     .flatMap(([key, value]) => [value ?? []].flat().map((item, index) => <input key={`${key}-${index}`} type="hidden" name={key} value={item} />));
   const toggles = [
-    { label: 'Open to beginners only', on: filter.entry, href: explorerHref(filter, next => { next.entry = !next.entry; }), title: 'Only jobs resolved as entry level' },
+    { label: 'Open to beginners only', on: filter.entry, href: explorerHref(filter, next => { next.entry = !next.entry; }), title: 'Only jobs that say they are open to beginners' },
     { label: 'Direct employers only', on: filter.excludeAgencies, href: explorerHref(filter, next => { next.excludeAgencies = !next.excludeAgencies; }), title: 'Leave out jobs posted through recruitment agencies' },
     { label: 'Hide stale postings', on: filter.excludeStale, href: explorerHref(filter, next => { next.excludeStale = !next.excludeStale; }), title: 'Leave out jobs created more than 365 days before the as-of date' },
   ];
@@ -78,15 +84,10 @@ function FilterBar({ filter, metrics, chips }: { filter: Filter; metrics: Metric
       <span className={s.selection}><b>{number(metrics.postings.data.total)}</b> IT jobs in this selection
         {metrics.postings.data.total > 0 && <Link className={s.showJobs} href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show these jobs →</Link>}</span>
     </div>
-    <div className={s.chips}>
-      {chips.length ? <>
-        {chips.map(chip => <Link key={chip.href + chip.label} className={s.chip} href={chip.href} {...linkProps} aria-label={`Remove filter ${chip.group}: ${chip.label}`}>
-          <small>{chip.group}</small><b>{chip.label}</b><i aria-hidden="true">✕</i></Link>)}
-        {filter.skill.length > 1 && <Link className={s.chip} href={explorerHref(filter, next => { next.skillMatch = next.skillMatch === 'all' ? 'any' : 'all'; })} {...linkProps}>
-          <small>Skills</small><b>{filter.skillMatch === 'all' ? 'all of them' : 'any of them'}</b><i aria-hidden="true">⇄</i></Link>}
-        <Link className={s.clear} href={clearHref(filter)} {...linkProps}>Clear all</Link>
-      </> : <span>No filters yet: every IT posting is counted. Click a bar, canton or month to filter.</span>}
-    </div>
+    <FilterChips chips={chips} clearHref={clearHref(filter)} empty="No filters yet: every IT posting is counted. Click a bar, canton or month to filter.">
+      {filter.skill.length > 1 && <SwitchChip href={explorerHref(filter, next => { next.skillMatch = next.skillMatch === 'all' ? 'any' : 'all'; })}
+        group="Skills" label={filter.skillMatch === 'all' ? 'all of them' : 'any of them'} />}
+    </FilterChips>
     {metrics.postings.notes.map(note => <p key={note} className={s.notice} role="status">{note}</p>)}
   </section>;
 }

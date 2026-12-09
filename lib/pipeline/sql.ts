@@ -1,7 +1,7 @@
 // Batch writes that work the same way with PGlite and pg: rows travel as one JSON parameter and are expanded
 // with jsonb_to_recordset, so a batch is one statement whatever its size.
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 
 export type Column = [name: string, sqlType: string];
 

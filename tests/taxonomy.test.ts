@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, database } from '../lib/db';
+import { closeDatabase, database } from '../lib/data/db';
 import { checkCatalogues, loadCatalogues, readCatalogues, runCatalogueSync, type Catalogues } from '../lib/taxonomy/catalogues';
 import { listCell, parseCsv } from '../lib/taxonomy/csv';
 import { SkillGraph, inferSkills } from '../lib/taxonomy/implications';

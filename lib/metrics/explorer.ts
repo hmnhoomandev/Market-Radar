@@ -1,4 +1,5 @@
-import type { Connection } from '../db';
+import { monthLabel, periodLabel } from '../format';
+import type { Connection } from '../data/db';
 import { url, type Query } from '../query';
 import { emptyFilter, filterQuery, type EducationBucket, type ExperienceBucket, type Filter } from './filter';
 
@@ -55,10 +56,11 @@ export const monthHref = (filter: Filter, month: string) => explorerHref(filter,
   next.to = only ? null : month;
 });
 
-/** Settings and toggles that are kept when every filter is cleared. */
-export const clearHref = (filter: Filter) => explorerHref(filter, next => {
-  Object.assign(next, emptyFilter(), { employersWithAgencies: filter.employersWithAgencies, trendMonths: filter.trendMonths, skillView: filter.skillView });
-});
+/** Removes every filter; the Overview's panel settings stay. */
+export const clearAll: FilterChange = next => {
+  Object.assign(next, emptyFilter(), { employersWithAgencies: next.employersWithAgencies, trendMonths: next.trendMonths, skillView: next.skillView });
+};
+export const clearHref = (filter: Filter) => explorerHref(filter, clearAll);
 
 export type Chip = { label: string; group: string; href: string };
 
@@ -91,7 +93,7 @@ export async function filterChips(db: Connection, filter: Filter, href: (change:
   };
   const chips: Chip[] = [];
   if (filter.from || filter.to) {
-    const label = filter.from === filter.to ? filter.from! : `${filter.from ?? '…'} – ${filter.to ?? '…'}`;
+    const label = filter.from && filter.to ? periodLabel(filter.from, filter.to) : filter.from ? `from ${monthLabel(filter.from)}` : `until ${monthLabel(filter.to!)}`;
     chips.push({ group: 'Created', label, href: href(next => { next.from = null; next.to = null; }) });
   }
   for (const key of listKeys) {

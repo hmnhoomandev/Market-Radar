@@ -2,7 +2,7 @@
 // with its stats and warnings, shown on /quality.
 
 import { randomUUID } from 'node:crypto';
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import type { PipelineRunRow } from '../domain/model';
 import type { RunKind, RunStatus } from '../domain/vocabulary';
 

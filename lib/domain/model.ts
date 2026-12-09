@@ -1,6 +1,6 @@
 // Row types of the MVP tables (db/002_reference.sql, db/003_pipeline.sql) and the contracts shared by the
 // pipeline, the metrics and the pages. Field names follow the SQL columns, so query results need no mapping.
-// Driver conventions (lib/db.ts): date columns arrive as 'YYYY-MM-DD' text, timestamptz as Date, integer
+// Driver conventions (lib/data/db.ts): date columns arrive as 'YYYY-MM-DD' text, timestamptz as Date, integer
 // and real as number, numeric (cost_usd) as text.
 
 import type {

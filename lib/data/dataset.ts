@@ -3,10 +3,10 @@
 // the real database. Cached per request, so the layout and the page share one answer.
 
 import { cache } from 'react';
-import { staffSession } from '../access';
-import { database, databaseEnabled, demoDatabase, type Connection } from '../db';
+import { staffSession } from '../auth/session';
+import { database, databaseEnabled, demoDatabase, type Connection } from './db';
 import { ensureDemo } from '../sources/demo';
-import type { StaffRole } from '../staff';
+import type { StaffRole } from '../auth/staff';
 
 export type DatasetKind = 'real' | 'demo';
 export type Dataset = {

@@ -2,7 +2,7 @@
 // schema as the real one; it gets our catalogues from config/, a few ESCO occupations and the generated
 // postings, and the dashboard reads it with the same queries. It never touches the real database.
 
-import type { Connection } from '../../db';
+import type { Connection } from '../../data/db';
 import { finishRun, startRun } from '../../pipeline/runs';
 import { bulkInsert } from '../../pipeline/sql';
 import { zurichDate } from '../../pipeline/rules/flags';

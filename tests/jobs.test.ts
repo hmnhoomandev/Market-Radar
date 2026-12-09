@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, demoDatabase } from '../lib/db';
+import { closeDatabase, demoDatabase } from '../lib/data/db';
 import { postingsMetric } from '../lib/metrics';
 import { emptyFilter } from '../lib/metrics/filter';
 import { jobDetail, jobList, jobPath, jobsCsv, PAGE_SIZE, readJobsState } from '../lib/metrics/jobs';

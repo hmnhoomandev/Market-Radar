@@ -3,7 +3,7 @@
 // truth. Records an `evaluate` run; /quality shows the same numbers live.
 // Needs a database: DATABASE_URL, or LOCAL_DATABASE=1 for the embedded one (stop `next dev` first).
 
-import { closeDatabase, database } from '../lib/db';
+import { closeDatabase, database } from '../lib/data/db';
 import { evaluateSpotChecks, type ListScore, type ValueScore } from '../lib/pipeline/evaluate';
 import { finishRun, startRun } from '../lib/pipeline/runs';
 

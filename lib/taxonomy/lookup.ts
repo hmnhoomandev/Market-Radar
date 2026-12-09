@@ -1,7 +1,7 @@
 // Finding concepts by spelling (docs/mvp-plan.md §4.2–4.3): a term is normalised and matched against
 // radar_aliases. ESCO skills covered by the catalogue resolve to the catalogue entry (canonical_id).
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import type { AliasOrigin, ConceptType } from '../domain/vocabulary';
 import { normalize } from './normalize';
 

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, demoDatabase } from '../lib/db';
+import { closeDatabase, demoDatabase } from '../lib/data/db';
 import { allMetrics } from '../lib/metrics';
 import { emptyFilter, readFilter } from '../lib/metrics/filter';
 import { generateDemo } from '../lib/sources/demo/generate';

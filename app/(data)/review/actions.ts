@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
-import { requireEditor, staffSession } from '../../../lib/access';
-import { database } from '../../../lib/db';
+import { requireEditor, staffSession } from '../../../lib/auth/session';
+import { database } from '../../../lib/data/db';
 import { readReviewForm, reviewSample, saveReview } from '../../../lib/pipeline/review';
 
 const shown = ['Not a valid value', 'Unknown posting', 'The posting changed'];

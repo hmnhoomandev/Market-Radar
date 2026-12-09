@@ -6,8 +6,9 @@ import { AutoSelect } from '../../components/controls';
 import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
-import { emptyFilter, filterQuery, readFilter, type Filter } from '../../../lib/metrics/filter';
-import { filterChips, filterHref, type Chip, type FilterChange } from '../../../lib/metrics/explorer';
+import { filterQuery, readFilter, type Filter } from '../../../lib/metrics/filter';
+import { clearAll, filterChips, filterHref, type Chip, type FilterChange } from '../../../lib/metrics/explorer';
+import { FilterChips, filterFlags } from '../../components/filters';
 import { JOBS_PATH, jobDetail, jobList, jobPath, jobsQuery, readJobsState, type JobList, type JobRow, type JobsState } from '../../../lib/metrics/jobs';
 
 /** Jobs: the postings that match the filter, 25 per page, with the selected one beside the list (mockup "jobs"). */
@@ -56,22 +57,10 @@ function Head() {
 }
 
 function FilterRow({ filter, chips, state, filterLink }: { filter: Filter; chips: Chip[]; state: JobsState; filterLink: (change: FilterChange) => string }) {
-  const flags = [
-    { on: filter.entry, chip: 'Open to beginners', add: '+ Open to beginners', change: (next: Filter) => { next.entry = !next.entry; } },
-    { on: filter.excludeAgencies, chip: 'Direct employers', add: '+ Direct employers only', change: (next: Filter) => { next.excludeAgencies = !next.excludeAgencies; } },
-    { on: filter.excludeStale, chip: 'No stale postings', add: '+ Hide stale postings', change: (next: Filter) => { next.excludeStale = !next.excludeStale; } },
-  ];
-  const any = chips.length > 0 || flags.some(flag => flag.on);
   const hidden = Object.entries(filterQuery(filter)).flatMap(([key, value]) =>
     [value ?? []].flat().map((item, index) => <input key={`${key}-${index}`} type="hidden" name={key} value={item} />));
   return <section className={s.bar} aria-label="Filters">
-    {chips.map(chip => <Link key={chip.href + chip.label} className={s.chip} href={chip.href} prefetch={false} aria-label={`Remove filter ${chip.group}: ${chip.label}`}>
-      <small>{chip.group}</small>{chip.label}<i aria-hidden="true">✕</i></Link>)}
-    {flags.filter(flag => flag.on).map(flag => <Link key={flag.chip} className={s.chip} href={filterLink(flag.change)} prefetch={false}
-      aria-label={`Remove filter: ${flag.chip}`}>{flag.chip}<i aria-hidden="true">✕</i></Link>)}
-    {any && <Link className={s.clear} href={filterLink(next => { Object.assign(next, emptyFilter()); })} prefetch={false}>Clear all</Link>}
-    {!any && <span className={s.none}>No filters: every IT posting.</span>}
-    {flags.filter(flag => !flag.on).map(flag => <Link key={flag.add} className={s.toggle} href={filterLink(flag.change)} prefetch={false}>{flag.add}</Link>)}
+    <FilterChips chips={chips} flags={filterFlags(filter, filterLink)} clearHref={filterLink(clearAll)} empty="No filters: every IT posting." />
     <div className={s.barEnd}>
       <form key={state.sort} action={JOBS_PATH}>
         {hidden}

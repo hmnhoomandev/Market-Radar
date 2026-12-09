@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { closeDatabase, database } from '../lib/db';
+import { closeDatabase, database } from '../lib/data/db';
 import { chooseCandidates, expandTags, inBatches, type ChoiceItem } from '../lib/ai/map-tags';
 import { emptyUsage, openRouterClient, OpenRouterError, type ChatRequest, type OpenRouterClient } from '../lib/ai/openrouter';
 import { ingestX28 } from '../lib/pipeline/load';

@@ -16,7 +16,7 @@
 // embedded database allows one process at a time). Load the reference data first (npm run taxonomy).
 // x28 files stay in vendor-data/x28/, which Git ignores (plan D12).
 
-import { closeDatabase, database } from '../lib/db';
+import { closeDatabase, database } from '../lib/data/db';
 
 const usage = 'Usage: npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD] | status | map x28 [--no-ai] [--refresh] [--model M]'
   + ' | coverage | review x28 <file> [--min-jobs N]'
@@ -47,7 +47,7 @@ async function main() {
   const refresh = flag('--refresh');
   const [command, source, file] = args;
   if (command === 'ingest' && source === 'x28' && file) {
-    const { readX28File } = await import('../lib/pipeline/x28/adapter');
+    const { readX28File } = await import('../lib/sources/x28/adapter');
     const { ingestX28 } = await import('../lib/pipeline/load');
     const records = await readX28File(file);
     const db = await database();

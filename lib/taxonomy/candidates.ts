@@ -5,7 +5,7 @@
 // words weighted by rarity after light stemming ("solve problems" ~ "problem solving"; "engineer" counts little,
 // "ICT" and "system" more), and exact matches of single words and word pairs ("C# programmieren" → "C#").
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { normalize } from './normalize';
 
 export type CandidateType = 'occupation' | 'skill';

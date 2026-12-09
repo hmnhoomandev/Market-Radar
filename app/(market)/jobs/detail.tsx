@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import s from './jobs.module.css';
 import { url } from '../../../lib/query';
 import { JOBS_PATH, type FieldRow, type JobDetail, type JobField, type Origin } from '../../../lib/metrics/jobs';
-import { dateLabel } from '../panels';
+import { dayLabel } from '../../../lib/format';
 
 const fieldLabels: Record<JobField, string> = {
   is_it: 'IT job', role_family: 'Role family', occupation: 'Occupation (ESCO)', entry_level: 'Open to beginners',
@@ -76,7 +76,7 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
     <p className={s.who}>
       <Link href={url(JOBS_PATH, { company: job.company.id })} prefetch={false}>{job.company.name}</Link>
       {job.cantons.length > 0 && <> · {job.cantons.map(canton => canton.label).join(', ')}</>}
-      {' '}· posted {dateLabel(job.created)}
+      {' '}· posted {dayLabel(job.created)}
       {staff && job.url && <> · <a href={job.url} target="_blank" rel="noopener noreferrer">Open original ↗</a></>}
     </p>
     {job.excluded && <p className={`notice ${s.excluded}`} role="note">{excludedNotes[job.excluded]}</p>}

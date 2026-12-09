@@ -1,7 +1,7 @@
 // The ten dashboard metrics (docs/metrics.md §2). Each takes the shared filter, applies the own-dimension
 // rule (§1.3) and returns counts and shares over the universe of resolved values, never over raw x28 values.
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import {
   DEMAND_MONTHS, SOURCE_LABELS, TOP_COMBINATIONS, TOP_N, TREND_MIN_ITEM_JOBS, TREND_MIN_PERIOD_JOBS, TREND_MIN_Z, TREND_ROWS,
 } from './constants';

@@ -7,7 +7,7 @@
 // staff (lib/data/dataset.ts), so guests only ever see quotes from the invented demo postings.
 
 import { csv } from '../csv';
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { one, type Query } from '../query';
 import { jobsCte, Params, statedLanguagesSql, type Filter } from './filter';
 

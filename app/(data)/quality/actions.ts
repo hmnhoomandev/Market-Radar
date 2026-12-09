@@ -1,8 +1,8 @@
 'use server';
 import { after } from 'next/server';
 import { redirect } from 'next/navigation';
-import { requireEditor } from '../../../lib/access';
-import { database } from '../../../lib/db';
+import { requireEditor } from '../../../lib/auth/session';
+import { database } from '../../../lib/data/db';
 import { activeRun } from '../../../lib/pipeline/runs';
 import { runCatalogueSync } from '../../../lib/taxonomy/catalogues';
 import { escoClient } from '../../../lib/taxonomy/esco-client';

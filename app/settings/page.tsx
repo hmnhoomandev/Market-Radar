@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { datasetSummary, currentDataset } from '../../lib/data/dataset';
-import { number } from '../../lib/format';
+import { dayLabel, number } from '../../lib/format';
 
 export default async function Settings() {
   const [{ staff }, summary, store] = await Promise.all([currentDataset(), datasetSummary(), cookies()]);
@@ -20,7 +20,7 @@ export default async function Settings() {
         <dl className="facts">
           <dt>Dataset</dt><dd>{summary.kind === 'real' ? 'Real: the x28 sample of Swiss job postings' : 'Demo: invented postings for guests'}</dd>
           <dt>IT postings</dt><dd>{summary.jobs === null ? 'not available' : number(summary.jobs)}</dd>
-          <dt>As of</dt><dd>{summary.asOf ?? '—'}</dd>
+          <dt>As of</dt><dd>{summary.asOf ? dayLabel(summary.asOf) : '—'}</dd>
         </dl>
         <p>Only signing in switches between demo and real data, so a guest never sees the real market.</p>
         {staff && <div className="actions"><Link href="/quality">How the data was cleaned</Link></div>}

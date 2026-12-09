@@ -4,7 +4,7 @@
 
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import type { CompanyAgencyReason } from '../domain/vocabulary';
 import { resolvedFields } from '../domain/vocabulary';
 import { stripPii } from './pii';
@@ -17,8 +17,8 @@ import { jobLocations } from './rules/locations';
 import { activeRun, finishRun, startRun } from './runs';
 import { bulkInsert } from './sql';
 import { jobSummary } from './status';
-import { adaptX28, type X28Job, type X28Tag } from './x28/adapter';
-import { projectX28Tags, strongerLevel } from './x28/project';
+import { adaptX28, type X28Job, type X28Tag } from '../sources/x28/adapter';
+import { projectX28Tags, strongerLevel } from '../sources/x28/project';
 
 const SOURCE = 'x28';
 const MAX_WARNINGS = 200;

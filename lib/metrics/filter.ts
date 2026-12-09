@@ -2,7 +2,7 @@
 // reference data, and turned into SQL over the universe. Values within one parameter are combined with OR,
 // different parameters with AND.
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { many, one, type Query } from '../query';
 import { TREND_MONTHS } from './constants';
 

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { editorEnabled, localSignInEnabled, staffSession } from '../../lib/access';
+import { editorEnabled, localSignInEnabled, staffSession } from '../../lib/auth/session';
 import { one, type Query } from '../../lib/query';
 import { signInAction } from './actions';
 

@@ -3,7 +3,7 @@
 // (cantons, skills, languages) it counts in each, so groups can add up to more than the total.
 
 import { csv } from '../csv';
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { one, type Query } from '../query';
 import { addMonths, metricSource, OTHER_PROFESSIONAL } from './index';
 import {

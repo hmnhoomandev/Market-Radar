@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, database } from '../lib/db';
+import { closeDatabase, database } from '../lib/data/db';
 import { emptyUsage, type ChatRequest, type OpenRouterClient } from '../lib/ai/openrouter';
 import { runEnrichment } from '../lib/pipeline/enrich';
 import { evaluateSpotChecks } from '../lib/pipeline/evaluate';

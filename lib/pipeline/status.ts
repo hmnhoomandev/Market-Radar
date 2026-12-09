@@ -1,7 +1,7 @@
 // What the x28 layer of the star holds right now: exclusions with their reasons, quality flags, agencies and
 // the entry-level split (docs/metrics.md §3). Shared by the ingest report and /quality.
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { x28MappedTagTypes } from '../domain/vocabulary';
 import { compareModels } from './enrich';
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { closeDatabase, database, migrationFiles } from '../lib/db';
+import { closeDatabase, database, migrationFiles } from '../lib/data/db';
 import * as vocabulary from '../lib/domain/vocabulary';
 
 const newTables = [

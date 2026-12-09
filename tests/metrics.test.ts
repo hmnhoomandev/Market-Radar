@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, database, type Connection } from '../lib/db';
+import { closeDatabase, database, type Connection } from '../lib/data/db';
 import type { Query } from '../lib/query';
 import {
   addMonths, cantonsMetric, demandMetric, employersMetric, entryBarrierMetric, hardSkillsMetric, languagesMetric, postingsMetric,
@@ -14,7 +14,7 @@ import {
 } from '../lib/metrics';
 import { combinationKey, emptyFilter, filterQuery, readFilter } from '../lib/metrics/filter';
 import { clearHref, monthHref, skillRowHref, toggleHref } from '../lib/metrics/explorer';
-import { recomputeInferredSkills } from '../lib/pipeline/x28/project';
+import { recomputeInferredSkills } from '../lib/sources/x28/project';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
 
 test('month arithmetic, ranking and the z-test', () => {

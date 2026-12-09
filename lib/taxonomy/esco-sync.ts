@@ -3,7 +3,7 @@
 // skills, occupations, occupation-skill links and ESCO aliases in one transaction. Re-running is safe:
 // rows are upserted by id and ESCO aliases are rebuilt.
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { escoId, iscoCode } from '../domain/ids';
 import type { SkillKind } from '../domain/vocabulary';
 import { activeRun, finishRun, startRun } from '../pipeline/runs';

@@ -4,7 +4,7 @@
 // the item of value fields, so that evaluate.ts can score any model against the same truth.
 
 import { createHash } from 'node:crypto';
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { remoteModes } from '../domain/vocabulary';
 import { ENRICH_PROMPT_VERSION } from '../ai/enrich-job';
 import { appliedModel } from './enrich';

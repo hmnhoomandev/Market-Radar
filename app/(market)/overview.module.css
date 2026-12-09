@@ -133,49 +133,6 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.chips > span {
-  color: var(--muted);
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 999px;
-  padding: 3px 7px 3px 11px;
-  background: var(--accent);
-  color: #fff;
-}
-.chip small {
-  color: inherit;
-  font-size: 11px;
-  opacity: .8;
-}
-.chip b {
-  font-weight: 650;
-}
-.chip i {
-  font-style: normal;
-  font-weight: 800;
-  padding-inline: 3px;
-  opacity: .75;
-}
-.chip:hover {
-  background: var(--accent-dark);
-}
-.chip:hover i {
-  opacity: 1;
-}
-.clear {
-  color: var(--accent);
-  font-weight: 700;
-}
 .notice {
   border: 1px solid #e7c5cd;
   border-radius: 8px;

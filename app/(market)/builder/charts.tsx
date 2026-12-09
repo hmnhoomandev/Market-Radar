@@ -3,12 +3,11 @@
 
 import Link from 'next/link';
 import s from './builder.module.css';
-import { number } from '../../../lib/format';
+import { monthLabel, number, percent } from '../../../lib/format';
 import { url } from '../../../lib/query';
 import { filterQuery, type Filter } from '../../../lib/metrics/filter';
 import { dimensions, groupFilter, type BuilderTable, type BuilderTrend, type DimensionKey, type Group } from '../../../lib/metrics/builder';
 import { JOBS_PATH } from '../../../lib/metrics/jobs';
-import { monthLabel, percent } from '../panels';
 
 /** Series colours in a fixed order, validated for all pairs on the card surface (crimson, blue, yellow, aqua). */
 export const SERIES = ['#a52442', '#257de0', '#e0a100', '#00a888'] as const;

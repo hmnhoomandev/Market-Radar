@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, database } from '../lib/db';
+import { closeDatabase, database } from '../lib/data/db';
 import { canonicalJson, distinctTags, ingestX28 } from '../lib/pipeline/load';
 import { stripPii } from '../lib/pipeline/pii';
 import { resolveJob, type FamilyInfo, type JobInput, type ResolveConfig } from '../lib/pipeline/resolve';
@@ -14,7 +14,7 @@ import { findDuplicates } from '../lib/pipeline/rules/duplicates';
 import { entryTerms, readEntryTerms, titleSignal } from '../lib/pipeline/rules/entry-level';
 import { isStale, qualityFlags, zurichDate } from '../lib/pipeline/rules/flags';
 import { jobLocations } from '../lib/pipeline/rules/locations';
-import { adaptX28 } from '../lib/pipeline/x28/adapter';
+import { adaptX28 } from '../lib/sources/x28/adapter';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
 import { normalize } from '../lib/taxonomy/normalize';
 

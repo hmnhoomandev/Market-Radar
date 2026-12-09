@@ -6,7 +6,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { activeRun, finishRun, startRun } from '../pipeline/runs';
 import { bulkInsert } from '../pipeline/sql';
 import { listCell, parseCsv } from './csv';

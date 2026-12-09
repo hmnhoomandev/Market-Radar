@@ -8,7 +8,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { addUsage, emptyUsage, type OpenRouterClient } from '../ai/openrouter';
 import { chooseCandidates, expandTags, inBatches, MAP_PROMPT_VERSION, type ChoiceItem, type TagItem } from '../ai/map-tags';
 import { mappingMethods, x28MappedTagTypes as MAPPED_TAG_TYPES, type MappingMethod, type X28MappedTagType as MappedTagType } from '../domain/vocabulary';

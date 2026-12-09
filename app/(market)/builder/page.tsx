@@ -6,14 +6,15 @@ import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
 import { readFilter, filterQuery, type Filter } from '../../../lib/metrics/filter';
-import { filterChips, filterHref, type Chip, type FilterChange } from '../../../lib/metrics/explorer';
+import { clearAll, filterChips, filterHref, type Chip, type FilterChange } from '../../../lib/metrics/explorer';
+import { FilterChips, filterFlags } from '../../components/filters';
+import { SourceLine } from '../../components/source-line';
 import {
   BUILDER_PATH, builderQuery, builderTable, builderTrend, dimensionKeys, dimensions, readBuilderState, TREND_SERIES,
   type BuilderState, type BuilderTable, type BuilderTrend, type BuilderView,
 } from '../../../lib/metrics/builder';
 import { metricSource, type Source } from '../../../lib/metrics';
 import { JOBS_PATH } from '../../../lib/metrics/jobs';
-import { SourceLine } from '../panels';
 
 /** Ready-made questions: each is only a URL, so the result can be changed further from the controls. */
 const quickQuestions: { label: string; query: Query }[] = [
@@ -83,7 +84,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
             <HowWeCount state={state} source={source} />
           </footer>
         </section>
-        {state.view !== 'table' && <section className={s.card} aria-label="Table">
+        {state.view !== 'table' && (table ? table.total > 0 : trend?.totals.some(count => count > 0)) && <section className={s.card} aria-label="Table">
           <div className={s.cardHead}><div><h2>Table</h2><p>{table ? 'Largest groups first. Every row opens its jobs.' : 'Jobs per month for each line.'}</p></div></div>
           {table ? <GroupTable table={table} filter={filter} limit={25} /> : trend && <TrendTable trend={trend} />}
         </section>}
@@ -119,7 +120,9 @@ function subtitle(state: BuilderState, table: BuilderTable | null, trend: Builde
 
 function Result({ state, filter, table, trend }: { state: BuilderState; filter: Filter; table: BuilderTable | null; trend: BuilderTrend | null }) {
   const share = state.count === 'share';
-  if (trend) return trend.months.length ? <TrendChart trend={trend} share={share} /> : <p className={s.empty}>No complete months in this period.</p>;
+  if (trend) return !trend.months.length ? <p className={s.empty}>No complete months in this period.</p>
+    : trend.totals.some(count => count > 0) ? <TrendChart trend={trend} share={share} />
+      : <p className={s.empty}>No jobs match these filters. Remove a filter to see more.</p>;
   if (!table) return null;
   if (!table.total) return <p className={s.empty}>No jobs match these filters. Remove a filter to see more.</p>;
   if (state.view === 'table') return <GroupTable table={table} filter={filter} />;
@@ -175,19 +178,7 @@ function Controls({ state, filter, chips, href, choices }: {
     </div>
     <div className={s.filters}>
       <span className={s.filtersTitle}>Filters</span>
-      <div className={s.chips}>
-        {chips.map(chip => <Link key={chip.href + chip.label} href={chip.href} prefetch={false} className={s.chip} aria-label={`Remove filter ${chip.group}: ${chip.label}`}>
-          <small>{chip.group}</small>{chip.label}<i aria-hidden="true">✕</i></Link>)}
-        {filter.entry && <Link href={href(next => { next.entry = false; })} prefetch={false} className={s.chip}>Open to beginners<i aria-hidden="true">✕</i></Link>}
-        {filter.excludeAgencies && <Link href={href(next => { next.excludeAgencies = false; })} prefetch={false} className={s.chip}>Direct employers<i aria-hidden="true">✕</i></Link>}
-        {filter.excludeStale && <Link href={href(next => { next.excludeStale = false; })} prefetch={false} className={s.chip}>No stale postings<i aria-hidden="true">✕</i></Link>}
-        {!chips.length && !filter.entry && !filter.excludeAgencies && !filter.excludeStale && <span className={s.none}>None: every IT job counts.</span>}
-      </div>
-      <div className={s.toggles}>
-        {!filter.entry && <Link href={href(next => { next.entry = true; })} prefetch={false}>+ Open to beginners</Link>}
-        {!filter.excludeAgencies && <Link href={href(next => { next.excludeAgencies = true; })} prefetch={false}>+ Direct employers only</Link>}
-        {!filter.excludeStale && <Link href={href(next => { next.excludeStale = true; })} prefetch={false}>+ Hide stale postings</Link>}
-      </div>
+      <FilterChips chips={chips} flags={filterFlags(filter, change => href(change))} clearHref={href(clearAll)} empty="None: every IT job counts." />
       <div className={s.add}>
         {(['canton', 'role'] as const).map(key => <form key={`${key}|${filter[key].join('+')}`} action={BUILDER_PATH}>
           {hidden({ ...filterQuery(filter), ...builderQuery(state) })}

@@ -3,7 +3,7 @@
 // copies the resolved values into radar_jobs, and opens or closes issues. It can be re-run at any time.
 // Until AI enrichment (step 6) runs, the AI values are absent and the x28 values and rules decide.
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import type { FieldStatus, ResolvedField, ResolvedOrigin } from '../domain/vocabulary';
 import { resolvedFields } from '../domain/vocabulary';
 import { textSignal, titleSignal, type EntryTerms } from './rules/entry-level';

@@ -2,7 +2,7 @@
 // reviewer saw it, then for every model with stored answers, scored against the same truth: the correct values
 // the reviewer picked, and the list items judged right or wrong.
 
-import type { Connection } from '../db';
+import type { Connection } from '../data/db';
 import { ENRICH_PROMPT_VERSION } from '../ai/enrich-job';
 import type { Enrichment } from '../ai/verify';
 import { appliedModel, resolveToolNames } from './enrich';

@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import s from './overview.module.css';
-import { number } from '../../lib/format';
+import { jobsLabel, monthLabel, number, percent, periodLabel, shortMonth } from '../../lib/format';
+import { SourceLine } from '../components/source-line';
 import { MIN_BASE_SHARE } from '../../lib/metrics/constants';
 import { addMonths, OTHER_PROFESSIONAL, type allMetrics, type MetricResult, type Source, type TrendRow } from '../../lib/metrics';
 import type { Filter } from '../../lib/metrics/filter';
@@ -11,22 +12,7 @@ export type Metrics = Awaited<ReturnType<typeof allMetrics>>;
 
 // Formatting -----------------------------------------------------------------------------------------
 
-/** A share in whole percent, or a dash when the base is below the small-number threshold (metrics §1.5). */
-export const percent = (share: number | null, base: number) => {
-  if (share === null || base < MIN_BASE_SHARE) return '–';
-  return share > 0 && share < 0.005 ? '<1%' : `${Math.round(share * 100)}%`;
-};
-
-const monthDate = (month: string) => new Date(`${month}-01T00:00:00Z`);
-export const monthLabel = (month: string) =>
-  new Intl.DateTimeFormat('en-CH', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(monthDate(month));
-const shortMonth = (month: string) => new Intl.DateTimeFormat('en-CH', { month: 'short', timeZone: 'UTC' }).format(monthDate(month));
-const periodLabel = (from: string, to: string) => (from === to ? monthLabel(from) : `${monthLabel(from)} – ${monthLabel(to)}`);
-export const dateLabel = (date: string | null) => date
-  ? new Intl.DateTimeFormat('en-CH', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
-  : 'unknown date';
-/** "1 job", "2 jobs". */
-const jobs = (count: number) => `${number(count)} ${count === 1 ? 'job' : 'jobs'}`;
+const jobs = jobsLabel;
 const signed = (value: number) => (value > 0 ? `+${number(value)}` : value < 0 ? `−${number(-value)}` : '±0');
 
 // Building blocks --------------------------------------------------------------------------------------
@@ -55,8 +41,6 @@ function Panel({ title, subtitle, wide, actions, result, notes, children }: {
   </section>;
 }
 
-export const SourceLine = ({ source, base }: { source: Source; base?: number }) =>
-  <span>Source: {source.label} · as of {dateLabel(source.asOf)}{base !== undefined && <> · base {number(base)} {base === 1 ? 'job' : 'jobs'}</>}</span>;
 
 type Bar = { key: string; label: string; count: number; share: number | null; href?: string; selected?: boolean; other?: boolean; tag?: string; title?: string };
 

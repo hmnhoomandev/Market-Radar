@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, database } from '../lib/db';
+import { closeDatabase, database } from '../lib/data/db';
 import { enrichSchema, systemPrompt } from '../lib/ai/enrich-job';
 import { emptyUsage, OpenRouterError, type ChatRequest, type OpenRouterClient } from '../lib/ai/openrouter';
 import { quoteMatcher, verifyEnrichment, type Reference } from '../lib/ai/verify';

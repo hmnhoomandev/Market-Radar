@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { closeDatabase, demoDatabase } from '../lib/db';
+import { closeDatabase, demoDatabase } from '../lib/data/db';
 import { postingsMetric } from '../lib/metrics';
 import { builderCsv, builderTable, builderTrend, dimensionKeys, groupFilter, readBuilderState } from '../lib/metrics/builder';
 import { emptyFilter, readFilter } from '../lib/metrics/filter';

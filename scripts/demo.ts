@@ -3,7 +3,7 @@
 // Uses DEMO_DATABASE_URL, or the embedded database in LOCAL_DEMO_DATABASE_DIR (default .market-radar/postgres-demo).
 // The embedded database serves one process at a time: stop `npm run dev` first.
 
-import { closeDatabase, demoDatabase } from '../lib/db';
+import { closeDatabase, demoDatabase } from '../lib/data/db';
 import { buildDemo } from '../lib/sources/demo';
 
 const args = process.argv.slice(2);

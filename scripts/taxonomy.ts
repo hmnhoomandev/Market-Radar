@@ -5,7 +5,7 @@
 // Needs a database: DATABASE_URL, or LOCAL_DATABASE=1 for the embedded one (stop `next dev` first: the
 // embedded database allows one process at a time).
 
-import { closeDatabase, database } from '../lib/db';
+import { closeDatabase, database } from '../lib/data/db';
 
 const usage = 'Usage: npm run taxonomy -- sync esco | sync catalogues | status';
 

@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
-import { staffSession } from '../../lib/access';
+import { staffSession } from '../../lib/auth/session';
 import { AppFrame, type NavGroup } from './sidebar';
 
 /** The pages in the sidebar. The Data group is for signed-in staff only. */

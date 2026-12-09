@@ -3,10 +3,10 @@
 // the x28 values of occupation, role family and IT status (an IT occupation before a non-IT one). Inferred skills are then recomputed. It reads the
 // tag map (radar_source_tag_map), so after new mappings (step 5) it re-runs without a new ingest.
 
-import type { Connection } from '../../db';
+import type { Connection } from '../../data/db';
 import type { Requirement } from '../../domain/vocabulary';
 import { inferSkills, SkillGraph, stronger } from '../../taxonomy/implications';
-import { bulkInsert } from '../sql';
+import { bulkInsert } from '../../pipeline/sql';
 
 /** x28 language levels are coarse; the CEFR equivalents are approximate (data-model §4). */
 export const X28_LANGUAGE_LEVELS: Record<string, string> = { ELEMENTARY: 'A2', GOOD: 'B2', NATIVE: 'C2' };

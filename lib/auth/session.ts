@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { databaseEnabled } from './db';
+import { databaseEnabled } from '../data/db';
 import { checkStaff, readStaff, type StaffRole } from './staff';
 
 const hash = (text: string) => createHash('sha256').update(text).digest();
