@@ -401,3 +401,16 @@ Decided in step 7 by Claude on the user's behalf (2026-12-09):
 22. **The reviewer picks the correct value** of each value field instead of marking the AI and x28 values right or wrong, and the value is stored as the item. Both subjects are scored from one answer, and models enriched later are scored on the same truth.
 23. **List items count as right unless marked wrong.** Marking only errors keeps 20 postings within 30–40 minutes (about 15 items per posting); the page asks the reviewer to read every item. Recall is measured against the right items either source named, not against everything in the text.
 24. **The sample** is 20 enriched postings in strata: 3 IT conflicts, 3 role-family conflicts, 2 disputed entry levels, 3 non-German, 4 from the junior and 5 from the general part of the x28 sample, each picked in a fixed order (md5 of the id). Postings someone has checked stay in it.
+
+Decided in the step 7 spot check, which the user delegated to Claude (2026-12-09). The verdicts are stored under the reviewer `claude`: the accuracy figures are Claude's reading of the 20 texts, not an independent human check. Anyone can re-check a posting on `/review`.
+
+25. **The text decides, not the title.** x28:36224486 has the title of an IT management job, but its text describes a seasonal cashier job, so it was judged non-IT.
+26. **A page with several jobs** (x28:30496483) is judged on the section for the job in the title.
+27. **PLC programming stays non-IT** (item 16), so x28:35548204 was judged non-IT.
+28. **"IT training or several years of experience" counts as entry level** (x28:34292900): a trained beginner can apply. So does "erste Erfahrung oder grosses Interesse" (x28:31828587): no experience is strictly required, and no minimum is recorded.
+29. **What makes a list item wrong:**
+    - an ESCO skill matched on one word with another meaning ("Revisionen", an overhaul, as "conduct financial audits"; crane "Überwachungssysteme" as "monitor surveillance equipment");
+    - project management for a junior who only helps with projects;
+    - a category or tool the text does not ask for (ITSM tools for a developer, databases for a support job);
+    - a language x28 lists that the text never mentions.
+    Soft skills count as right when the text names the quality, even in other words ("speditiv" as organisational skills).
