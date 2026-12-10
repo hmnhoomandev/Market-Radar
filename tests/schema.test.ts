@@ -33,7 +33,7 @@ async function relations() {
 }
 
 test('migration files are applied in number order and numbers must be unique', async context => {
-  assert.deepEqual((await migrationFiles()).map(file => basename(file)), ['001.sql', '002_reference.sql', '003_pipeline.sql']);
+  assert.deepEqual((await migrationFiles()).map(file => basename(file)), ['001.sql', '002_reference.sql', '003_pipeline.sql', '004_reports.sql']);
   const directory = await mkdtemp(join(tmpdir(), 'market-radar-migrations-'));
   context.after(() => rm(directory, { recursive: true, force: true }));
   for (const name of ['010_b.sql', '002_a.sql', 'notes.sql', '2_short.sql', '003_Upper.sql']) await writeFile(join(directory, name), '');
