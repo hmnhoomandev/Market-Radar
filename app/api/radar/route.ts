@@ -5,7 +5,7 @@
 import { openRouterClient } from '../../../lib/ai/openrouter';
 import { currentDataset } from '../../../lib/data/dataset';
 import { askRadar } from '../../../lib/radar/engine';
-import { parseRadarRequest, questionLimiter, radarEnabled, radarLimits, radarModel } from '../../../lib/radar/guard';
+import { admitQuestion, parseRadarRequest, questionLimiter, radarEnabled, radarLimits, radarModel } from '../../../lib/radar/guard';
 import type { RadarEvent } from '../../../lib/radar/types';
 
 const refuse = (status: number, error: string) => Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -26,10 +26,11 @@ export async function POST(request: Request) {
   const dataset = await currentDataset();
   const db = dataset.db;
   if (!db) return refuse(503, 'The data is not available right now.');
-  const visitor = dataset.staff ? `staff:${dataset.staff.id}` : `guest:${request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local'}`;
-  const verdict = questionLimiter().take(visitor, radarLimits());
+  // Limits apply to guests only; staff ask without a limit (docs/radar-plan.md E4).
+  const visitor = `guest:${request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local'}`;
+  const verdict = admitQuestion(questionLimiter(), { staff: Boolean(dataset.staff), visitor }, radarLimits());
   if (verdict === 'hour') return refuse(429, 'You have asked many questions in the last hour. Please try again later.');
-  if (verdict === 'day') return refuse(429, 'AI Radar has answered all its questions for today. Please try again tomorrow.');
+  if (verdict === 'day') return refuse(429, 'AI Radar has answered all the questions it can take from guests today. Please try again tomorrow.');
 
   const client = openRouterClient({ model: radarModel(), timeoutMs: 60_000, retries: 1 });
   const encoder = new TextEncoder();

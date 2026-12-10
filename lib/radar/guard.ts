@@ -18,7 +18,7 @@ export const radarLimits = (): QuestionLimits => ({ hourly: setting('RADAR_HOURL
 
 const HOUR = 60 * 60 * 1000;
 
-/** Questions per visitor in the last hour and for the whole app per day (UTC). In memory: a restart resets it. */
+/** Questions per visitor in the last hour and for all visitors per day (UTC). In memory: a restart resets it. */
 export class QuestionLimiter {
   private visitors = new Map<string, number[]>();
   private day = { key: '', count: 0 };
@@ -40,6 +40,14 @@ export class QuestionLimiter {
     }
     return 'ok';
   }
+}
+
+/**
+ * Guests share the limits: so many questions per visitor an hour and for all guests a day. Signed-in staff
+ * ask without a limit and do not use up the guests' day (docs/radar-plan.md E4).
+ */
+export function admitQuestion(limiter: QuestionLimiter, asker: { staff: boolean; visitor: string }, limits: QuestionLimits, now = Date.now()) {
+  return asker.staff ? 'ok' : limiter.take(asker.visitor, limits, now);
 }
 
 // One limiter per server process; kept on globalThis so that a reload in development does not reset it.

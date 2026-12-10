@@ -56,7 +56,7 @@ Two staff pages keep the team's own records in the real database; guests never s
 A chat that answers questions about the market from the same data (docs/insights-plan.md, phase C):
 
 - **The panel** (`app/components/radar.tsx`) opens from a button on every page. It sends the question, the last 8 turns and the address of the page, and shows what comes back as it arrives.
-- **The route** (`app/api/radar/route.ts`) checks the request and the limits (20 questions per visitor per hour, 300 per day for the app; counted in memory). It picks the data from the session like every page, so guests get the demo data.
+- **The route** (`app/api/radar/route.ts`) checks the request and, for guests, the limits (20 questions per visitor per hour, 300 per day for all guests; counted in memory; signed-in staff have no limit). It picks the data from the session like every page, so guests get the demo data.
 - **The loop** (`lib/radar/engine.ts`) gives the model six tools (`lib/radar/tools.ts`):
   - find values by name;
   - key figures;

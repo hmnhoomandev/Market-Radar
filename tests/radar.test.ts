@@ -13,7 +13,7 @@ import { emptyFilter, readFilter } from '../lib/metrics/filter';
 import { jobList } from '../lib/metrics/jobs';
 import { searchQuery } from '../lib/query';
 import { askRadar, pageContext } from '../lib/radar/engine';
-import { parseRadarRequest, QuestionLimiter } from '../lib/radar/guard';
+import { admitQuestion, parseRadarRequest, QuestionLimiter } from '../lib/radar/guard';
 import { findValues, fold, toolFilter, toolQuery } from '../lib/radar/tools';
 import { RADAR_LIMITS, type RadarEvent } from '../lib/radar/types';
 import { buildDemo } from '../lib/sources/demo';
@@ -70,6 +70,18 @@ test('questions are limited per visitor and per day', () => {
   assert.equal(limiter.take('a', limits, t0 + 61 * 60 * 1000), 'ok', 'an hour later');
   assert.equal(limiter.take('b', limits, t0 + 62 * 60 * 1000), 'day', 'three questions today in all');
   assert.equal(limiter.take('b', limits, t0 + 24 * 60 * 60 * 1000), 'ok', 'the next day');
+});
+
+test('only guests are limited; staff questions do not use up the guests\' day', () => {
+  const limiter = new QuestionLimiter();
+  const limits = { hourly: 1, daily: 2 };
+  const t0 = Date.UTC(2026, 11, 10, 8);
+  for (let i = 0; i < 5; i++) assert.equal(admitQuestion(limiter, { staff: true, visitor: 'guest:local' }, limits, t0 + i), 'ok', 'staff ask without a limit');
+  assert.equal(admitQuestion(limiter, { staff: false, visitor: 'guest:a' }, limits, t0 + 10), 'ok');
+  assert.equal(admitQuestion(limiter, { staff: false, visitor: 'guest:a' }, limits, t0 + 11), 'hour');
+  assert.equal(admitQuestion(limiter, { staff: false, visitor: 'guest:b' }, limits, t0 + 12), 'ok', 'the staff questions were not counted');
+  assert.equal(admitQuestion(limiter, { staff: false, visitor: 'guest:c' }, limits, t0 + 13), 'day');
+  assert.equal(admitQuestion(limiter, { staff: true, visitor: 'guest:c' }, limits, t0 + 14), 'ok', 'staff still ask after the guests\' day is used up');
 });
 
 test('the client sends tools with the privacy settings and reads tool calls', async () => {
