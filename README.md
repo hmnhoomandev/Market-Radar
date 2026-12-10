@@ -8,7 +8,7 @@ This branch (`feature/restructure`) rebuilds the app around one data model. What
 
 | Page | Who | What it shows |
 | --- | --- | --- |
-| `/` Overview | everyone | Key figures and eight panels that filter each other; the filter lives in the URL |
+| `/` Overview | everyone | Key figures, a canton map and panels that filter each other; the filter lives in the URL |
 | `/builder` | everyone | Your own question: one or two dimensions as bars, heat map, trend or table; every group opens its jobs |
 | `/jobs` | everyone | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from |
 | `/quality` | staff | A five-number summary, then how the data is built and how far to trust it |
@@ -53,12 +53,13 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 
 | File | What it covers |
 | --- | --- |
-| `docs/architecture.md` | Data flow, the two databases, the shared filter, code layout, privacy |
+| `docs/architecture.md` | Data flow, the two databases, the shared filter, code layout, design, privacy |
 | `docs/demo.md` | A 12-minute demo script |
 | `docs/changes-from-main.md` | What this branch changed compared with `main`, and open questions |
 | `docs/data-model.md` | Tables, field rules and how x28, AI and manual values resolve |
 | `docs/metrics.md` | Exact definitions of the dashboard metrics |
 | `docs/restructure-plan.md` | The plan behind this branch, its decisions and steps |
+| `docs/redesign-plan.md` | The redesign: review findings, design decisions, steps and the later phases |
 | `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 
 ## Checks and deployment

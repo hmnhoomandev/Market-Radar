@@ -568,6 +568,13 @@ a.groupBar:hover .track i {
     max-width: 128px;
     padding-inline-end: 6px;
   }
+  /* The trend keeps a readable size and scrolls sideways inside its card. */
+  .trend {
+    overflow-x: auto;
+  }
+  .trend svg {
+    min-width: 640px;
+  }
   .result :global(.bar-head),
   .result :global(.bar-row) {
     grid-template-columns: minmax(0, 1fr) 40px 40px;

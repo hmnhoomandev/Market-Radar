@@ -40,7 +40,7 @@ Agreed with the user on 2026-12-10, after a UI review and three mockups of the O
 | 4 | **Builder** in the new style:<br>• quick questions as chips;<br>• whole-row table links;<br>• the heat map in the map's colours, without black outlines;<br>• thicker bars. | ✅ |
 | 5 | **Jobs and the posting page:**<br>• neutral chips;<br>• one small origin label per value, with the quote on hover or when unfolded;<br>• the selected posting stays in view while the list scrolls. | ✅ |
 | 6 | **Quality, sign-in, settings, not-found, loading;** a pass on phones. | ✅ |
-| 7 | **Checks and screenshots;** `docs/demo.md`, `docs/architecture.md` and the README updated. |  |
+| 7 | **Checks and screenshots;** `docs/demo.md`, `docs/architecture.md` and the README updated. | ✅ |
 
 **Every step:**
 - run lint, typecheck, tests and build;

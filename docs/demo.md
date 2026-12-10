@@ -13,31 +13,32 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 
 ## 1. The guest sees demo data (3 min)
 
-- The yellow strip at the top: **Demo data**, invented postings, with a link to sign in. Every page has it.
-- **Overview**: the key figures, then panels titled as questions. Click **ZH** on the canton map: the whole page filters (274 jobs). Switch on **Open to beginners only**. Each filter appears as a chip; ✕ removes it.
-- **Show these jobs →** opens the same selection as a list.
+- The badge at the top right: **Demo data**, with a link to sign in; hover it for what that means. Every market page has it.
+- **Overview**: five key figures, the canton map, then panels titled as questions. Explanations sit behind the ⓘ by each title; under each chart there is only its source line.
+- Hover a canton for its jobs and share, then click **ZH**: the whole page filters (274 jobs) and the other cantons fade. Switch on **Open to beginners**. Each filter appears as a chip; ✕ removes it.
+- **Show jobs →** opens the same selection as a list.
 
 ## 2. From a number to the postings (3 min)
 
-- **Builder** → quick question **Which roles, in which canton?**: a heat map. Hover **Software Developer × Zürich** (40 jobs, 30% of the role's jobs) and click it: the job list shows exactly 40 jobs.
-- **How does demand per role change?**: the 4 largest role families per month. The line labels sit at the ends; the table below holds the same numbers.
-- **Download CSV** and **Copy link**: the link holds the whole question, so it can be shared.
+- **Builder** → quick question **Which roles, in which canton?**: a heat map in the map's colours. Hover **Software Developer × Zürich** (40 jobs, 30% of the role family's jobs) and click it: the job list shows exactly 40 jobs.
+- **How does demand per role change?**: the 4 largest role families per month. Hover a month for every line's value; the table below holds the same numbers, and each of its rows opens its jobs.
+- **CSV** and **Copy link**: the link holds the whole question, so it can be shared.
 
 ## 3. One posting, and where each value comes from (2 min)
 
-- In **Jobs**, the selected posting sits beside the list. Each value carries its origin (**AI**, **x28**, **x28 + AI agree**, **Rule**) and the words in the posting that back it. Hover a skill or a language for its quote.
-- **Also counted under** names the broader skills a tool implies (Docker → Containers & orchestration), which is why a job counts in a category.
+- In **Jobs**, the selected posting stays beside the list while it scrolls. Each value carries one small origin label (**AI**, **x28**, **x28 + AI**, **Rule**); hover it for the words in the posting that back it, or switch on **Show quotes** to see them all. A dot marks required skills and languages; hover one for its quote.
+- **Also counted under … broader skills** (ⓘ) names the broader skills a tool implies (Docker → Containers & orchestration), which is why a job counts in a category.
 - The posting text itself is never shown, only these quotes.
 
 ## 4. Staff see the real market (2 min)
 
-- Switch to the signed-in window: the strip turns green, **Real data**: x28 sample, 286 IT postings, as of 1 Dec 2026. The pages and charts are the same.
-- Open a posting: staff also get **Open original ↗**. Look for a value where x28 and the AI disagree: the note says what x28 said and that the AI's reading is used.
+- Switch to the signed-in window: the badge turns green, **Real data · x28 sample · 286 jobs**, as of 1 Dec 2026. The pages and charts are the same.
+- Open a posting: staff also get **Open original ↗**. Look for a value where x28 and the AI disagree: its label carries an amber dot, and the tip says what x28 said and that the AI's reading is used.
 - Say clearly: the x28 file is a test sample (200 junior-filtered and 157 general postings), so its shares describe the sample, not the Swiss market.
 
 ## 5. How far to trust it (2 min)
 
-- **Quality** opens with five numbers: 357 loaded, 286 counted (62 not IT, 9 duplicates), 81% of x28 tag uses mapped to ESCO or our catalogue, AI right on 90% of 120 checked values (x28: 67% on the 3 fields it gives), 173 open issues.
+- **Quality** opens with five numbers: 357 loaded, 286 counted (the ⓘ: 62 not IT, 9 duplicates), 81% of x28 tag uses mapped to ESCO or our catalogue, AI right on 90% of 120 checked values (x28: 67% on the 3 fields it gives), 173 open issues. Each section below opens on a click.
 - Say clearly: Claude did the spot check on the user's behalf, so these accuracy figures are a first reading, not an independent check.
 - Open **Open issues** → **Latest issues**: each links to its posting, including jobs the AI moved out of IT, which show why they are not counted.
 - **Check postings** leads to the spot check, where people label 20 postings to measure the AI and x28.
