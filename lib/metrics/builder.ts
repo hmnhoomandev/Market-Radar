@@ -122,8 +122,10 @@ export async function builderTable(db: Connection, filter: Filter, x: DimensionK
   let columns: Group[] = [];
   let cells: Cell[] = [];
   if (by) {
+    // A column counts all its jobs, also those with no value of x, as a row does for the split:
+    // "share of column" then reads "of all beginner jobs", the same base as the Overview cards.
     columns = await run<Group>(`SELECT key, min(label) AS label, bool_or(other) AS other, min(sort) AS sort, count(DISTINCT job_id)::int AS jobs
-      FROM b WHERE job_id IN (SELECT job_id FROM a) GROUP BY key`);
+      FROM b GROUP BY key`);
     cells = await run<Cell>('SELECT a.key AS x, b.key AS y, count(DISTINCT a.job_id)::int AS count FROM a JOIN b ON b.job_id = a.job_id GROUP BY a.key, b.key');
     await labelsFor(db, by, columns);
   }

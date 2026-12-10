@@ -7,7 +7,8 @@ import { number, percent, periodLabel, shortMonth } from '../../lib/format';
 import { SNAPSHOT_CAVEAT } from '../../lib/metrics';
 import { percentChange, pointChange, type Span } from '../../lib/metrics/insights';
 import type { Filter } from '../../lib/metrics/filter';
-import { explorerHref, techRowHref, toggleHref } from '../../lib/metrics/explorer';
+import { explorerHref, filterHref, techRowHref, toggleHref } from '../../lib/metrics/explorer';
+import { BUILDER_PATH } from '../../lib/metrics/builder';
 import type { Metrics } from './panels';
 
 // The top of the Overview (docs/insights-plan.md I1, I2, I7): four key figures with their change against the
@@ -79,15 +80,18 @@ export function KeyFigures({ filter, metrics }: { filter: Filter; metrics: Metri
   </section>;
 }
 
-function Insight({ icon, title, info, main, href, selected, detail, next }: {
+function Insight({ icon, title, info, main, href, selected, detail, next, more }: {
   icon: IconName; title: string; info: React.ReactNode; main: string; href?: string; selected?: boolean; detail: React.ReactNode;
   next?: { label: string; href: string; value: string }[];
+  /** The fuller answer: a Builder question, or the panel below. */
+  more?: { label: string; href: string; title: string };
 }) {
   return <article className={s.insight} data-selected={String(Boolean(selected))}>
     <header className={s.insightHead}>
       <span className={s.insightIcon} aria-hidden="true"><Icon name={icon} size={16} /></span>
       <h3>{title}</h3>
       <Info label={`About “${title}”`}>{info}</Info>
+      {more && <Link className={s.insightMore} href={more.href} title={more.title} prefetch={false}>{more.label}</Link>}
     </header>
     {href ? <Link className={s.insightMain} href={href} {...linkProps}>{main}<Icon name="arrow" size={16} className={s.insightGo} /></Link>
       : <span className={s.insightMain} data-empty="true">{main}</span>}
@@ -106,6 +110,10 @@ export function InsightCards({ filter, metrics }: { filter: Filter; metrics: Met
   const rising = skills.rising;
   const compared = `${shortSpan(periods.p1)} vs ${shortSpan(periods.p0)}`;
   const [employer, ...others] = beginnerEmployers.rows;
+  // The Builder questions behind two cards, over the same filter; the rising skill points to the panel below.
+  const builder = (query: Record<string, string>, change: (next: Filter) => void = () => {}) => filterHref(BUILDER_PATH, filter, change, query);
+  const learnMore = builder({ x: 'plang', by: 'entry', view: 'heat', count: 'column' });
+  const employersMore = builder({ x: 'company', view: 'bars' }, next => { next.entry = true; next.excludeAgencies = true; });
   return <section className={s.insights} aria-label="Insights">
     <Insight icon="learn" title="What to learn"
       info={<><p>The programming language or tool that {who} in this selection ask for most often. The second line compares its share there with its share in all jobs of the selection.</p>
@@ -116,7 +124,8 @@ export function InsightCards({ filter, metrics }: { filter: Filter; metrics: Met
       detail={learn.status === 'too-few' ? `${number(learn.base)} in this selection; at least 10 are needed.`
         : first ? <>In {percent(first.share, learn.base)} of {number(learn.base)} {who}{first.ratio !== null && first.ratio >= 1.05
           ? <> · <b>{first.ratio.toFixed(1)}×</b> as often as in all jobs</> : ' · about as often as in all jobs'}</> : `None of the ${number(learn.base)} ${who} names one.`}
-      next={learn.status === 'ok' ? rest.map(row => ({ label: row.label, href: learnHref(row.id), value: percent(row.share, learn.base) })) : []} />
+      next={learn.status === 'ok' ? rest.map(row => ({ label: row.label, href: learnHref(row.id), value: percent(row.share, learn.base) })) : []}
+      more={{ label: 'Compare', href: learnMore, title: 'In the Builder: programming languages in beginner jobs and in the others' }} />
     <Insight icon="trend" title="Rising skill"
       info={<><p>The skill whose share of new postings grew the most, {periodLabel(periods.p1.from, periods.p1.to)} against {periodLabel(periods.p0.from, periods.p0.to)}, when the change is clear (|z| ≥ 1.96).</p>
         <p>{SNAPSHOT_CAVEAT}</p><p>“What is rising or falling?” below lists more.</p></>}
@@ -126,12 +135,14 @@ export function InsightCards({ filter, metrics }: { filter: Filter; metrics: Met
       detail={status !== 'ok' ? `At least 30 postings are needed in ${shortSpan(periods.p0)} and in ${shortSpan(periods.p1)}.`
         : rising[0] ? <><b className={s.up}>+{(rising[0].change * 100).toFixed(1)} pp</b> of new postings, {Math.round(rising[0].p0 * 100)}% → {Math.round(rising[0].p1 * 100)}% · {compared}</>
           : `No skill's share changed clearly, ${compared}.`}
-      next={status === 'ok' ? rising.slice(1, 3).map(row => ({ label: row.label, href: toggleHref(filter, 'skill', row.id), value: `+${(row.change * 100).toFixed(1)} pp` })) : []} />
+      next={status === 'ok' ? rising.slice(1, 3).map(row => ({ label: row.label, href: toggleHref(filter, 'skill', row.id), value: `+${(row.change * 100).toFixed(1)} pp` })) : []}
+      more={{ label: 'All changes', href: '#trends', title: 'What is rising or falling, below' }} />
     <Insight icon="building" title="Who hires beginners"
       info={<><p>The direct employer with the most jobs open to beginners in this selection. Agency jobs are left out. Click it to filter the page.</p></>}
       main={employer?.label ?? 'No beginner jobs'}
       href={employer ? toggleHref(filter, 'company', employer.id) : undefined} selected={Boolean(employer && filter.company.includes(employer.id))}
       detail={employer ? <>{number(employer.count)} of {number(beginnerEmployers.base)} beginner jobs from direct employers</> : 'No direct employer in this selection says it is open to beginners.'}
-      next={others.map(row => ({ label: row.label, href: toggleHref(filter, 'company', row.id), value: String(row.count) }))} />
+      next={others.map(row => ({ label: row.label, href: toggleHref(filter, 'company', row.id), value: String(row.count) }))}
+      more={{ label: 'All', href: employersMore, title: 'In the Builder: every direct employer with beginner jobs' }} />
   </section>;
 }

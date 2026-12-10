@@ -228,7 +228,7 @@ export function TrendsPanel({ result, filter }: { result: Metrics['trends']; fil
   const { periods, roles, skills, status } = result.data;
   const message = status === 'base-too-small' ? result.notes[0] : null;
   const compared = `${periodLabel(periods.p1.from, periods.p1.to)} vs ${periodLabel(periods.p0.from, periods.p0.to)}`;
-  return <Panel title="What is rising or falling?" source={source(result, result.base, compared)}
+  return <Panel id="trends" title="What is rising or falling?" source={source(result, result.base, compared)}
     info={['The change in the share of jobs between two periods, in percentage points. Listed only when the change is clear (|z| ≥ 1.96).',
       `${periodLabel(periods.p0.from, periods.p0.to)}: ${jobs(periods.n0)}. ${periodLabel(periods.p1.from, periods.p1.to)}: ${jobs(periods.n1)}.`,
       ...result.notes.filter(note => note !== message && note !== SNAPSHOT_CAVEAT), SNAPSHOT_CAVEAT]}

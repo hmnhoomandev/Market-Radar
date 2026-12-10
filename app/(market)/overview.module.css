@@ -249,6 +249,16 @@
   font-weight: 500;
   color: var(--muted);
 }
+.insightMore {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.insightMore:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .insightIcon {
   display: grid;
   place-items: center;
