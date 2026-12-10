@@ -26,7 +26,9 @@ export type FigureDraft = Figure extends infer F ? F extends Figure ? Omit<F, 'i
 
 /**
  * What the server streams, one JSON object per line. `delta` is a piece of the answer as the model writes it;
- * `reset` drops the pieces shown so far (the model went on to call tools); `answer` is the final text.
+ * `reset` drops the pieces shown so far (the model went on to call tools); `answer` is the final text. `speech`
+ * follows the answer when the voice was asked for: the MP3 as base64 and the start and end of each spoken word in
+ * seconds (lib/radar/speech.ts), or no audio and a note why.
  */
 export type RadarEvent =
   | { type: 'status'; text: string }
@@ -34,13 +36,18 @@ export type RadarEvent =
   | { type: 'reset' }
   | { type: 'figure'; figure: Figure }
   | { type: 'answer'; text: string }
+  | { type: 'speech'; audio: string | null; words: [number, number][]; note?: string }
   | { type: 'error'; text: string };
 
 export type RadarTurn = { role: 'user' | 'assistant'; text: string };
-export type RadarRequest = { question: string; history: RadarTurn[]; page: string };
+/** `voice`: speak the answer (docs/radar-plan.md E8). */
+export type RadarRequest = { question: string; history: RadarTurn[]; page: string; voice: boolean };
 
 /** I18: the size of a question, how much of the conversation the model sees, and the rounds of tool calls. */
 export const RADAR_LIMITS = { question: 600, history: 8, turn: 4000, page: 2000, rounds: 6, figures: 4 } as const;
 export const RADAR_PATH = '/api/radar';
+export const TRANSCRIBE_PATH = '/api/radar/transcribe';
+/** A spoken question is at most this long (E9). */
+export const RECORDING_SECONDS = 30;
 /** AI Radar's own page (docs/radar-plan.md E1). */
 export const RADAR_PAGE = '/radar';

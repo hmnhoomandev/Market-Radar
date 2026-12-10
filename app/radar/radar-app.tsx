@@ -1,12 +1,14 @@
 'use client';
 
-// The AI Radar page (docs/radar-plan.md E1–E6, E14): the chat with its mode menu and settings. Answers stream in
-// as the model writes them, with the figures they were built from. The conversation lasts for the browser
-// session (sessionStorage) and starts again when the data changes (sign-in or sign-out); the mode and the
-// settings are kept in localStorage.
+// The AI Radar page (docs/radar-plan.md E1–E6, E8, E9, E12, E14): the chat with its mode menu and settings. Answers
+// stream in as the model writes them, with the figures they were built from, and are spoken with the word being
+// said highlighted. Questions can be typed or spoken (push to talk). The conversation lasts for the browser session
+// (sessionStorage) and starts again when the data changes (sign-in or sign-out); the mode and the settings are kept
+// in localStorage. Audio stays in memory only.
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { RADAR_LIMITS, RADAR_PATH, type Figure, type RadarEvent } from '../../lib/radar/types';
+import { speechPlan } from '../../lib/radar/speech';
+import { RADAR_LIMITS, RADAR_PATH, RECORDING_SECONDS, TRANSCRIBE_PATH, type Figure, type RadarEvent } from '../../lib/radar/types';
 import { Icon } from '../components/icons';
 import { FigureCard, RichText } from './figures';
 import s from './radar.module.css';
@@ -15,8 +17,13 @@ import s from './radar.module.css';
 export type Here = { page: string; label: string };
 export type Mode = 'tour' | 'grains' | 'chat';
 type Settings = { mode: Mode; speak: boolean; highlight: boolean };
-type Message = { id: number; role: 'user' | 'assistant'; text: string; draft: string; figures: Figure[]; status: string | null; error: boolean };
+/** `voice`: the spoken answer is being made, ready to play, or not there (`note` says why). */
+type Message = {
+  id: number; role: 'user' | 'assistant'; text: string; draft: string; figures: Figure[]; status: string | null; error: boolean;
+  voice: 'waiting' | 'ready' | 'none' | null; note: string | null;
+};
 type Stored = { data: string; messages: Message[] };
+type Speech = { audio: string; words: [number, number][] };
 
 const STORE = 'market-radar-chat';
 const SETTINGS = 'market-radar-settings';
@@ -34,6 +41,7 @@ const EXAMPLES = [
   'Which employers in Zürich hire beginners?',
   'Which skills are growing?',
 ];
+const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
 
 function readSettings(): Settings {
   try {
@@ -43,18 +51,29 @@ function readSettings(): Settings {
   } catch { return DEFAULTS; }
 }
 
-export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | null }) {
+export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: Here | null; voice: boolean }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
   const [menu, setMenu] = useState(false);
   const [useHere, setUseHere] = useState(true);
+  const [playing, setPlaying] = useState<number | null>(null);
+  const [spoken, setSpoken] = useState<{ id: number; word: number } | null>(null);
+  const [recording, setRecording] = useState<number | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const [transcribing, setTranscribing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const menuBox = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
+  const speeches = useRef(new Map<number, Speech>());
+  const audio = useRef<{ context: AudioContext | null; source: AudioBufferSourceNode | null; frame: number }>({ context: null, source: null, frame: 0 });
+  const recorder = useRef<{ recorder: MediaRecorder; cancelled: boolean; timer: number } | null>(null);
+  const speak = voice && settings.speak;
 
   // Stored state is read after the first render, so the server and the browser render the same page.
   useEffect(() => {
@@ -63,7 +82,7 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
     try {
       const stored = JSON.parse(sessionStorage.getItem(STORE) ?? 'null') as Stored | null;
       if (stored?.data === data && Array.isArray(stored.messages)) {
-        const kept = stored.messages.filter(message => !message.status).map(message => ({ ...message, draft: '' }));
+        const kept = stored.messages.filter(message => !message.status).map(message => ({ ...message, draft: '', voice: null, note: null }));
         setMessages(kept);
         nextId.current = Math.max(0, ...kept.map(message => message.id)) + 1;
       }
@@ -73,6 +92,8 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
     try { sessionStorage.setItem(STORE, JSON.stringify({ data, messages: messages.slice(-24) } satisfies Stored)); } catch { /* storage full or off */ }
   }, [data, messages]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages]);
+  // While an answer is spoken, the word being said stays in view (the figures below it may push it out).
+  useEffect(() => { box.current?.querySelector('mark')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [spoken]);
   useEffect(() => { input.current?.focus(); }, []);
   useEffect(() => {
     if (!menu) return;
@@ -83,6 +104,21 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
     document.addEventListener('keydown', close);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
   }, [menu]);
+  useEffect(() => {
+    if (recording === null) return;
+    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - recording) / 1000)), 250);
+    return () => window.clearInterval(timer);
+  }, [recording]);
+  // Leaving the page stops the voice and the microphone.
+  useEffect(() => {
+    const sound = audio.current, mic = recorder;
+    return () => {
+      cancelAnimationFrame(sound.frame);
+      try { sound.source?.stop(); } catch { /* already stopped */ }
+      void sound.context?.close().catch(() => {});
+      if (mic.current) { mic.current.cancelled = true; mic.current.recorder.stop(); }
+    };
+  }, []);
 
   const change = (next: Partial<Settings>) => setSettings(current => {
     const settled = { ...current, ...next };
@@ -92,23 +128,76 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
   const update = (id: number, edit: (message: Message) => Message) =>
     setMessages(current => current.map(message => (message.id === id ? edit(message) : message)));
 
+  /** Browsers play sound only after a click or a key: the audio is opened in that moment and reused later. */
+  function openAudio() {
+    audio.current.context ??= new AudioContext();
+    void audio.current.context.resume().catch(() => {});
+    return audio.current.context;
+  }
+  function stopVoice() {
+    const sound = audio.current;
+    cancelAnimationFrame(sound.frame);
+    if (sound.source) {
+      sound.source.onended = null;
+      try { sound.source.stop(); } catch { /* already stopped */ }
+      sound.source = null;
+    }
+    setPlaying(null);
+    setSpoken(null);
+  }
+  async function play(id: number) {
+    const speech = speeches.current.get(id);
+    if (!speech) return;
+    stopVoice();
+    const context = openAudio();
+    let buffer: AudioBuffer;
+    try {
+      buffer = await context.decodeAudioData(Uint8Array.from(atob(speech.audio), char => char.charCodeAt(0)).buffer);
+    } catch {
+      update(id, message => ({ ...message, voice: 'none', note: 'This browser could not play the voice.' }));
+      return;
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    const start = context.currentTime + 0.05;
+    source.onended = () => { if (audio.current.source === source) stopVoice(); };
+    source.start(start);
+    audio.current.source = source;
+    setPlaying(id);
+    // The word being spoken: the last one whose start has passed.
+    let word = -1;
+    const tick = () => {
+      const time = context.currentTime - start;
+      let next = word;
+      while (next + 1 < speech.words.length && speech.words[next + 1][0] <= time) next++;
+      if (next !== word) { word = next; setSpoken({ id, word }); }
+      audio.current.frame = requestAnimationFrame(tick);
+    };
+    audio.current.frame = requestAnimationFrame(tick);
+  }
+
   async function ask(question: string) {
     const text = question.trim();
     if (!text || busy) return;
+    stopVoice();
+    setNotice(null);
+    if (speak) openAudio();
     const history = messages.filter(message => !message.error && !message.status && message.text)
       .map(message => ({ role: message.role, text: message.text })).slice(-RADAR_LIMITS.history);
-    const asked: Message = { id: nextId.current++, role: 'user', text, draft: '', figures: [], status: null, error: false };
-    const answer: Message = { id: nextId.current++, role: 'assistant', text: '', draft: '', figures: [], status: 'Reading the question…', error: false };
+    const blank = { draft: '', error: false, voice: null, note: null } as const;
+    const asked: Message = { ...blank, id: nextId.current++, role: 'user', text, figures: [], status: null };
+    const answer: Message = { ...blank, id: nextId.current++, role: 'assistant', text: '', figures: [], status: 'Reading the question…' };
     setMessages(current => [...current, asked, answer]);
     setDraft('');
     setBusy(true);
     const controller = new AbortController();
     abort.current = controller;
-    const fail = (error: string) => update(answer.id, message => ({ ...message, text: error, draft: '', status: null, error: true }));
+    const fail = (error: string) => update(answer.id, message => ({ ...message, text: error, draft: '', status: null, error: true, voice: null }));
     try {
       const response = await fetch(RADAR_PATH, {
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, history, page: here && useHere ? here.page : '/' }),
+        body: JSON.stringify({ question: text, history, page: here && useHere ? here.page : '/', voice: speak }),
       });
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null) as { error?: string } | null;
@@ -130,18 +219,80 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
           else if (event.type === 'delta') update(answer.id, message => ({ ...message, draft: message.draft + event.text, status: null }));
           else if (event.type === 'reset') update(answer.id, message => ({ ...message, draft: '' }));
           else if (event.type === 'figure') update(answer.id, message => ({ ...message, figures: [...message.figures, event.figure] }));
-          else if (event.type === 'answer') { answered = true; update(answer.id, message => ({ ...message, text: event.text, draft: '', status: null })); }
-          else { answered = true; fail(event.text); }
+          else if (event.type === 'answer') {
+            answered = true;
+            update(answer.id, message => ({ ...message, text: event.text, draft: '', status: null, voice: speak ? 'waiting' : null }));
+          } else if (event.type === 'speech') {
+            if (event.audio) {
+              speeches.current.set(answer.id, { audio: event.audio, words: event.words });
+              update(answer.id, message => ({ ...message, voice: 'ready' }));
+              void play(answer.id);
+            } else update(answer.id, message => ({ ...message, voice: 'none', note: event.note ?? null }));
+          } else { answered = true; fail(event.text); }
         }
         if (done) break;
       }
       if (!answered) fail('The answer was cut off. Please try again.');
+      update(answer.id, message => (message.voice === 'waiting' ? { ...message, voice: 'none', note: 'The voice is not available just now.' } : message));
     } catch (error) {
-      if ((error as Error).name === 'AbortError') setMessages(current => current.filter(message => message.id !== answer.id));
-      else fail('AI Radar could not be reached. Check the connection and try again.');
+      if ((error as Error).name !== 'AbortError') fail('AI Radar could not be reached. Check the connection and try again.');
+      // Stopped: what was written so far stays; the voice is not made.
+      else update(answer.id, message => (message.text || message.draft
+        ? { ...message, text: message.text || message.draft, draft: '', status: null, voice: null, note: 'Stopped.' }
+        : { ...message, text: 'Stopped.', status: null, error: true, voice: null }));
     } finally {
       setBusy(false);
       abort.current = null;
+    }
+  }
+
+  // Push to talk (E9): click to start, click to stop, at most 30 seconds; the text is then asked as the question.
+  async function startRecording() {
+    stopVoice();
+    setNotice(null);
+    if (speak) openAudio();
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setNotice('This browser cannot record. Please type the question.'); return; }
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
+      setNotice('The microphone is blocked. Allow it for this site in the browser, or type the question.');
+      return;
+    }
+    const type = RECORDING_TYPES.find(candidate => MediaRecorder.isTypeSupported(candidate));
+    const media = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks: Blob[] = [];
+    const started = Date.now();
+    const state = { recorder: media, cancelled: false, timer: window.setTimeout(() => { if (media.state !== 'inactive') media.stop(); }, RECORDING_SECONDS * 1000) };
+    media.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    media.onstop = () => {
+      stream.getTracks().forEach(track => track.stop());
+      window.clearTimeout(state.timer);
+      recorder.current = null;
+      setRecording(null);
+      if (state.cancelled) return;
+      if (Date.now() - started < 700) { setNotice('That was very short. Click the microphone, ask, then click again.'); return; }
+      void sendRecording(new Blob(chunks, { type: media.mimeType || type || 'audio/webm' }));
+    };
+    media.start();
+    recorder.current = state;
+    setSeconds(0);
+    setRecording(started);
+  }
+  function stopRecording() { if (recorder.current?.recorder.state === 'recording') recorder.current.recorder.stop(); }
+  async function sendRecording(sound: Blob) {
+    setTranscribing(true);
+    try {
+      const form = new FormData();
+      form.append('file', sound, 'question');
+      const response = await fetch(TRANSCRIBE_PATH, { method: 'POST', body: form });
+      const body = await response.json().catch(() => null) as { text?: string; error?: string } | null;
+      if (!response.ok) { setNotice(body?.error ?? 'The recording could not be turned into text. Please type the question.'); return; }
+      const text = body?.text?.trim().slice(0, RADAR_LIMITS.question) ?? '';
+      if (!text) { setNotice('I could not make out a question. Please try again, or type it.'); return; }
+      void ask(text);
+    } catch {
+      setNotice('AI Radar could not be reached. Check the connection and try again.');
+    } finally {
+      setTranscribing(false);
     }
   }
 
@@ -149,8 +300,15 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
   const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(draft); }
   };
-  const restart = () => { abort.current?.abort(); setMessages([]); setBusy(false); input.current?.focus(); };
+  const stop = () => { abort.current?.abort(); stopVoice(); };
+  const restart = () => { abort.current?.abort(); stopVoice(); speeches.current.clear(); setMessages([]); setBusy(false); setNotice(null); input.current?.focus(); };
   const noop = () => {};
+  const mark = (message: Message): [number, number] | null => {
+    if (!settings.highlight || spoken?.id !== message.id || spoken.word < 0) return null;
+    const word = speechPlan(message.text).words[spoken.word];
+    return word ? [word.from, word.to] : null;
+  };
+  const active = busy || playing !== null;
 
   return <div className={s.layout} data-mode={settings.mode}>
     <section className={s.chat} aria-label="AI Radar chat">
@@ -163,8 +321,10 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
           <button type="button" className="icon-button" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-haspopup="true" aria-label="AI Radar settings" title="Settings">
             <Icon name="settings" size={16} /></button>
           {menu && <div className={s.menu} role="group" aria-label="Settings">
-            <label><input type="checkbox" checked={settings.speak} disabled onChange={() => change({ speak: !settings.speak })} />Speak the answers<small>Voice comes in the next version</small></label>
-            <label><input type="checkbox" checked={settings.highlight} onChange={() => change({ highlight: !settings.highlight })} />Highlight while speaking<small>In Tour and Grains</small></label>
+            <label><input type="checkbox" checked={speak} disabled={!voice} onChange={() => { change({ speak: !settings.speak }); if (settings.speak) stopVoice(); }} />Speak the answers
+              <small>{voice ? 'Read aloud by ElevenLabs' : 'The voice is not set up on this server'}</small></label>
+            <label><input type="checkbox" checked={settings.highlight} onChange={() => change({ highlight: !settings.highlight })} />Highlight while speaking
+              <small>The word being said; in Tour and Grains, also what it names</small></label>
             <span className={s.menuNote}>Kept in this browser</span>
           </div>}
         </div>
@@ -172,9 +332,9 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
           <Icon name="plus" size={16} /></button>
       </div>
 
-      <div className={s.messages} aria-live="polite">
+      <div className={s.messages} aria-live="polite" ref={box}>
         {!messages.length && <div className={s.welcome}>
-          <p>Ask about the Swiss IT job market in your language. I answer from the {data === 'demo' ? 'demo' : 'real'} job data on this site and show the charts behind each answer.</p>
+          <p>Ask about the Swiss IT job market in your language{voice ? ', typed or spoken' : ''}. I answer from the {data === 'demo' ? 'demo' : 'real'} job data on this site and show the charts behind each answer.</p>
           <div className={s.examples}>
             {EXAMPLES.map(example => <button type="button" key={example} className={s.example} onClick={() => void ask(example)}>{example}</button>)}
           </div>
@@ -183,7 +343,11 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
           ? <p key={message.id} className={s.question}>{message.text}</p>
           : <div key={message.id} className={s.answer} data-error={message.error || undefined}>
             {message.status && <p className={s.status}><i aria-hidden="true" />{message.status}</p>}
-            {(message.text || message.draft) && <RichText text={message.text || message.draft} />}
+            {(message.text || message.draft) && <RichText text={message.text || message.draft} mark={mark(message)} />}
+            {message.voice === 'waiting' && <p className={s.status}><i aria-hidden="true" />Preparing the voice…</p>}
+            {message.voice === 'ready' && <button type="button" className={s.listen} onClick={() => (playing === message.id ? stopVoice() : void play(message.id))}
+              aria-pressed={playing === message.id}><Icon name={playing === message.id ? 'stop' : 'speaker'} size={14} />{playing === message.id ? 'Stop' : 'Listen'}</button>}
+            {message.note && <p className={s.note}>{message.note}</p>}
             {message.figures.map(figure => <FigureCard key={figure.id} figure={figure} onFollow={noop} />)}
           </div>)}
         <div ref={end} />
@@ -192,12 +356,22 @@ export function RadarApp({ data, here }: { data: 'demo' | 'real'; here: Here | n
       <form className={s.ask} onSubmit={submit}>
         {here && useHere && <span className={s.here}>Here: {here.label}
           <button type="button" onClick={() => setUseHere(false)} aria-label="Ask without the filter of that page" title="Ask without this filter"><Icon name="close" size={12} /></button></span>}
+        {notice && <p className={s.notice} role="status">{notice}</p>}
         <div className={s.inputRow}>
           <textarea ref={input} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={keys} rows={2}
-            maxLength={RADAR_LIMITS.question} placeholder="Ask a question…" aria-label="Your question" />
-          <button type="submit" disabled={busy || !draft.trim()} aria-label="Ask" title="Ask"><Icon name="send" size={16} /></button>
+            maxLength={RADAR_LIMITS.question} aria-label="Your question"
+            placeholder={recording !== null ? `Listening… ${Math.max(0, RECORDING_SECONDS - seconds)} s left. Click the microphone when you are done.` : transcribing ? 'Writing down your question…' : 'Ask a question…'} />
+          {voice && <button type="button" className={s.mic} data-on={recording !== null || undefined} disabled={busy || transcribing}
+            onClick={() => (recording !== null ? stopRecording() : void startRecording())}
+            aria-label={recording !== null ? 'Stop recording and ask' : 'Ask by voice'} aria-pressed={recording !== null}
+            title={recording !== null ? 'Stop recording and ask' : 'Ask by voice (up to 30 seconds). ElevenLabs turns the recording into text.'}>
+            {recording !== null ? <span>{seconds}s</span> : <Icon name="mic" size={16} />}</button>}
+          {active
+            ? <button type="button" onClick={stop} aria-label="Stop" title="Stop the answer"><Icon name="stop" size={16} /></button>
+            : <button type="submit" disabled={!draft.trim() || recording !== null || transcribing} aria-label="Ask" title="Ask"><Icon name="send" size={16} /></button>}
         </div>
-        <p className={s.foot}>AI can be wrong: check the numbers in the charts and the links under each answer.</p>
+        <p className={s.foot}>AI can be wrong: check the numbers in the charts and the links under each answer.
+          {voice && ' Spoken questions are turned into text by ElevenLabs, which keeps them by its own rules.'}</p>
       </form>
     </section>
   </div>;

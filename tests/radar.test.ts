@@ -59,7 +59,7 @@ test('a request is checked before anything is spent', () => {
     history: [{ role: 'assistant', text: 'Hello' }, { role: 'user', text: 'A' }, { role: 'user', text: 'B' }, { role: 'assistant', text: 'C' }, { role: 'user', text: 'failed' }],
   });
   assert.deepEqual(parsed, {
-    question: 'Which canton?', page: '/',
+    question: 'Which canton?', page: '/', voice: false,
     history: [{ role: 'user', text: 'A\n\nB' }, { role: 'assistant', text: 'C' }],
   }, 'starts with a question, joins two in a row, drops an unanswered question and a foreign page');
   // The page AI Radar came from (?from=) is only ever a path on this site.
@@ -210,7 +210,7 @@ test('AI Radar answers from the tools on the demo data', async context => {
   const events: RadarEvent[] = [];
   const done = await askRadar({
     db, kind: 'demo', client: model, emit: event => events.push(event),
-    request: { question: 'Which roles hire beginners in Zürich?', history: [], page: '/?canton=BE' },
+    request: { question: 'Which roles hire beginners in Zürich?', history: [], page: '/?canton=BE', voice: false },
   });
   assert.equal(done.rounds, 3);
   assert.equal(done.calls, 10);
@@ -286,7 +286,7 @@ test('a question never runs on: the last round asks for an answer', async contex
   const model = scriptedModel([request => (request.toolChoice === 'none'
     ? { text: 'Enough.' } : { toolCalls: [call(`c${Math.random()}`, 'find_values', { kind: 'role', text: 'data' })] })]);
   const events: RadarEvent[] = [];
-  const done = await askRadar({ db, kind: 'demo', client: model, emit: event => events.push(event), request: { question: 'Loop?', history: [], page: '/' } });
+  const done = await askRadar({ db, kind: 'demo', client: model, emit: event => events.push(event), request: { question: 'Loop?', history: [], page: '/', voice: false } });
   assert.equal(done.rounds, RADAR_LIMITS.rounds + 1);
   assert.equal(model.requests.at(-1)?.toolChoice, 'none');
   assert.deepEqual(events.at(-1), { type: 'answer', text: 'Enough.' });

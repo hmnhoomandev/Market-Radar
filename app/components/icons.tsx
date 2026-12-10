@@ -33,6 +33,10 @@ const paths = {
   profile: 'M12 3l8.6 6.2-3.3 10.1H6.7L3.4 9.2zM12 3v9M3.4 9.2L12 12l8.6-2.8M6.7 19.3L12 12l5.3 7.3',
   map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
   building: 'M4 21V5l8-2v18M12 8h8v13M2 21h20M8 8h.01M8 12h.01M8 16h.01M16 12h.01M16 16h.01',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3M8 21h8',
+  stop: 'M7 7h10v10H7z',
+  play: 'M8 5v14l11-7z',
+  speaker: 'M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13',
 } as const;
 
 export type IconName = keyof typeof paths;

@@ -50,9 +50,40 @@ export function admitQuestion(limiter: QuestionLimiter, asker: { staff: boolean;
   return asker.staff ? 'ok' : limiter.take(asker.visitor, limits, now);
 }
 
-// One limiter per server process; kept on globalThis so that a reload in development does not reset it.
-const store = globalThis as typeof globalThis & { marketRadarLimiter?: QuestionLimiter };
+/**
+ * The characters spoken for guests per day (UTC), so one busy visitor cannot use up the ElevenLabs credits.
+ * Staff are not counted. In memory: a restart resets it.
+ */
+export class VoiceBudget {
+  private day = { key: '', used: 0 };
+
+  take(characters: number, limit: number, now = Date.now()) {
+    const dayKey = new Date(now).toISOString().slice(0, 10);
+    if (this.day.key !== dayKey) this.day = { key: dayKey, used: 0 };
+    if (this.day.used + characters > limit) return false;
+    this.day.used += characters;
+    return true;
+  }
+}
+/** Claude's default (docs/radar-plan.md E3): about 10 to 15 spoken answers a day for all guests together. */
+export const voiceDailyCharacters = () => setting('RADAR_VOICE_DAILY_CHARACTERS', 10_000);
+
+// One limiter each per server process; kept on globalThis so that a reload in development does not reset them.
+// Spoken questions have their own limiter, so a question asked by voice counts once against the questions (E4).
+const store = globalThis as typeof globalThis & { marketRadarLimiter?: QuestionLimiter; marketRadarRecordings?: QuestionLimiter; marketRadarVoice?: VoiceBudget };
 export const questionLimiter = () => (store.marketRadarLimiter ??= new QuestionLimiter());
+export const recordingLimiter = () => (store.marketRadarRecordings ??= new QuestionLimiter());
+export const voiceBudget = () => (store.marketRadarVoice ??= new VoiceBudget());
+
+/** Only this site's own pages may call AI Radar: a page elsewhere must not spend the questions of the day. */
+export function sameSite(request: Request) {
+  const origin = request.headers.get('origin');
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  if (!origin) return true;
+  try { return Boolean(host && new URL(origin).host === host); } catch { return false; }
+}
+/** The visitor a guest's limits are counted for. */
+export const visitorOf = (request: Request) => `guest:${request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local'}`;
 
 /**
  * A request as the panel sends it, checked: the question (1–600 characters), the last turns of the
@@ -60,7 +91,7 @@ export const questionLimiter = () => (store.marketRadarLimiter ??= new QuestionL
  */
 export function parseRadarRequest(body: unknown): RadarRequest | string {
   if (!body || typeof body !== 'object') return 'The request is not valid.';
-  const { question, history, page } = body as Record<string, unknown>;
+  const { question, history, page, voice } = body as Record<string, unknown>;
   if (typeof question !== 'string' || !question.trim()) return 'Ask a question.';
   if (question.trim().length > RADAR_LIMITS.question) return `A question can have at most ${RADAR_LIMITS.question} characters.`;
   if (history !== undefined && !Array.isArray(history)) return 'The request is not valid.';
@@ -70,7 +101,7 @@ export function parseRadarRequest(body: unknown): RadarRequest | string {
     if ((role !== 'user' && role !== 'assistant') || typeof text !== 'string') return 'The request is not valid.';
     if (text.trim()) turns.push({ role, text: text.trim().slice(0, RADAR_LIMITS.turn) });
   }
-  return { question: question.trim(), history: conversation(turns.slice(-RADAR_LIMITS.history)), page: safePage(page) };
+  return { question: question.trim(), history: conversation(turns.slice(-RADAR_LIMITS.history)), page: safePage(page), voice: voice === true };
 }
 
 /** A path of this site (never another site's address), or the Overview. */

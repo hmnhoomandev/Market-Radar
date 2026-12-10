@@ -6,6 +6,7 @@
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
 import { number, percent, shortMonth } from '../../lib/format';
+import { parseRich, type Run } from '../../lib/radar/speech';
 import type { Figure } from '../../lib/radar/types';
 import { Icon } from '../components/icons';
 import s from './radar.module.css';
@@ -13,22 +14,24 @@ import s from './radar.module.css';
 /** The Builder's four validated series colours, for a trend with several lines. */
 const LINES = ['#a52442', '#257de0', '#e0a100', '#00a888'];
 
-/** The answer's text: paragraphs, lists and **bold**; nothing else is interpreted. */
-export function RichText({ text }: { text: string }) {
-  const inline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
-    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? <b key={index}>{part.slice(2, -2)}</b> : <Fragment key={index}>{part}</Fragment>);
-  const blocks: ReactNode[] = [];
-  for (const [index, block] of text.split(/\n\s*\n/).entries()) {
-    const lines = block.split('\n').map(line => line.trim()).filter(Boolean);
-    const item = /^([-*•]|\d+[.)])\s+/;
-    if (lines.length && lines.every(line => item.test(line))) {
-      const Tag = /^\d/.test(lines[0]) ? 'ol' : 'ul';
-      blocks.push(<Tag key={index}>{lines.map((line, row) => <li key={row}>{inline(line.replace(item, ''))}</li>)}</Tag>);
-    } else {
-      blocks.push(<p key={index}>{lines.map((line, row) => <Fragment key={row}>{row > 0 && <br />}{inline(line.replace(/^#+\s*/, ''))}</Fragment>)}</p>);
-    }
-  }
-  return <div className={s.text}>{blocks}</div>;
+/** The answer's text: paragraphs, lists and **bold** (lib/radar/speech.ts); `mark` highlights the word being spoken. */
+export function RichText({ text, mark = null }: { text: string; mark?: [number, number] | null }) {
+  const runs = (line: Run[]) => line.map((run, index) => {
+    const body = marked(run, mark);
+    return run.bold ? <b key={index}>{body}</b> : <Fragment key={index}>{body}</Fragment>;
+  });
+  return <div className={s.text}>{parseRich(text).map((block, index) => {
+    if (block.kind === 'p') return <p key={index}>{block.lines.map((line, row) => <Fragment key={row}>{row > 0 && <br />}{runs(line)}</Fragment>)}</p>;
+    const Tag = block.kind;
+    return <Tag key={index}>{block.lines.map((line, row) => <li key={row}>{runs(line)}</li>)}</Tag>;
+  })}</div>;
+}
+
+/** A run with the part inside `mark` (offsets in the answer) wrapped in <mark>. */
+function marked(run: Run, mark: [number, number] | null): ReactNode {
+  if (!mark || mark[1] <= run.at || mark[0] >= run.at + run.text.length) return run.text;
+  const from = Math.max(0, mark[0] - run.at), to = Math.min(run.text.length, mark[1] - run.at);
+  return <>{run.text.slice(0, from)}<mark className={s.spoken}>{run.text.slice(from, to)}</mark>{run.text.slice(to)}</>;
 }
 
 export function FigureCard({ figure, onFollow }: { figure: Figure; onFollow: () => void }) {
