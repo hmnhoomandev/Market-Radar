@@ -1,0 +1,622 @@
+/* The Overview (docs/redesign-plan.md step 3). Panels, bars and the ⓘ come from app/style.css; this file holds the
+   filter bar, the key figures, the map, the monthly columns and the rising-or-falling lists. */
+
+.root {
+  display: grid;
+  gap: 16px;
+}
+.root > :global(.panel) {
+  margin: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.pair > :global(.panel) {
+  margin: 0;
+}
+
+/* ---------- Filter bar: one row, kept in view ---------- */
+.filterBar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  margin: -6px -14px 0;
+  padding: 8px 14px;
+  background: rgba(246, 247, 249, .9);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid transparent;
+}
+.filterRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.period label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.period select {
+  width: 124px;
+}
+.divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--line);
+}
+/* "+ Only": a short placeholder, so a narrower select than the other "+" ones. */
+select.only {
+  width: 96px;
+}
+.selection {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.selection b {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+a.selection {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  margin-right: -8px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+a.selection:hover {
+  background: var(--soft);
+  color: var(--accent-dark);
+}
+a.selection:hover b {
+  color: var(--accent-dark);
+}
+a.selection :global(.go) {
+  color: var(--accent);
+}
+
+/* ---------- Key figures ---------- */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.kpi {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  transition: border-color .15s, box-shadow .15s;
+}
+.kpi[data-link='true']:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-md);
+}
+.kpi[data-on='true'] {
+  border-color: var(--accent-line);
+  background: var(--soft);
+}
+.kpiLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.kpiLabel :global(.info) {
+  position: relative;
+  z-index: 1;
+}
+/* The label's link covers the whole card. */
+.kpiLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+.kpiRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.kpiRow strong {
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+.kpi small {
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.spark {
+  width: 84px;
+  height: 30px;
+  flex: none;
+}
+.spark polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The change against the period before: green up, red down, grey when it cannot be told. */
+.delta {
+  color: var(--faint);
+}
+.delta b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.delta[data-tone='share'][data-dir='up'] b,
+.up {
+  color: var(--up);
+}
+.delta[data-tone='share'][data-dir='down'] b {
+  color: var(--down);
+}
+.delta[data-tone='count'] b {
+  color: var(--ink-2);
+}
+.deltaNone {
+  color: var(--faint);
+  font-style: italic;
+}
+
+/* ---------- Insight cards ---------- */
+.insights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.insight {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.insight[data-selected='true'] {
+  border-color: var(--accent-line);
+  background: var(--soft);
+}
+.insightHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.insightHead h3 {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.insightMore {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.insightMore:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.insightIcon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.insightMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  max-width: 100%;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.015em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.insightMain[data-empty='true'] {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+a.insightMain:hover {
+  color: var(--accent-dark);
+}
+.insightGo {
+  flex: none;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity .15s, transform .15s;
+  color: var(--accent);
+}
+a.insightMain:hover .insightGo,
+a.insightMain:focus-visible .insightGo {
+  opacity: 1;
+  transform: none;
+}
+.insightDetail {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.insightDetail b {
+  color: var(--ink);
+}
+.insightNext {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.insightNext a {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.insightNext a:hover {
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.insightNext small {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+/* ---------- Map ---------- */
+.mapLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.map {
+  min-width: 0;
+}
+.mapFrame {
+  position: relative;
+}
+.mapSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.canton path {
+  stroke: var(--card);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  cursor: pointer;
+  transition: opacity .15s;
+}
+.canton[data-step='0'] path { fill: var(--map-0); }
+.canton[data-step='1'] path, .legend i[data-step='1'] { fill: var(--map-1); background: var(--map-1); }
+.canton[data-step='2'] path, .legend i[data-step='2'] { fill: var(--map-2); background: var(--map-2); }
+.canton[data-step='3'] path, .legend i[data-step='3'] { fill: var(--map-3); background: var(--map-3); }
+.canton[data-step='4'] path, .legend i[data-step='4'] { fill: var(--map-4); background: var(--map-4); }
+.canton[data-step='5'] path, .legend i[data-step='5'] { fill: var(--map-5); background: var(--map-5); }
+.legend i[data-step='0'] { background: var(--map-0); }
+.mapSvg[data-selection='true'] .canton[data-selected='false'] path {
+  opacity: .35;
+}
+.mapSvg[data-selection='true'] .canton[data-selected='false']:hover path {
+  opacity: .7;
+}
+.canton:focus-visible {
+  outline: none;
+}
+.canton:focus-visible path {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.lakes {
+  fill: #dfe7ef;
+  pointer-events: none;
+}
+.selectedOutline path {
+  fill: none;
+  stroke: var(--accent-deep);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.mapLabels text {
+  font-size: 11px;
+  font-weight: 650;
+  fill: #3b2a30;
+  text-anchor: middle;
+  dominant-baseline: central;
+  letter-spacing: .02em;
+  pointer-events: none;
+}
+.mapLabels .count {
+  font-size: 10px;
+  font-weight: 500;
+}
+.mapLabels .light {
+  fill: #fff;
+}
+.mapHover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mapHover path {
+  fill: none;
+  stroke: var(--accent-deep);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.mapTip {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 1px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  font-size: 12.5px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(14px, 14px);
+}
+.mapTip span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend i {
+  width: 14px;
+  height: 10px;
+  border-radius: 3px;
+}
+.legend .ramp {
+  gap: 2px;
+}
+.legendTitle {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* ---------- Demand per month ---------- */
+.change {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.change strong {
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+.change b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.change span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.columnsChart {
+  min-width: 0;
+}
+.columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+  height: 190px;
+  border-bottom: 1px solid var(--line-strong);
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--line-soft) calc(25% - 1px) 25%);
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+}
+.column b {
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity .12s;
+}
+.column[data-labelled='true'] b,
+.column:hover b,
+.column:focus-visible b {
+  opacity: 1;
+}
+.column i {
+  width: 100%;
+  max-width: 44px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--bar);
+  transition: background .12s;
+}
+.column:hover i {
+  background: var(--bar-hover);
+}
+.column[data-muted='true'] i {
+  background: var(--bar-muted);
+}
+.column[data-partial='true'] i {
+  background: repeating-linear-gradient(135deg, var(--bar-other) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 1.5px var(--bar-other);
+}
+.monthLabels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 6px;
+  font-size: 11.5px;
+  color: var(--faint);
+  text-align: center;
+}
+.monthLabels small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+/* ---------- Rising and falling ---------- */
+.trendGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+.trendGrid h3 {
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.trendList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1px;
+}
+.trendList a {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 30px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 7px;
+  transition: background .12s;
+}
+.trendList a:hover {
+  background: var(--hover);
+}
+.trendList b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.trendLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arrow {
+  font-size: 9px;
+  color: var(--down);
+}
+.arrow[data-up='true'] {
+  color: var(--up);
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 1180px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mapLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .pair, .insights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filterBar {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+  }
+  .selection {
+    margin-left: 0;
+  }
+  a.selection {
+    margin-left: -8px;
+  }
+  .divider {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .columns, .monthLabels {
+    gap: 4px;
+  }
+  .monthLabels {
+    font-size: 10px;
+  }
+  .column b {
+    font-size: 10px;
+  }
+  .trendGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

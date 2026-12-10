@@ -1,0 +1,23 @@
+# Well-known staffing and recruitment companies, matched against company names as whole words after
+# normalize(). The x28 recruitmentagency flag remains the main signal; this list is a backstop.
+name,note
+Adecco,
+Randstad,
+Manpower,
+Experis,ManpowerGroup IT brand
+Hays,
+Michael Page,
+Page Personnel,
+Robert Half,
+Robert Walters,
+Kelly Services,
+Gi Group,
+Coople,
+Universal-Job,
+Academic Work,
+Interiman,
+Careerplus,
+Persigo,
+Huxley,
+Spring Professional,Adecco Group brand
+Badenoch + Clark,

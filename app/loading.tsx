@@ -1,3 +1,12 @@
+/** While a page loads: grey placeholders in the shape of a page, so the layout does not jump (docs/redesign-plan.md step 6). */
 export default function Loading() {
-  return <main><p className="notice" role="status">Loading Market Radar…</p></main>;
+  return <main id="content" aria-busy="true">
+    <p className="sr-only" role="status">Loading Market Radar…</p>
+    <div className="skeleton" aria-hidden="true">
+      <i className="skeleton-title" />
+      <div className="skeleton-row">{Array.from({ length: 5 }, (_, index) => <i key={index} className="skeleton-card" />)}</div>
+      <i className="skeleton-panel" />
+      <div className="skeleton-pair"><i className="skeleton-panel" /><i className="skeleton-panel" /></div>
+    </div>
+  </main>;
 }

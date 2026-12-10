@@ -1,0 +1,412 @@
+// The ten dashboard metrics (docs/metrics.md §2). Each takes the shared filter, applies the own-dimension
+// rule (§1.3) and returns counts and shares over the universe of resolved values, never over raw x28 values.
+
+import type { Connection } from '../data/db';
+import { periodLabel } from '../format';
+import {
+  DEMAND_MONTHS, SOURCE_LABELS, TOP_COMBINATIONS, TOP_N, TREND_MIN_ITEM_JOBS, TREND_MIN_PERIOD_JOBS, TREND_MIN_Z, TREND_ROWS,
+} from './constants';
+import {
+  combinationKeySql, educationBuckets, educationBucketSql, experienceBuckets, experienceBucketSql, hardSkillRowsSql, jobsCte, monthSql,
+  Params, statedLanguagesSql, type Dimension, type EducationBucket, type ExperienceBucket, type Filter,
+} from './filter';
+
+export type Source = { source: string; asOf: string | null; label: string };
+export type MetricResult<T> = {
+  data: T;
+  /** Jobs in the panel's universe after its filter: the denominator of its shares. */
+  base: number;
+  source: Source;
+  /** Caveats for the panel footer. */
+  notes: string[];
+};
+
+/** A share from 0 to 1, or null when the base is 0. */
+export const share = (count: number, base: number) => (base > 0 ? count / base : null);
+
+/** Months as YYYY-MM. */
+const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+export function addMonths(month: string, delta: number) {
+  const index = monthIndex(month) + delta;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+}
+const monthsFrom = (from: string, to: string) => Array.from({ length: Math.max(0, monthIndex(to) - monthIndex(from) + 1) }, (_, index) => addMonths(from, index));
+
+/**
+ * The source and as-of date: the snapshot date of the latest successful ingest. A database holds one source,
+ * x28 in the real database and the generated postings in the demo database (lib/sources/demo).
+ */
+export async function metricSource(db: Connection): Promise<Source> {
+  const row = (await db.query<{ source: string; as_of: string | null }>(
+    "SELECT source, as_of FROM radar_pipeline_runs WHERE kind = 'ingest' AND status = 'ok' ORDER BY as_of DESC NULLS LAST, finished_at DESC LIMIT 1")).rows[0];
+  const source = row?.source ?? 'x28';
+  return { source, asOf: row?.as_of ?? null, label: SOURCE_LABELS[source] ?? source };
+}
+
+/**
+ * At most TOP_N rows by count, then label; catch-all rows ("Other IT", "Other professional skills", ...) come
+ * last and take no slot. Rows with a count of 0 are left out.
+ */
+export function rankRows<T extends { count: number; label: string }>(rows: T[], catchAll: (row: T) => boolean = () => false, limit = TOP_N) {
+  const order = (a: T, b: T) => b.count - a.count || a.label.localeCompare(b.label);
+  const present = rows.filter(row => row.count > 0);
+  return [...present.filter(row => !catchAll(row)).sort(order).slice(0, limit), ...present.filter(catchAll).sort(order)];
+}
+
+/** Runs `WITH j AS (filtered jobs) <body>`. */
+async function withJobs<T extends object>(db: Connection, filter: Filter, ignore: Dimension[], body: (params: Params) => string) {
+  const params = new Params();
+  const cte = jobsCte(filter, params, ignore);
+  return (await db.query<T>(`WITH ${cte} ${body(params)}`, params.values)).rows;
+}
+
+async function jobCount(db: Connection, filter: Filter, ignore: Dimension[]) {
+  return (await withJobs<{ n: number }>(db, filter, ignore, () => 'SELECT count(*)::int AS n FROM j'))[0].n;
+}
+
+const result = <T>(data: T, base: number, source: Source, notes: string[] = []): MetricResult<T> => ({ data, base, source, notes });
+
+// M1 -------------------------------------------------------------------------------------------------
+
+export type PostingsData = { total: number; entry: number; notEntry: number; unknown: number; entryShare: number | null; unknownShare: number | null };
+
+/**
+ * M1. `total` applies the whole filter; the entry-level counts use the filter without `entry`, so that the card
+ * keeps showing the entry-level share of the wider selection. The base is that wider selection.
+ */
+export async function postingsMetric(db: Connection, filter: Filter): Promise<MetricResult<PostingsData>> {
+  const [row] = await withJobs<{ base: number; entry: number; not_entry: number; unknown: number }>(db, filter, ['entry'], () => `
+    SELECT count(*)::int AS base, count(*) FILTER (WHERE is_entry_level IS TRUE)::int AS entry,
+      count(*) FILTER (WHERE is_entry_level IS FALSE)::int AS not_entry, count(*) FILTER (WHERE is_entry_level IS NULL)::int AS unknown
+    FROM j`);
+  const notes = filter.dropped.length ? [`Unknown filter values ignored: ${filter.dropped.join(', ')}`] : [];
+  return result({
+    total: filter.entry ? row.entry : row.base, entry: row.entry, notEntry: row.not_entry, unknown: row.unknown,
+    entryShare: share(row.entry, row.base), unknownShare: share(row.unknown, row.base),
+  }, row.base, await metricSource(db), notes);
+}
+
+// M2 -------------------------------------------------------------------------------------------------
+
+export type CantonsData = { cantons: { code: string; label: string; count: number; share: number | null }[]; unknown: number };
+
+/** M2. Every canton, also with count 0; a job counts once in each canton it lists, so shares can add up to more than 100%. */
+export async function cantonsMetric(db: Connection, filter: Filter): Promise<MetricResult<CantonsData>> {
+  const [totals] = await withJobs<{ base: number; unknown: number; multi: number }>(db, filter, ['canton'], () => `
+    SELECT count(*)::int AS base,
+      count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM radar_job_locations l WHERE l.job_id = j.id))::int AS unknown,
+      count(*) FILTER (WHERE 'multi_region' = ANY(j.quality_flags))::int AS multi
+    FROM j`);
+  const rows = await withJobs<{ code: string; label: string; count: number }>(db, filter, ['canton'], () => `
+    SELECT c.code, c.label, count(j.id)::int AS count
+    FROM radar_cantons c LEFT JOIN radar_job_locations l ON l.canton = c.code LEFT JOIN j ON j.id = l.job_id
+    GROUP BY c.code, c.label ORDER BY count(j.id) DESC, c.code`);
+  const notes: string[] = [];
+  if (totals.multi) notes.push(`${totals.multi} ${totals.multi === 1 ? 'job lists' : 'jobs list'} more than 3 cantons.`);
+  if (rows.reduce((sum, row) => sum + row.count, 0) + totals.unknown > totals.base) {
+    notes.push('Jobs in several cantons count in each of them, so the cantons add up to more than the total.');
+  }
+  if (rows.some(row => row.code === 'LI' && row.count)) notes.push('LI (Liechtenstein) is listed but has no shape on the Swiss map.');
+  return result({
+    cantons: rows.map(row => ({ ...row, share: share(row.count, totals.base) })), unknown: totals.unknown,
+  }, totals.base, await metricSource(db), notes);
+}
+
+// M3 -------------------------------------------------------------------------------------------------
+
+export type RoleRow = { id: string | null; label: string; count: number; share: number | null; entryShare: number | null };
+export type RolesData = { level: 'family' | 'occupation'; family: { id: string; label: string } | null; rows: RoleRow[] };
+
+/** M3. Role families; with exactly one family selected, the occupations within it. */
+export async function rolesMetric(db: Connection, filter: Filter): Promise<MetricResult<RolesData>> {
+  const source = await metricSource(db);
+  type Raw = { id: string | null; label: string; catch_all: boolean; count: number; entry: number };
+  const toRows = (raw: Raw[], base: number) => rankRows(raw, row => row.catch_all).map(row => ({
+    id: row.id, label: row.label, count: row.count, share: share(row.count, base), entryShare: share(row.entry, row.count),
+  }));
+  if (filter.role.length === 1) {
+    const family = (await db.query<{ id: string; label: string }>('SELECT id, label_en AS label FROM radar_role_family_catalog WHERE id = $1', [filter.role[0]])).rows[0];
+    const base = await jobCount(db, filter, ['occ']);
+    const raw = await withJobs<Raw>(db, filter, ['occ'], () => `
+      SELECT j.occupation_id AS id, coalesce(o.label_en, 'occupation not mapped') AS label, j.occupation_id IS NULL AS catch_all,
+        count(*)::int AS count, count(*) FILTER (WHERE j.is_entry_level IS TRUE)::int AS entry
+      FROM j LEFT JOIN radar_occupations o ON o.id = j.occupation_id GROUP BY j.occupation_id, o.label_en`);
+    return result({ level: 'occupation', family, rows: toRows(raw, base) }, base, source);
+  }
+  const base = await jobCount(db, filter, ['role', 'occ']);
+  const raw = await withJobs<Raw>(db, filter, ['role', 'occ'], () => `
+    SELECT f.id, f.label_en AS label, f.catch_all, count(*)::int AS count, count(*) FILTER (WHERE j.is_entry_level IS TRUE)::int AS entry
+    FROM j JOIN radar_role_family_catalog f ON f.id = j.role_family_id WHERE f.is_it GROUP BY f.id, f.label_en, f.catch_all`);
+  return result({ level: 'family', family: null, rows: toRows(raw, base) }, base, source);
+}
+
+// M4 -------------------------------------------------------------------------------------------------
+
+export const OTHER_PROFESSIONAL = 'tech:cat-other-professional';
+export type SkillRow = { id: string; label: string; count: number; share: number | null; required: number };
+export type HardSkillsData = { level: 'category' | 'skill' | 'tool'; parent: { id: string; label: string; parentId: string | null } | null; rows: SkillRow[] };
+
+/**
+ * M4. Categories; with exactly one hard skill selected, its children (a category's skills, a skill's tools),
+ * or its siblings when it has none, so that a selected tool stays in view.
+ */
+export async function hardSkillsMetric(db: Connection, filter: Filter): Promise<MetricResult<HardSkillsData>> {
+  type Node = { id: string; label: string; level: string | null; parent_id: string | null; children: number };
+  const node = async (id: string) => (await db.query<Node>(`
+    SELECT k.id, k.label_en AS label, k.level, k.parent_id,
+      (SELECT count(*)::int FROM radar_skills c WHERE c.parent_id = k.id AND c.kind = 'hard') AS children
+    FROM radar_skills k WHERE k.id = $1`, [id])).rows[0];
+  let parent: Node | undefined;
+  if (filter.skill.length === 1) {
+    const selected = await node(filter.skill[0]);
+    parent = selected?.children ? selected : selected?.parent_id ? await node(selected.parent_id) : undefined;
+  }
+  const level = !parent ? 'category' : parent.level === 'category' ? 'skill' : 'tool';
+  const ignore: Dimension[] = ['skill'];
+  const base = await jobCount(db, filter, ignore);
+  const raw = await withJobs<{ id: string; label: string; count: number; required: number }>(db, filter, ignore, params => `
+    SELECT k.id, k.label_en AS label, count(DISTINCT h.job_id)::int AS count,
+      count(DISTINCT h.job_id) FILTER (WHERE h.requirement = 'required')::int AS required
+    FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id
+    WHERE ${parent ? `k.parent_id = ${params.add(parent.id)}` : "k.level = 'category' AND k.parent_id IS NULL"}
+    GROUP BY k.id, k.label_en`);
+  const rows = rankRows(raw, row => row.id === OTHER_PROFESSIONAL).map(row => ({ ...row, share: share(row.count, base) }));
+  return result({ level, parent: parent ? { id: parent.id, label: parent.label, parentId: parent.parent_id } : null, rows }, base, await metricSource(db));
+}
+
+// M5 -------------------------------------------------------------------------------------------------
+
+export type SoftSkillsData = { rows: { id: string; label: string; count: number; share: number | null }[] };
+
+/** M5. A soft skill counts once per job, whatever its origins; no hierarchy, no inference. */
+export async function softSkillsMetric(db: Connection, filter: Filter): Promise<MetricResult<SoftSkillsData>> {
+  const base = await jobCount(db, filter, ['soft']);
+  const raw = await withJobs<{ id: string; label: string; count: number }>(db, filter, ['soft'], () => `
+    SELECT k.id, k.label_en AS label, count(DISTINCT s.job_id)::int AS count
+    FROM radar_job_skills s JOIN j ON j.id = s.job_id JOIN radar_skills k ON k.id = s.skill_id
+    WHERE k.kind = 'soft' AND s.origin <> 'inferred' GROUP BY k.id, k.label_en`);
+  return result({ rows: rankRows(raw).map(row => ({ ...row, share: share(row.count, base) })) }, base, await metricSource(db));
+}
+
+// M6 -------------------------------------------------------------------------------------------------
+
+export const germanLevelBuckets = ['A1-A2', 'B1', 'B2', 'C1-C2', 'unknown'] as const;
+export type LanguagesData = {
+  combinations: { key: string; label: string; count: number; share: number | null }[];
+  germanNotRequired: { count: number; base: number; share: number | null };
+  noneStated: number;
+  germanLevels: { level: typeof germanLevelBuckets[number]; count: number; share: number | null }[];
+};
+
+/**
+ * M6. Combinations of stated languages (required, or with unknown requirement); the 7 largest, then "Other
+ * combinations", then "no required language stated".
+ */
+export async function languagesMetric(db: Connection, filter: Filter): Promise<MetricResult<LanguagesData>> {
+  const ignore: Dimension[] = ['lang', 'langset'];
+  const keys = await withJobs<{ key: string; count: number }>(db, filter, ignore, () =>
+    `SELECT key, count(*)::int AS count FROM (SELECT ${combinationKeySql('j')} AS key FROM j) k GROUP BY key`);
+  const base = keys.reduce((sum, row) => sum + row.count, 0);
+  const labels = new Map((await db.query<{ code: string; label: string }>('SELECT code, label_en AS label FROM radar_languages')).rows.map(row => [row.code, row.label]));
+  const label = (key: string) => key.split('+').map(code => labels.get(code) ?? code).join(' + ');
+  const stated = keys.filter(row => row.key !== 'none')
+    .map(row => ({ key: row.key, label: label(row.key), count: row.count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  const noneStated = keys.find(row => row.key === 'none')?.count ?? 0;
+  const rest = stated.slice(TOP_COMBINATIONS).reduce((sum, row) => sum + row.count, 0);
+  const combinations = [
+    ...stated.slice(0, TOP_COMBINATIONS),
+    ...(rest ? [{ key: 'other', label: 'Other combinations', count: rest }] : []),
+    ...(noneStated ? [{ key: 'none', label: 'no required language stated', count: noneStated }] : []),
+  ].map(row => ({ ...row, share: share(row.count, base) }));
+  const statedJobs = base - noneStated;
+  const withoutGerman = stated.filter(row => !row.key.split('+').includes('de')).reduce((sum, row) => sum + row.count, 0);
+
+  const levels = await withJobs<{ level: typeof germanLevelBuckets[number]; count: number; from_x28: number }>(db, filter, ignore, () => `
+    SELECT CASE WHEN s.min_level IN ('A1','A2') THEN 'A1-A2' WHEN s.min_level IN ('B1','B2') THEN s.min_level
+                WHEN s.min_level IN ('C1','C2') THEN 'C1-C2' ELSE 'unknown' END AS level,
+      count(*)::int AS count,
+      count(*) FILTER (WHERE (SELECT l.origin FROM radar_job_languages l
+        WHERE l.job_id = s.job_id AND l.language = 'de' AND l.min_level IS NOT NULL
+        ORDER BY CASE l.origin WHEN 'manual' THEN 0 WHEN 'ai' THEN 1 ELSE 2 END LIMIT 1) = 'x28')::int AS from_x28
+    FROM (${statedLanguagesSql}) s JOIN j ON j.id = s.job_id WHERE s.language = 'de' GROUP BY 1`);
+  const germanJobs = levels.reduce((sum, row) => sum + row.count, 0);
+  const notes = levels.some(row => row.from_x28)
+    ? ['Some German levels come from x28 and are approximate (elementary = A2, good = B2, native = C2).'] : [];
+  return result({
+    combinations,
+    germanNotRequired: { count: withoutGerman, base: statedJobs, share: share(withoutGerman, statedJobs) },
+    noneStated,
+    germanLevels: germanLevelBuckets.map(level => {
+      const count = levels.find(row => row.level === level)?.count ?? 0;
+      return { level, count, share: share(count, germanJobs) };
+    }),
+  }, base, await metricSource(db), notes);
+}
+
+// M7 -------------------------------------------------------------------------------------------------
+
+export type EmployersData = { rows: { id: string; label: string; count: number; share: number | null; isAgency: boolean }[]; agencyShare: number | null };
+
+/** M7. Direct employers by default; the panel switch (`employers=all`) lists agency jobs too. */
+export async function employersMetric(db: Connection, filter: Filter): Promise<MetricResult<EmployersData>> {
+  const [totals] = await withJobs<{ base: number; agency: number }>(db, filter, ['company'], () =>
+    'SELECT count(*)::int AS base, count(*) FILTER (WHERE via_agency)::int AS agency FROM j');
+  const raw = await withJobs<{ id: string; label: string; count: number; is_agency: boolean }>(db, filter, ['company'], () => `
+    SELECT c.id, c.name AS label, count(*)::int AS count, bool_or(j.via_agency) OR c.is_agency AS is_agency
+    FROM j JOIN radar_companies c ON c.id = j.company_id
+    ${filter.employersWithAgencies ? '' : 'WHERE NOT j.via_agency'} GROUP BY c.id, c.name, c.is_agency`);
+  const notes = !filter.employersWithAgencies && totals.agency
+    ? [`Direct employers only: ${totals.agency} ${totals.agency === 1 ? 'job' : 'jobs'} posted through agencies ${totals.agency === 1 ? 'is' : 'are'} not listed.`] : [];
+  return result({
+    rows: rankRows(raw).map(row => ({ id: row.id, label: row.label, count: row.count, share: share(row.count, totals.base), isAgency: row.is_agency })),
+    agencyShare: share(totals.agency, totals.base),
+  }, totals.base, await metricSource(db), notes);
+}
+
+// M8 -------------------------------------------------------------------------------------------------
+
+export type Period = { from: string; to: string; count: number };
+export type DemandData = {
+  months: { month: string; count: number; partial: boolean }[];
+  earlier: number;
+  change: { period: Period; previous: Period; delta: number; pct: number | null } | null;
+};
+export const SNAPSHOT_CAVEAT = 'The file is a snapshot of postings online on the as-of date: older months hold only postings still online, '
+  + 'so the bars show the age of current postings, not demand over time.';
+
+/**
+ * M8. The 12 complete months before the as-of month (extended back to a selected start), the as-of month as a
+ * partial bar, and older jobs in one "earlier" bar. The change compares the selected period, or the last
+ * complete month, with the period of equal length just before it.
+ */
+export async function demandMetric(db: Connection, filter: Filter): Promise<MetricResult<DemandData>> {
+  const source = await metricSource(db);
+  const counts = await withJobs<{ month: string; count: number }>(db, filter, ['period'], () =>
+    `SELECT ${monthSql('j')} AS month, count(*)::int AS count FROM j GROUP BY 1`);
+  const base = counts.reduce((sum, row) => sum + row.count, 0);
+  if (!source.asOf) return result({ months: [], earlier: 0, change: null }, base, source, [SNAPSHOT_CAVEAT]);
+  const asOfMonth = source.asOf.slice(0, 7);
+  const lastComplete = addMonths(asOfMonth, -1);
+  let start = addMonths(asOfMonth, -DEMAND_MONTHS);
+  if (filter.from && filter.from < start) start = filter.from;
+  const n = (from: string, to: string) => counts.filter(row => row.month >= from && row.month <= to).reduce((sum, row) => sum + row.count, 0);
+  const months = monthsFrom(start, asOfMonth).map(month => ({ month, count: n(month, month), partial: month === asOfMonth }));
+  const earlier = counts.filter(row => row.month < start).reduce((sum, row) => sum + row.count, 0);
+
+  let from = lastComplete;
+  let to = lastComplete;
+  if (filter.from && filter.to) [from, to] = [filter.from, filter.to];
+  else if (filter.from) [from, to] = [filter.from, filter.from > lastComplete ? filter.from : lastComplete];
+  else if (filter.to) [from, to] = [filter.to, filter.to];
+  const length = monthIndex(to) - monthIndex(from) + 1;
+  const period = { from, to, count: n(from, to) };
+  const previous = { from: addMonths(from, -length), to: addMonths(from, -1), count: 0 };
+  previous.count = n(previous.from, previous.to);
+  const delta = period.count - previous.count;
+  return result({ months, earlier, change: { period, previous, delta, pct: previous.count ? delta / previous.count : null } }, base, source, [SNAPSHOT_CAVEAT]);
+}
+
+// M9 -------------------------------------------------------------------------------------------------
+
+export type TrendRow = { id: string; label: string; k0: number; k1: number; p0: number; p1: number; change: number; z: number };
+export type TrendsData = {
+  periods: { p0: { from: string; to: string }; p1: { from: string; to: string }; n0: number; n1: number };
+  roles: { rising: TrendRow[]; falling: TrendRow[] };
+  skills: { rising: TrendRow[]; falling: TrendRow[] };
+  status: 'ok' | 'base-too-small';
+};
+
+/** Two-proportion z-test of p1 against p0; null when both shares are 0 or 1. */
+export function zScore(k0: number, n0: number, k1: number, n1: number) {
+  const pooled = (k0 + k1) / (n0 + n1);
+  const spread = Math.sqrt(pooled * (1 - pooled) * (1 / n0 + 1 / n1));
+  return spread > 0 ? (k1 / n1 - k0 / n0) / spread : null;
+}
+
+/**
+ * M9. Role families and hard skills (skill level) whose share changed between P0 and P1, the last N complete
+ * months; shown only with enough jobs and a significant change.
+ */
+export async function trendsMetric(db: Connection, filter: Filter): Promise<MetricResult<TrendsData>> {
+  const source = await metricSource(db);
+  const months = filter.trendMonths;
+  const asOfMonth = (source.asOf ?? '1970-01-01').slice(0, 7);
+  const p1 = { from: addMonths(asOfMonth, -months), to: addMonths(asOfMonth, -1) };
+  const p0 = { from: addMonths(asOfMonth, -2 * months), to: addMonths(asOfMonth, -months - 1) };
+  const periodSql = (params: Params) => `p AS (SELECT j.*, CASE
+      WHEN ${monthSql('j')} BETWEEN ${params.add(p0.from)} AND ${params.add(p0.to)} THEN 0
+      WHEN ${monthSql('j')} BETWEEN ${params.add(p1.from)} AND ${params.add(p1.to)} THEN 1 END AS period FROM j)`;
+  const [sizes] = await withJobs<{ n0: number; n1: number }>(db, filter, ['period'], params => `, ${periodSql(params)}
+    SELECT count(*) FILTER (WHERE period = 0)::int AS n0, count(*) FILTER (WHERE period = 1)::int AS n1 FROM p`);
+  const { n0, n1 } = sizes;
+  const empty = { rising: [], falling: [] };
+  const notes = [SNAPSHOT_CAVEAT];
+  const data: TrendsData = { periods: { p0, p1, n0, n1 }, roles: empty, skills: empty, status: 'base-too-small' };
+  if (!source.asOf || n0 < TREND_MIN_PERIOD_JOBS || n1 < TREND_MIN_PERIOD_JOBS) {
+    const short = n0 < TREND_MIN_PERIOD_JOBS ? p0 : p1;
+    notes.unshift(`Not enough postings in ${periodLabel(short.from, short.to)} to compare (at least ${TREND_MIN_PERIOD_JOBS} per period).`);
+    return result(data, n0 + n1, source, notes);
+  }
+  type Raw = { id: string; label: string; k0: number; k1: number };
+  const roles = await withJobs<Raw>(db, filter, ['period'], params => `, ${periodSql(params)}
+    SELECT f.id, f.label_en AS label, count(*) FILTER (WHERE p.period = 0)::int AS k0, count(*) FILTER (WHERE p.period = 1)::int AS k1
+    FROM p JOIN radar_role_family_catalog f ON f.id = p.role_family_id WHERE p.period IS NOT NULL GROUP BY f.id, f.label_en`);
+  const skills = await withJobs<Raw>(db, filter, ['period'], params => `, ${periodSql(params)}
+    SELECT k.id, k.label_en AS label, count(DISTINCT h.job_id) FILTER (WHERE p.period = 0)::int AS k0,
+      count(DISTINCT h.job_id) FILTER (WHERE p.period = 1)::int AS k1
+    FROM p JOIN (${hardSkillRowsSql}) h ON h.job_id = p.id JOIN radar_skills k ON k.id = h.skill_id
+    WHERE k.level = 'skill' AND p.period IS NOT NULL GROUP BY k.id, k.label_en`);
+  const changes = (raw: Raw[]) => {
+    const rows = raw.flatMap(row => {
+      const z = zScore(row.k0, n0, row.k1, n1);
+      if (row.k0 + row.k1 < TREND_MIN_ITEM_JOBS || z === null || Math.abs(z) < TREND_MIN_Z) return [];
+      const [share0, share1] = [row.k0 / n0, row.k1 / n1];
+      return [{ ...row, p0: share0, p1: share1, change: share1 - share0, z }];
+    });
+    return {
+      rising: rows.filter(row => row.change > 0).sort((a, b) => b.change - a.change || a.label.localeCompare(b.label)).slice(0, TREND_ROWS),
+      falling: rows.filter(row => row.change < 0).sort((a, b) => a.change - b.change || a.label.localeCompare(b.label)).slice(0, TREND_ROWS),
+    };
+  };
+  return result({ ...data, roles: changes(roles), skills: changes(skills), status: 'ok' }, n0 + n1, source, notes);
+}
+
+// M10 ------------------------------------------------------------------------------------------------
+
+export type EntryBarrierData = {
+  experience: { bucket: ExperienceBucket; count: number; share: number | null }[];
+  education: { bucket: EducationBucket; count: number; share: number | null }[];
+};
+
+/** M10. Minimum experience and minimum accepted education, in buckets that each add up to the base. */
+export async function entryBarrierMetric(db: Connection, filter: Filter): Promise<MetricResult<EntryBarrierData>> {
+  const ignore: Dimension[] = ['exp', 'edu'];
+  const rows = await withJobs<{ experience: ExperienceBucket; education: EducationBucket; count: number }>(db, filter, ignore, () => `
+    SELECT experience, education, count(*)::int AS count
+    FROM (SELECT (${experienceBucketSql('j')}) AS experience, ${educationBucketSql('j')} AS education FROM j) b GROUP BY experience, education`);
+  const base = rows.reduce((sum, row) => sum + row.count, 0);
+  const sum = (match: (row: typeof rows[number]) => boolean) => rows.filter(match).reduce((total, row) => total + row.count, 0);
+  return result({
+    experience: experienceBuckets.map(bucket => ({ bucket, count: sum(row => row.experience === bucket), share: share(sum(row => row.experience === bucket), base) })),
+    education: educationBuckets.map(bucket => ({ bucket, count: sum(row => row.education === bucket), share: share(sum(row => row.education === bucket), base) })),
+  }, base, await metricSource(db));
+}
+
+// All ------------------------------------------------------------------------------------------------
+
+/** The ten panels of the Overview, one after another (PGlite serves one query at a time anyway). */
+export async function allMetrics(db: Connection, filter: Filter) {
+  return {
+    postings: await postingsMetric(db, filter),
+    cantons: await cantonsMetric(db, filter),
+    roles: await rolesMetric(db, filter),
+    hardSkills: await hardSkillsMetric(db, filter),
+    softSkills: await softSkillsMetric(db, filter),
+    languages: await languagesMetric(db, filter),
+    employers: await employersMetric(db, filter),
+    demand: await demandMetric(db, filter),
+    trends: await trendsMetric(db, filter),
+    entryBarrier: await entryBarrierMetric(db, filter),
+  };
+}

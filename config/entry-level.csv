@@ -1,0 +1,83 @@
+# Keywords for the entry-level rules (docs/data-model.md §4, step 4 of entry_level). Matched as whole words
+# after normalize(), so gender forms (/in, :in, (m/w/d)) and accents need no separate rows, but compounds do.
+# kind: entry or senior. where: title (the job title) or text (the PII-stripped posting text).
+# A senior keyword in the title wins over an entry keyword. The AI (step 6) is the main source; these rules
+# decide only when it has no answer.
+term,kind,where,lang
+junior,entry,title,
+jr,entry,title,
+entry level,entry,title,en
+graduate,entry,title,en
+graduates,entry,title,en
+trainee,entry,title,
+intern,entry,title,en
+internship,entry,title,en
+young professional,entry,title,en
+apprentice,entry,title,en
+Einsteiger,entry,title,de
+Berufseinsteiger,entry,title,de
+Berufseinsteigerin,entry,title,de
+Quereinsteiger,entry,title,de
+Quereinsteigerin,entry,title,de
+Absolvent,entry,title,de
+Absolventin,entry,title,de
+Hochschulabsolvent,entry,title,de
+Hochschulabsolventin,entry,title,de
+Praktikum,entry,title,de
+Praktikant,entry,title,de
+Praktikantin,entry,title,de
+Werkstudent,entry,title,de
+Werkstudentin,entry,title,de
+Lehrabgänger,entry,title,de
+Lehrabgängerin,entry,title,de
+Lernende,entry,title,de
+Lernender,entry,title,de
+Lehrstelle,entry,title,de
+stagiaire,entry,title,fr
+stage,entry,title,fr
+débutant,entry,title,fr
+débutante,entry,title,fr
+apprenti,entry,title,fr
+apprentie,entry,title,fr
+jeune diplômé,entry,title,fr
+jeune diplômée,entry,title,fr
+stagista,entry,title,it
+tirocinio,entry,title,it
+apprendista,entry,title,it
+neolaureato,entry,title,it
+neolaureata,entry,title,it
+senior,senior,title,
+sr,senior,title,
+lead,senior,title,en
+principal,senior,title,en
+head of,senior,title,en
+director,senior,title,en
+Leiter,senior,title,de
+Leiterin,senior,title,de
+Leitung,senior,title,de
+Teamleiter,senior,title,de
+Teamleiterin,senior,title,de
+Direktor,senior,title,de
+Direktorin,senior,title,de
+directeur,senior,title,fr
+directrice,senior,title,fr
+responsabile,senior,title,it
+Lehrabgänger,entry,text,de
+Lehrabgängerin,entry,text,de
+Lehrabgängerinnen,entry,text,de
+frisch ausgelernt,entry,text,de
+Berufseinsteiger willkommen,entry,text,de
+Berufseinsteigende willkommen,entry,text,de
+Quereinsteiger willkommen,entry,text,de
+Quereinsteigende willkommen,entry,text,de
+auch für Berufseinsteiger,entry,text,de
+ideal für Berufseinsteiger,entry,text,de
+keine Berufserfahrung erforderlich,entry,text,de
+recent graduates,entry,text,en
+recent graduate,entry,text,en
+no experience required,entry,text,en
+jeunes diplômés,entry,text,fr
+jeune diplômé,entry,text,fr
+débutants bienvenus,entry,text,fr
+débutant accepté,entry,text,fr
+neolaureati,entry,text,it

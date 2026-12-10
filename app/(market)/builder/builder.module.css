@@ -1,0 +1,705 @@
+/* The Builder (docs/redesign-plan.md step 4). Page-scoped; shared tokens and the panel, bar and segmented styles live in app/style.css. */
+
+/* Quick questions: chips, white until chosen. */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.quick > span {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--faint);
+  margin-inline-end: 2px;
+}
+.quick a {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow-xs);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.quick a:hover {
+  border-color: var(--line-strong);
+  background: var(--card-2);
+  color: var(--ink);
+}
+.quick a[aria-current='true'] {
+  background: var(--soft);
+  border-color: var(--accent-line);
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.results {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.results > :global(.panel) {
+  margin: 0;
+}
+.result :global(.panel-head) h2 {
+  font-size: 18px;
+  letter-spacing: -.018em;
+}
+/* The result panel is wide: cap the label column so the bars get the room. */
+.result :global(.bar-head),
+.result :global(.bar-row) {
+  grid-template-columns: minmax(140px, 290px) minmax(56px, 1fr) 42px 44px 16px;
+}
+.results :global(.table-scroll) {
+  margin-top: 0;
+}
+
+/* Controls: one card, numbered steps in neutral grey, the current choice tinted. */
+.controls {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.form {
+  display: grid;
+  gap: 18px;
+}
+.step {
+  display: grid;
+  gap: 7px;
+}
+.step > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.step > span i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card-2);
+  color: var(--muted);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 650;
+}
+.step small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--faint);
+}
+.step select {
+  width: 100%;
+  height: 36px;
+  font-size: 13.5px;
+}
+.views {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card-2);
+}
+.views a {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 8px 2px 7px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.views a svg {
+  color: var(--faint);
+}
+.views a:hover {
+  color: var(--ink);
+}
+.views a[aria-current='true'] {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .1), 0 0 0 1px var(--line);
+}
+.views a[aria-current='true'] svg {
+  color: var(--accent);
+}
+/* A view that needs another choice first (a split, or Canton) stays available but quieter. */
+.views a[data-unmet='true']:not([aria-current='true']) {
+  opacity: .55;
+}
+.showRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.wide a {
+  justify-content: center;
+}
+.filters {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 16px;
+}
+.filtersTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.filters .adders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.filters .adders select {
+  width: 100%;
+}
+.period {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 0;
+}
+.period label {
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.period select {
+  width: 100%;
+  height: 32px;
+  font-size: 12.5px;
+}
+.more {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+/* Grouped bars: one row per group, a thin bar per split value in the series colours. */
+.groups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.groups > li {
+  display: grid;
+  grid-template-columns: minmax(140px, 290px) minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.groups > li:last-child {
+  border-bottom: 0;
+}
+.groupLabel {
+  display: grid;
+  align-content: center;
+  overflow: hidden;
+  font-weight: 500;
+}
+.groupLabel small {
+  color: var(--faint);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.groupBars {
+  display: grid;
+  gap: 1px;
+}
+.groupBar {
+  display: grid;
+  grid-template-columns: minmax(40px, 1fr) 4.2em;
+  align-items: center;
+  gap: 10px;
+  min-height: 19px;
+  padding: 0 8px;
+  line-height: 19px;
+  border-radius: 6px;
+  transition: background .12s;
+}
+a.groupBar:hover,
+a.groupBar:focus-visible {
+  background: var(--hover);
+}
+a.groupBar:hover .track i {
+  filter: brightness(.88);
+}
+.track {
+  display: flex;
+  align-items: center;
+}
+.track i {
+  display: block;
+  height: 11px;
+  border-radius: 0 4px 4px 0;
+  transition: filter .12s;
+}
+.groupBar b {
+  text-align: end;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.legend i[data-line='true'] {
+  height: 3px;
+  width: 16px;
+  border-radius: 2px;
+}
+
+/* Heat map: the canton map's ramp, so "darker = more" reads the same on both pages. */
+/* Scrolls sideways only on small screens: on wide ones the tip must be free to rise above the first row. */
+.heatScroll {
+  overflow: visible;
+}
+.heat {
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-size: 12.5px;
+  min-width: 100%;
+}
+.heat th,
+.heat td {
+  border: 0;
+}
+.heat th {
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.heat thead th {
+  font-size: 11.5px;
+  text-align: center;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px 5px;
+  vertical-align: bottom;
+}
+.heat tbody th {
+  text-align: start;
+  padding: 0 12px 0 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  color: var(--ink);
+}
+.heat td {
+  padding: 0;
+  min-width: 54px;
+}
+.cell,
+.cell:hover {
+  position: relative;
+  display: block;
+  text-decoration: none !important;
+}
+.cell > span[data-step] {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  transition: opacity .15s, transform .15s, box-shadow .15s;
+}
+.cell > span[data-step='0'], .scale i[data-step='0'] { background: var(--map-0); color: var(--faint); font-weight: 400; }
+.cell > span[data-step='1'], .scale i[data-step='1'] { background: var(--map-1); }
+.cell > span[data-step='2'], .scale i[data-step='2'] { background: var(--map-2); }
+.cell > span[data-step='3'], .scale i[data-step='3'] { background: var(--map-3); color: #fff; }
+.cell > span[data-step='4'], .scale i[data-step='4'] { background: var(--map-4); color: #fff; }
+.cell > span[data-step='5'], .scale i[data-step='5'] { background: var(--map-5); color: #fff; }
+/* Hovering a cell lifts it and fades the others, as on the canton map. */
+.heat:has(a.cell:hover) .cell:not(:hover) > span[data-step] {
+  opacity: .5;
+}
+.heat a.cell:hover > span[data-step],
+.heat a.cell:focus-visible > span[data-step] {
+  opacity: 1;
+  transform: scale(1.06);
+  box-shadow: var(--shadow-md);
+}
+.heat a.cell:focus-visible {
+  outline: none;
+}
+.heat a.cell:focus-visible > span[data-step] {
+  box-shadow: var(--shadow-md), var(--focus-ring);
+}
+.tip {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 260px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: start;
+  pointer-events: none;
+}
+.tip b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+.tip em {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  color: var(--accent);
+  font-weight: 500;
+}
+.cell:hover .tip,
+.cell:focus-visible .tip {
+  display: block;
+  animation: tip-in .14s ease-out;
+}
+.scale {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.scale b {
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-inline-end: 4px;
+}
+.scale i {
+  width: 16px;
+  height: 10px;
+  border-radius: 3px;
+}
+.ramp {
+  display: inline-flex;
+  gap: 2px;
+  margin-inline-start: 6px;
+}
+
+/* Trend: lines, a guide and a tip per month on hover. */
+.trend {
+  margin: 0;
+}
+.trend svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.grid {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+.axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.tick {
+  fill: var(--faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.endLabel {
+  fill: var(--ink-2);
+  font-size: 12px;
+}
+.guide {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.col .guide,
+.col circle,
+.colTip {
+  opacity: 0;
+  transition: opacity .12s;
+}
+.col:hover .guide,
+.col:hover circle,
+.col:hover .colTip {
+  opacity: 1;
+}
+.colTip {
+  pointer-events: none;
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+.colTip > rect {
+  fill: var(--card);
+  stroke: var(--line);
+  filter: drop-shadow(0 8px 14px rgba(16, 24, 40, .14));
+}
+.colTipTitle {
+  fill: var(--ink);
+  font-weight: 650;
+}
+.colTipValue {
+  fill: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Table: the whole row opens its jobs; the arrow shows on hover. */
+.table {
+  width: 100%;
+  font-size: 13px;
+}
+.table tbody tr {
+  position: relative;
+  transition: background .12s;
+}
+.table tbody tr[data-link='true']:hover,
+.table tbody tr[data-link='true']:focus-within {
+  background: var(--hover);
+}
+.table td,
+.table th {
+  vertical-align: middle;
+}
+.rowLink {
+  color: inherit !important;
+}
+.rowLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.rowLink:hover {
+  text-decoration: none !important;
+}
+.rowLink:focus-visible {
+  outline: none;
+}
+.table tbody tr:has(.rowLink:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.go {
+  width: 28px;
+  color: var(--accent);
+}
+.go svg {
+  display: block;
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity .12s, transform .12s;
+}
+.table tbody tr:hover .go svg,
+.table tbody tr:focus-within .go svg {
+  opacity: 1;
+  transform: none;
+}
+.num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.nowrap {
+  white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .heatScroll {
+    overflow-x: auto;
+  }
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .controls {
+    position: static;
+  }
+}
+@media (max-width: 560px) {
+  .groups > li {
+    grid-template-columns: 1fr;
+  }
+  .heat tbody th {
+    max-width: 128px;
+    padding-inline-end: 6px;
+  }
+  /* The trend keeps a readable size and scrolls sideways inside its card. */
+  .trend {
+    overflow-x: auto;
+  }
+  .trend svg {
+    min-width: 640px;
+  }
+  .result :global(.bar-head),
+  .result :global(.bar-row) {
+    grid-template-columns: minmax(0, 1fr) 40px 40px;
+  }
+}
+
+/* 100% bars: each row's mix of the split, with a 2px gap between segments. */
+.stacks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.stacks > li {
+  display: grid;
+  grid-template-columns: minmax(140px, 290px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.stacks > li:last-child {
+  border-bottom: 0;
+}
+.stack {
+  display: flex;
+  height: 24px;
+  gap: 2px;
+}
+.segmentSlot {
+  display: block;
+  min-width: 2px;
+}
+.segment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.segment i {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  transition: filter .12s;
+}
+.stack .segmentSlot:first-child .segment i {
+  border-radius: 4px 3px 3px 4px;
+}
+.stack .segmentSlot:last-child .segment i {
+  border-radius: 3px 4px 4px 3px;
+}
+a.segment:hover i {
+  filter: brightness(.88);
+}
+.segment b {
+  position: relative;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.segment b[data-dark='true'] {
+  color: #0b0b0b;
+}
+
+/* Profile (radar): rings and spokes recessive, the shapes in the series colours. */
+.profile {
+  margin: 0;
+}
+.profile svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.ring {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.spoke {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.axisLabel {
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+.dot {
+  cursor: help;
+}
+.dot:hover {
+  r: 6;
+}
+.mapView {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.ringNote {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--faint);
+}

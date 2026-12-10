@@ -1,0 +1,246 @@
+/* People & policy: published statistics and rule changes side by side, then the editors' review list. */
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.card {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card-2);
+}
+.card h3 {
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.card p {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.card footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.card footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.value {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.value strong {
+  color: var(--ink);
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.card .population {
+  color: var(--muted);
+}
+.card .when {
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.note {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+/* Editorial review ----------------------------------------------------------------------------------------- */
+
+.add {
+  margin: 0 0 6px;
+}
+.add > summary,
+.manage summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+}
+.add > summary::-webkit-details-marker,
+.manage summary::-webkit-details-marker {
+  display: none;
+}
+.add > summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.add[open] > summary {
+  margin-bottom: 4px;
+}
+.queue {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.entry {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.entryHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.entryHead b {
+  font-weight: 600;
+}
+.status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--demo-line);
+  background: var(--demo-bg);
+  color: var(--demo-ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.entry[data-status='published'] .status {
+  border-color: var(--real-line);
+  background: var(--real-bg);
+  color: var(--real-ink);
+}
+.entry[data-status='archived'] .status {
+  border-color: var(--line);
+  background: var(--card-2);
+  color: var(--faint);
+}
+.meta {
+  color: var(--faint);
+  font-size: 12.5px;
+}
+.publish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--card-2);
+  font-size: 13px;
+}
+.draft {
+  flex-basis: 100%;
+  color: var(--ink-2);
+}
+.draft .value strong {
+  font-size: 15px;
+}
+.manage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 12.5px;
+}
+.manage details {
+  margin: 0;
+}
+.manage details[open] {
+  flex-basis: 100%;
+}
+.manage summary {
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+.manage summary:hover {
+  color: var(--ink);
+}
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* The record form ------------------------------------------------------------------------------------------ */
+
+.recordForm {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.fields label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.fields input,
+.fields select,
+.fields textarea {
+  width: 100%;
+  font-weight: 400;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink-2);
+}
+.check input {
+  margin-top: 3px;
+  flex: none;
+}
+.formRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.hint {
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

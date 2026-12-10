@@ -1,0 +1,564 @@
+/* Jobs: the list of postings beside the selected one, and the posting page (docs/redesign-plan.md step 5). */
+
+/* Filter chips ---------------------------------------------------------------------------------------- */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+/* List and detail side by side ----------------------------------------------------------------------- */
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 16px;
+  align-items: start;
+}
+.list,
+.detail {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.list {
+  overflow: hidden;
+}
+.listHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.listHead > b {
+  margin-right: auto;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.listHead > b span {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--faint);
+}
+.listHead form {
+  margin: 0;
+}
+.listHead select {
+  height: 32px;
+  font-size: 12.5px;
+}
+.listHead .button {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+.jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-soft);
+  transition: background .12s;
+}
+.job:hover {
+  background: var(--hover);
+}
+.job[aria-current='true'] {
+  background: var(--soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.title {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.job[aria-current='true'] .title {
+  color: var(--accent-deep);
+}
+.date {
+  font-size: 12px;
+  color: var(--faint);
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.meta {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.tags {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+/* Neutral chips; a coloured dot only where the status matters to the reader. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.job[aria-current='true'] .tag {
+  border-color: var(--accent-line);
+}
+.tag i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.tag[data-kind='entry'] i {
+  background: var(--up);
+}
+.tag[data-kind='stale'] i {
+  background: var(--demo-dot);
+}
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  font-size: 12.5px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.pager nav {
+  display: flex;
+  gap: 6px;
+}
+.pager :is(a, span[aria-disabled]) {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+.pager span[aria-disabled] {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  color: var(--line-strong);
+}
+.back {
+  display: none;
+}
+
+/* One posting ------------------------------------------------------------------------------------------ */
+
+.detail {
+  padding: 20px 22px;
+}
+.split .detail {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.detailHead {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.detailHead h2 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -.018em;
+  font-weight: 700;
+}
+.detailHead > :global(.info) {
+  margin-top: 5px;
+}
+.detailTools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.detailTools .button {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+/* "Show quotes": a small switch, no script needed. */
+.quoteSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.quoteSwitch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.quoteSwitch > span {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background .15s;
+}
+.quoteSwitch > span::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .2);
+  transition: transform .15s;
+}
+.quoteSwitch input:checked + span {
+  background: var(--accent);
+}
+.quoteSwitch input:checked + span::after {
+  transform: translateX(12px);
+}
+.quoteSwitch input:focus-visible + span {
+  box-shadow: var(--focus-ring);
+}
+.who {
+  color: var(--muted);
+  margin: 6px 0 14px;
+  font-size: 13px;
+}
+.who a {
+  color: var(--accent);
+  font-weight: 600;
+}
+.who a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.excluded {
+  margin-bottom: 14px;
+}
+.flags {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.flags li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.flags li::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  transform: translateY(-1px);
+}
+.flags li[data-flag='stale']::before {
+  background: var(--demo-dot);
+}
+.facts {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr);
+  margin: 0;
+  border-top: 1px solid var(--line-soft);
+}
+.facts > dt,
+.facts > dd {
+  margin: 0;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+.facts > dt {
+  color: var(--muted);
+  padding-right: 10px;
+}
+.facts > dd {
+  position: relative;
+  color: var(--ink);
+}
+.facts b {
+  font-weight: 600;
+}
+.unknown {
+  color: var(--faint);
+}
+
+/* Origin labels: small and neutral; the tip below the value holds the quote. */
+.origin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  margin-left: 7px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--card-2);
+  color: var(--faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: 1px;
+  cursor: help;
+  transition: border-color .15s, color .15s;
+}
+.origin:hover,
+.origin:focus-visible {
+  border-color: var(--line-strong);
+  color: var(--ink-2);
+  outline: none;
+}
+.origin[data-differs='true']::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--demo-dot);
+}
+.originTip,
+.chipTip {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  max-width: 420px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  cursor: auto;
+}
+.originTip {
+  top: calc(100% - 4px);
+}
+.originTip q,
+.chipTip q {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-style: italic;
+}
+.originTip > span,
+.chipTip > span {
+  display: block;
+}
+.differs {
+  margin-top: 4px;
+  color: var(--demo-ink);
+}
+.origin:hover .originTip,
+.origin:focus-visible .originTip,
+.chip:hover .chipTip,
+.chip:focus-visible .chipTip {
+  display: block;
+  animation: tip-in .14s ease-out;
+}
+.unfolded {
+  display: none;
+}
+.detail:has(.quoteSwitch input:checked) .unfolded {
+  display: block;
+}
+.quote,
+.note {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.quote {
+  font-style: italic;
+  border-left: 2px solid var(--line-strong);
+  padding-left: 8px;
+}
+.note {
+  color: var(--demo-ink);
+}
+
+.detail h3 {
+  margin: 18px 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--faint);
+}
+.chips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  cursor: default;
+  transition: border-color .15s, background .15s;
+}
+.chip:hover,
+.chip:focus-visible {
+  border-color: var(--line-strong);
+  background: var(--card-2);
+  outline: none;
+}
+.chip[data-required='true'] {
+  color: var(--ink);
+  font-weight: 500;
+}
+.chip > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.chipTip {
+  top: calc(100% + 6px);
+  right: 0;
+  max-width: none;
+}
+.implied {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+/* The posting page: one column, a back link above. */
+.page {
+  max-width: 860px;
+}
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.crumb:hover {
+  color: var(--accent-dark);
+}
+
+@media (max-width: 1000px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split .detail {
+    position: static;
+    max-height: none;
+  }
+  /* One column: the list, or the posting someone opened, with a way back. */
+  .split[data-picked='false'] .detail,
+  .split[data-picked='true'] .list {
+    display: none;
+  }
+  .split[data-picked='true'] .back {
+    display: inline-block;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+}
+@media (max-width: 560px) {
+  .detail {
+    padding: 16px;
+  }
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .facts > dt {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .detailTools {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* The posting text, with the quotes behind the values marked (docs/insights-plan.md I9). */
+.text {
+  scroll-margin-top: 16px;
+}
+.text h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.textBody {
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--card-2);
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.textBody mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--soft);
+  box-shadow: inset 0 -1.5px 0 var(--accent-line);
+  color: var(--ink);
+  cursor: help;
+  transition: background .15s;
+}
+.textBody mark:hover {
+  background: var(--accent-line);
+}

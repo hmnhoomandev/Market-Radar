@@ -1,6 +1,6 @@
 import { buffer } from 'node:stream/consumers';
-import { closeDatabase } from '../lib/db';
-import { disableStaff, setStaff } from '../lib/staff';
+import { closeDatabase } from '../lib/data/db';
+import { disableStaff, setStaff } from '../lib/auth/staff';
 
 async function main() {
   const [command,email,role] = process.argv.slice(2);

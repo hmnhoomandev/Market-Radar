@@ -1,0 +1,8 @@
+# Common European Framework of Reference for Languages.
+code,rank,label_en
+A1,1,Beginner
+A2,2,Elementary
+B1,3,Intermediate
+B2,4,Upper intermediate
+C1,5,Advanced
+C2,6,Proficient

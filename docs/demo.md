@@ -1,0 +1,80 @@
+# Market Radar: demo script
+
+About 17 minutes, on a local copy. The story: the same pages work for everyone; guests see invented data, staff see the real x28 sample, and every number opens the postings behind it.
+
+Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) and from the x28 test sample (357 postings, as of 1 Dec 2026).
+
+## Before the demo
+
+- `.env.local` has `LOCAL_DATABASE=1`, an `EDITOR_PASSWORD` and a `SESSION_SECRET`. The pages use stored AI answers; only AI Radar needs `OPENROUTER_API_KEY` (without it, its button does not appear).
+- Stop any other `next dev` or pipeline command: the local database serves one process at a time.
+- Run `npm run dev`. Open http://localhost:3000 in a private window (the guest) and in a normal window where you sign in at `/signin` with the editor password and an empty e-mail (staff).
+- Optional: `npm run demo` rebuilds the demo data to the same 900 postings.
+
+## 1. The guest sees demo data (3 min)
+
+- The badge at the top right: **Demo data**, with a link to sign in; hover it for what that means. Every market page has it.
+- **Overview**: four key figures with their change against the three months before: 900 IT jobs, 36 employers hiring directly, 28% open to beginners (256 jobs), 11% for our learners (103 jobs: open to beginners and no German above B1). Changes in counts stay grey (the ⓘ says why); changes in shares are green or red.
+- Three cards answer the team's questions: **What to learn** (SQL, in 27% of 256 beginner jobs), **Rising skill** (Machine learning & AI, +6.6 points) and **Who hires beginners** (Lavaux Numérique SA, 15 of 164). **Compare** opens the same question in the Builder.
+- Then the canton map and panels titled as questions, among them **Which technologies?** with programming languages and tools. Explanations sit behind the ⓘ by each title; under each chart there is only its source line.
+- Hover a canton for its jobs and share, then click **ZH**: the whole page filters (274 jobs) and the other cantons fade. Pick **Open to beginners** in **+ Only** (with For our learners, Direct employers only and Hide stale postings), or a role family from **+ Role family**. Each filter appears as a chip; ✕ removes it. The count at the end of the filter row (**274 jobs →**) opens the same selection as a list.
+
+## 2. From a number to the postings (3 min)
+
+- **Builder** → quick question **Which roles, in which canton?**: a heat map in the map's colours. Hover **Software Developer × Zürich** (40 jobs, 30% of the role family's jobs) and click it: the job list shows exactly 40 jobs.
+- **How does demand per role change?**: the 4 largest role families per month. Hover a month for every line's value; the table below holds the same numbers, and each of its rows opens its jobs.
+- **Skill profile of each role**: a radar chart of skill areas for up to four role families. **Where are the jobs for our learners?**: the same map, for the 103 jobs our learners can reach.
+- **CSV** and **Copy link**: the link holds the whole question, so it can be shared.
+
+## 3. Ask AI Radar (2 min)
+
+- As the guest, click **AI Radar** at the bottom right, then the example **What should a beginner learn to get a data job?** The panel says what it is looking at, then answers: SQL in 74% of 46 beginner data jobs, Python 54%, Power BI 35% (the wording varies; the numbers come from the data).
+- Under the answer are the figures it used, each with its selection, source and base, and **Open in Builder** / **Show jobs** to check them.
+- Follow up in another language: **А в Цюрихе?** It keeps the question and answers in Russian for Zürich, with counts instead of shares because the base is small.
+- Ask **How much does a junior developer earn?**: there are no salaries in the data, and it says so instead of guessing.
+- Say clearly: a question costs about $0.002 and takes 3–7 seconds; guests get answers from the demo data, staff from the real data.
+
+## 4. One posting, and where each value comes from (2 min)
+
+- In **Jobs**, the selected posting stays beside the list while it scrolls. Each value carries one small origin label (**AI**, **x28**, **x28 + AI**, **Rule**); hover it for the words in the posting that back it, or switch on **Show quotes** to see them all. A dot marks required skills and languages; hover one for its quote.
+- **Also counted under … broader skills** (ⓘ) names the broader skills a tool implies (Docker → Containers & orchestration), which is why a job counts in a category.
+- **Read the text ↓** opens the posting text with the quotes marked; hover a mark for the value it backs. x28 gives tag phrases rather than quotes, so on real postings about half of the x28 values find their words in the text.
+
+## 5. A brief for coaches (1 min)
+
+- **Brief** in the menu: one sheet about the last complete month. For the demo data, November 2026: 121 new IT postings (+10% against October; the count is grey for the same snapshot reason), 29 employers hiring directly, 23% open to beginners, 10% for our learners; then the roles and technologies asked most (SQL in 36%), what the 28 beginner postings ask for, the employers that hire beginners directly and the skills on the rise.
+- Pick another month or add **+ Canton**: the whole sheet follows, as on the Overview.
+- **Print** prints the sheet alone on one A4 page; **Copy as text** gives the same numbers as plain text with the link, ready for a message to learners or colleagues.
+
+## 6. Staff see the real market (2 min)
+
+- Switch to the signed-in window: the badge turns green, **Real data · x28 sample · 286 jobs**, as of 1 Dec 2026. The pages and charts are the same.
+- Open a posting: staff also get **Open original ↗**. Look for a value where x28 and the AI disagree: its label carries an amber dot, and the tip says what x28 said and that the AI's reading is used.
+- Say clearly: the x28 file is a test sample (200 junior-filtered and 157 general postings), so its shares describe the sample, not the Swiss market.
+
+## 7. The team's own pages (2 min)
+
+- On the Overview, filter **ZH** and **Open to beginners**, then **Save** at the top right: the name is suggested from the filter. **Team → Saved reports** lists it for every signed-in colleague; it opens with today's data, and the author or an editor can rename or delete it.
+- **Team → People & policy**: official statistics and rule changes next to the market, each with its admin.ch source. As an editor, **Add the SEM starter drafts** brings back Human's two records as drafts in review: people with protection status S at the end of 2025 (71,762) and the Federal Council's extension of status S to 4 March 2028.
+- To publish one, open its source, compare every detail, tick the check and click **Publish**; it then shows for all staff with who checked it and when. A statistic needs its population and a disclosure check, and counts under 5 people show as suppressed.
+- Say clearly: the two SEM records are drafts nobody has checked yet in this app; check them against SEM before publishing.
+
+## 8. How far to trust it (2 min)
+
+- **Quality** opens with five numbers: 357 loaded, 286 counted (the ⓘ: 62 not IT, 9 duplicates), 81% of x28 tag uses mapped to ESCO or our catalogue, AI right on 90% of 120 checked values (x28: 67% on the 3 fields it gives), 173 open issues. Each section below opens on a click.
+- Say clearly: Claude did the spot check on the user's behalf, so these accuracy figures are a first reading, not an independent check.
+- Open **Open issues** → **Latest issues**: each links to its posting, including jobs the AI moved out of IT, which show why they are not counted.
+- **Check postings** leads to the spot check, where people label 20 postings to measure the AI and x28.
+
+## 9. Next (1 min)
+
+- Next (`docs/insights-plan.md`): voice for AI Radar (phase D). Parked: e-mail digests (they need an e-mail provider and a scheduler) and file intake with OCR and transcription.
+- The new data source becomes a second adapter in `lib/sources/`, beside x28 and the demo.
+- Open questions for x28: history, seniority for all postings, and the licence terms for AI processing and display (`docs/mvp-plan.md` §12).
+- Open questions for Human are in `docs/changes-from-main.md`.
+
+## If something goes wrong
+
+- "Demo data unavailable" for guests: stop the server, run `npm run demo`, start the server again.
+- "Storage unavailable" for staff: check `LOCAL_DATABASE=1` in `.env.local`.
+- A page hangs on start: another process holds the local database. Stop it and restart `npm run dev`.

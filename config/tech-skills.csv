@@ -1,0 +1,373 @@
+# Our technology catalogue (docs/data-model.md §2): category → skill → tool. Ids get the prefix tech: on load.
+# parent: a skill's category or a tool's skill. aliases: other spellings in any language, separated by |.
+# esco_uri: the ESCO skill this entry covers; that ESCO skill then points here (canonical_id).
+# Inference only goes upwards (tool ⇒ skill ⇒ category); cross-links are in skill-implications.csv.
+id,level,parent,label_en,label_de,aliases,esco_uri
+cat-programming,category,,Programming languages,Programmiersprachen,programming|Programmierung|programmation|programmazione,
+python,skill,cat-programming,Python,Python,Python 3|Python3|Python programming,http://data.europa.eu/esco/skill/ccd0a1d9-afda-43d9-b901-96344886e14d
+java,skill,cat-programming,Java,Java,Java SE|Java EE|JEE|Jakarta EE|J2EE,http://data.europa.eu/esco/skill/19a8293b-8e95-4de3-983f-77484079c389
+csharp,skill,cat-programming,C#,C#,C Sharp|CSharp|C#.NET,http://data.europa.eu/esco/skill/4c016b68-4116-468c-9dc6-42710c239e4a
+dotnet,skill,cat-programming,.NET,.NET,dotnet|.NET Core|.NET Framework|.NET-Entwicklung|.NET entwickeln|NET Core,
+javascript,skill,cat-programming,JavaScript,JavaScript,JS|ECMAScript|ES6,http://data.europa.eu/esco/skill/3cd569a2-4f88-4c1e-9995-8dce8c5e51a7
+typescript,skill,cat-programming,TypeScript,TypeScript,TS,http://data.europa.eu/esco/skill/867137fb-ff1b-4ca3-99f3-cb6969aa2c68
+c-cpp,skill,cat-programming,C/C++,C/C++,C und C++|C and C++,
+php,skill,cat-programming,PHP,PHP,,http://data.europa.eu/esco/skill/4350c38d-0fe9-4ca7-bab9-40ed7f72b04f
+go,skill,cat-programming,Go,Go,Golang,
+rust,skill,cat-programming,Rust,Rust,,
+kotlin,skill,cat-programming,Kotlin,Kotlin,,
+swift,skill,cat-programming,Swift,Swift,,http://data.europa.eu/esco/skill/be80acfc-b6f2-4411-9b8d-b19d9cd2556a
+ruby,skill,cat-programming,Ruby,Ruby,,http://data.europa.eu/esco/skill/0ccdfe98-f845-4598-84a1-3dca66e9d9a3
+scala,skill,cat-programming,Scala,Scala,,http://data.europa.eu/esco/skill/ffddfc7c-a9dd-449f-9e96-882dc447c8b6
+r-lang,skill,cat-programming,R,R,R programming|R language|R-Programmierung,http://data.europa.eu/esco/skill/51586df8-1c46-4b47-8583-773cb63bf00b
+abap,skill,cat-programming,ABAP,ABAP,ABAP OO|ABAP Objects,http://data.europa.eu/esco/skill/eb0e5615-1575-4a86-a1a2-7d39595033c5
+shell-scripting,skill,cat-programming,Shell scripting,Shell-Scripting,Scripting|Skripting|Shell,http://data.europa.eu/esco/skill/5ef0c719-5bcb-49f8-b8eb-824388225333
+vba,skill,cat-programming,VBA,VBA,Visual Basic for Applications|Excel VBA|Makros,
+dart,skill,cat-programming,Dart,Dart,,
+cobol,skill,cat-programming,COBOL,COBOL,,http://data.europa.eu/esco/skill/def007fa-5fed-4a5f-91a2-b0d7e3db1be1
+c,tool,c-cpp,C,C,ANSI C|Embedded C,
+cpp,tool,c-cpp,C++,C++,CPP|C plus plus|Modern C++,http://data.europa.eu/esco/skill/b633eb55-8f1f-4ae6-ab4c-2022ffe2cb7f
+bash,tool,shell-scripting,Bash,Bash,Bash scripting|sh,
+powershell,tool,shell-scripting,PowerShell,PowerShell,PowerShell scripting|PS1,
+aspnet,tool,dotnet,ASP.NET,ASP.NET,ASP.NET Core|ASP.NET MVC|ASPNET|ASP .NET,http://data.europa.eu/esco/skill/56a7f561-1d55-43c9-9cd7-36a0a9bc6c50
+entity-framework,tool,dotnet,Entity Framework,Entity Framework,EF Core|Entity Framework Core,
+blazor,tool,dotnet,Blazor,Blazor,,
+wpf,tool,dotnet,WPF,WPF,Windows Presentation Foundation,
+winforms,tool,dotnet,Windows Forms,Windows Forms,WinForms,
+dotnet-maui,tool,dotnet,.NET MAUI,.NET MAUI,MAUI,
+cat-web,category,,Web & mobile development,Web- und Mobile-Entwicklung,web development|Webentwicklung|développement web|sviluppo web,http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28
+frontend-frameworks,skill,cat-web,Frontend frameworks,Frontend-Frameworks,frontend development|Frontend-Entwicklung|front-end,
+html-css,skill,cat-web,HTML & CSS,HTML & CSS,HTML/CSS|HTML und CSS|HTML5 CSS3,
+backend-frameworks,skill,cat-web,Backend frameworks,Backend-Frameworks,backend development|Backend-Entwicklung|back-end,
+mobile-development,skill,cat-web,Mobile development,Mobile-Entwicklung,mobile apps|App-Entwicklung|mobile app development,
+web-apis,skill,cat-web,APIs & integration,APIs & Integration,API|APIs|Schnittstellen|interfaces|integration|API-Entwicklung,
+cms,skill,cat-web,CMS & e-commerce,CMS & E-Commerce,content management system|CMS|e-commerce|E-Shop,http://data.europa.eu/esco/skill/56a10e3e-c9e7-4d39-b6f1-6013398fcb3a
+react,tool,frontend-frameworks,React,React,ReactJS|React.js|React JS,
+angular,tool,frontend-frameworks,Angular,Angular,Angular 2+|AngularJS,
+vue,tool,frontend-frameworks,Vue.js,Vue.js,Vue|VueJS|Vue 3,
+svelte,tool,frontend-frameworks,Svelte,Svelte,SvelteKit,
+nextjs,tool,frontend-frameworks,Next.js,Next.js,NextJS|Next JS,
+jquery,tool,frontend-frameworks,jQuery,jQuery,,
+redux,tool,frontend-frameworks,Redux,Redux,,
+html,tool,html-css,HTML,HTML,HTML5,
+css,tool,html-css,CSS,CSS,CSS3,http://data.europa.eu/esco/skill/e5d1f825-60ed-4bdd-872a-e748c387f777
+sass,tool,html-css,Sass,Sass,SCSS,http://data.europa.eu/esco/skill/1110c92f-3059-445a-9436-0f4200d365f5
+tailwind,tool,html-css,Tailwind CSS,Tailwind CSS,Tailwind,
+bootstrap,tool,html-css,Bootstrap,Bootstrap,,
+spring,tool,backend-frameworks,Spring,Spring,Spring Boot|Spring Framework|SpringBoot,
+quarkus,tool,backend-frameworks,Quarkus,Quarkus,,
+nodejs,tool,backend-frameworks,Node.js,Node.js,Node|NodeJS|Node JS,
+express,tool,backend-frameworks,Express,Express,Express.js|ExpressJS,
+nestjs,tool,backend-frameworks,NestJS,NestJS,Nest.js,
+django,tool,backend-frameworks,Django,Django,,
+flask,tool,backend-frameworks,Flask,Flask,,
+fastapi,tool,backend-frameworks,FastAPI,FastAPI,,
+laravel,tool,backend-frameworks,Laravel,Laravel,,
+symfony,tool,backend-frameworks,Symfony,Symfony,,
+rails,tool,backend-frameworks,Ruby on Rails,Ruby on Rails,Rails|RoR,
+android,tool,mobile-development,Android,Android,Android SDK|Android development,http://data.europa.eu/esco/skill/d8829a1d-dbde-435b-b921-29d6462f35c9
+ios,tool,mobile-development,iOS,iOS,iOS SDK|iOS development,http://data.europa.eu/esco/skill/ce26e71f-2d47-474e-89b6-7920931ac4fc
+flutter,tool,mobile-development,Flutter,Flutter,,
+react-native,tool,mobile-development,React Native,React Native,ReactNative,
+swiftui,tool,mobile-development,SwiftUI,SwiftUI,,
+jetpack-compose,tool,mobile-development,Jetpack Compose,Jetpack Compose,,
+xamarin,tool,mobile-development,Xamarin,Xamarin,,
+rest,tool,web-apis,REST APIs,REST-APIs,REST|RESTful|REST API|RESTful API|REST-Schnittstellen,
+graphql,tool,web-apis,GraphQL,GraphQL,,
+soap,tool,web-apis,SOAP,SOAP,SOAP web services|WSDL,
+openapi,tool,web-apis,OpenAPI,OpenAPI,Swagger|OpenAPI Specification,
+grpc,tool,web-apis,gRPC,gRPC,,
+mulesoft,tool,web-apis,MuleSoft,MuleSoft,Mule ESB|Anypoint,
+wordpress,tool,cms,WordPress,WordPress,,http://data.europa.eu/esco/skill/6d289e8b-2cc1-4eda-ab1f-ad1090ef98f0
+drupal,tool,cms,Drupal,Drupal,,http://data.europa.eu/esco/skill/1de3942b-99d8-41e8-9ef0-fbc9e9f6307b
+typo3,tool,cms,TYPO3,TYPO3,,
+magento,tool,cms,Magento,Magento,Adobe Commerce,
+shopify,tool,cms,Shopify,Shopify,,
+sitecore,tool,cms,Sitecore,Sitecore,,
+aem,tool,cms,Adobe Experience Manager,Adobe Experience Manager,AEM,
+cat-databases,category,,Databases,Datenbanken,database|Datenbank|base de données|banca dati|databases,http://data.europa.eu/esco/skill/43ae58b9-5e56-4524-b45a-b422777a0576
+sql,skill,cat-databases,SQL / relational databases,SQL / relationale Datenbanken,SQL|relational databases|relationale Datenbanken|RDBMS|SQL-Datenbanken,http://data.europa.eu/esco/skill/598de5b0-5b58-4ea7-8058-a4bc4d18c742
+nosql,skill,cat-databases,NoSQL databases,NoSQL-Datenbanken,NoSQL,http://data.europa.eu/esco/skill/76ef6ed3-1658-4a1a-9593-204d799c6d0c
+data-modelling,skill,cat-databases,Data modelling & database design,Datenmodellierung & Datenbankdesign,data modelling|data modeling|Datenmodellierung|database design|Datenbankdesign,
+postgresql,tool,sql,PostgreSQL,PostgreSQL,Postgres|Postgre SQL|PostgresSQL,http://data.europa.eu/esco/skill/a8d07b5a-c1a1-42c6-9d53-db9c7a2ca996
+mssql,tool,sql,Microsoft SQL Server,Microsoft SQL Server,SQL Server|MS SQL|MSSQL|MS-SQL|MS SQL Server|T-SQL|TSQL|Transact-SQL,http://data.europa.eu/esco/skill/c062bab3-3ea0-4291-9220-a2d8fef4bead
+oracle-db,tool,sql,Oracle Database,Oracle Datenbank,Oracle|Oracle DB|Oracle RDBMS|PL/SQL|PLSQL,http://data.europa.eu/esco/skill/de9f85ba-e77f-48fd-8c66-f5ebaf32d655
+mysql,tool,sql,MySQL,MySQL,,http://data.europa.eu/esco/skill/4da171e5-779c-4983-a76f-91c16751e99f
+mariadb,tool,sql,MariaDB,MariaDB,,
+db2,tool,sql,IBM Db2,IBM Db2,DB2|IBM DB2,http://data.europa.eu/esco/skill/3cee858e-79e8-4a4b-b99f-93c7f735d58b
+sqlite,tool,sql,SQLite,SQLite,,
+mongodb,tool,nosql,MongoDB,MongoDB,Mongo,
+redis,tool,nosql,Redis,Redis,,
+cassandra,tool,nosql,Apache Cassandra,Apache Cassandra,Cassandra,
+dynamodb,tool,nosql,Amazon DynamoDB,Amazon DynamoDB,DynamoDB,
+cosmosdb,tool,nosql,Azure Cosmos DB,Azure Cosmos DB,Cosmos DB|CosmosDB,
+elasticsearch,tool,nosql,Elasticsearch,Elasticsearch,Elastic Search|OpenSearch,
+neo4j,tool,nosql,Neo4j,Neo4j,,
+cat-data,category,,Data & BI,Data & BI,data|Daten,
+bi-reporting,skill,cat-data,BI & reporting,BI & Reporting,BI|business intelligence|reporting|Reporting|data visualisation|Datenvisualisierung|dashboards,http://data.europa.eu/esco/skill/143769cb-b61e-47d8-a61e-eedfbec1016c
+data-engineering,skill,cat-data,Data engineering & ETL,Data Engineering & ETL,ETL|ELT|data pipelines|Datenpipelines|data integration|Datenintegration,http://data.europa.eu/esco/skill/9d0d89be-bffa-4393-b6f6-8d05bea49051
+data-warehousing,skill,cat-data,Data warehousing,Data Warehousing,data warehouse|DWH|Data Warehouse|data lake|Data Lakehouse,http://data.europa.eu/esco/skill/3ec2e4d6-7000-4905-bf1a-c5b1679416de
+data-analysis,skill,cat-data,Data analysis & statistics,Datenanalyse & Statistik,data analysis|Datenanalyse|statistics|Statistik|data analytics,http://data.europa.eu/esco/skill/2b92a5b2-6758-4ee3-9fb4-b6387a55cc8f
+machine-learning,skill,cat-data,Machine learning & AI,Machine Learning & KI,machine learning|maschinelles Lernen|ML|artificial intelligence|künstliche Intelligenz|KI|AI|deep learning|generative AI|GenAI|LLM|large language models,http://data.europa.eu/esco/skill/8369c2d6-c100-4cf6-bd83-9668d8678433
+power-bi,tool,bi-reporting,Power BI,Power BI,PowerBI|Microsoft Power BI|Power BI Desktop|DAX,
+tableau,tool,bi-reporting,Tableau,Tableau,,
+qlik,tool,bi-reporting,Qlik,Qlik,Qlik Sense|QlikView,
+sap-businessobjects,tool,bi-reporting,SAP BusinessObjects,SAP BusinessObjects,BusinessObjects|SAP BO|BO,
+cognos,tool,bi-reporting,IBM Cognos,IBM Cognos,Cognos,
+ssrs,tool,bi-reporting,SQL Server Reporting Services,SQL Server Reporting Services,SSRS,
+looker,tool,bi-reporting,Looker,Looker,Looker Studio|Google Data Studio,
+spark,tool,data-engineering,Apache Spark,Apache Spark,Spark|PySpark,
+databricks,tool,data-engineering,Databricks,Databricks,,
+airflow,tool,data-engineering,Apache Airflow,Apache Airflow,Airflow,
+kafka,tool,data-engineering,Apache Kafka,Apache Kafka,Kafka,
+ssis,tool,data-engineering,SQL Server Integration Services,SQL Server Integration Services,SSIS,http://data.europa.eu/esco/skill/6f7512ab-d46d-402a-8c30-a8878d7c1f88
+informatica,tool,data-engineering,Informatica,Informatica,Informatica PowerCenter,http://data.europa.eu/esco/skill/0f00f63f-3ab4-4057-b92f-500584b51757
+talend,tool,data-engineering,Talend,Talend,,
+dbt,tool,data-engineering,dbt,dbt,data build tool,
+azure-data-factory,tool,data-engineering,Azure Data Factory,Azure Data Factory,ADF|Data Factory,
+hadoop,tool,data-engineering,Apache Hadoop,Apache Hadoop,Hadoop|HDFS|Hive,http://data.europa.eu/esco/skill/e46291c7-52b9-4174-bd59-178884861038
+snowflake,tool,data-warehousing,Snowflake,Snowflake,,
+bigquery,tool,data-warehousing,BigQuery,BigQuery,Google BigQuery,
+redshift,tool,data-warehousing,Amazon Redshift,Amazon Redshift,Redshift,
+synapse,tool,data-warehousing,Azure Synapse Analytics,Azure Synapse Analytics,Azure Synapse|Synapse,
+fabric,tool,data-warehousing,Microsoft Fabric,Microsoft Fabric,MS Fabric,
+teradata,tool,data-warehousing,Teradata,Teradata,,http://data.europa.eu/esco/skill/d9eaf831-9348-4330-a83e-b7c099cdc8f6
+sap-bw,tool,data-warehousing,SAP BW,SAP BW,SAP BW/4HANA|SAP Business Warehouse,
+pandas,tool,data-analysis,pandas,pandas,,
+numpy,tool,data-analysis,NumPy,NumPy,,
+jupyter,tool,data-analysis,Jupyter,Jupyter,Jupyter Notebook|JupyterLab,
+sas,tool,data-analysis,SAS,SAS,SAS Enterprise Guide,http://data.europa.eu/esco/skill/04f1b938-d4d4-4cb1-a863-982af76b9d93
+spss,tool,data-analysis,SPSS,SPSS,IBM SPSS,
+stata,tool,data-analysis,Stata,Stata,,
+scikit-learn,tool,machine-learning,scikit-learn,scikit-learn,sklearn|scikit learn,
+tensorflow,tool,machine-learning,TensorFlow,TensorFlow,,
+pytorch,tool,machine-learning,PyTorch,PyTorch,Torch,
+keras,tool,machine-learning,Keras,Keras,,
+hugging-face,tool,machine-learning,Hugging Face,Hugging Face,HuggingFace|Transformers,
+langchain,tool,machine-learning,LangChain,LangChain,,
+mlflow,tool,machine-learning,MLflow,MLflow,,
+azure-ml,tool,machine-learning,Azure Machine Learning,Azure Machine Learning,Azure ML|Azure AI,
+sagemaker,tool,machine-learning,Amazon SageMaker,Amazon SageMaker,SageMaker,
+opencv,tool,machine-learning,OpenCV,OpenCV,,
+cat-cloud,category,,Cloud,Cloud,cloud computing|Cloud Computing|informatique en nuage,http://data.europa.eu/esco/skill/bd14968e-e409-45af-b362-3495ed7b10e0
+cloud-platforms,skill,cat-cloud,Cloud platforms,Cloud-Plattformen,public cloud|cloud services|Cloud-Dienste|hyperscaler,
+azure,tool,cloud-platforms,Microsoft Azure,Microsoft Azure,Azure|MS Azure|Azure Cloud,
+aws,tool,cloud-platforms,Amazon Web Services,Amazon Web Services,AWS|Amazon AWS|AWS Cloud,
+gcp,tool,cloud-platforms,Google Cloud Platform,Google Cloud Platform,GCP|Google Cloud,
+oracle-cloud,tool,cloud-platforms,Oracle Cloud Infrastructure,Oracle Cloud Infrastructure,OCI|Oracle Cloud,
+cat-devops,category,,DevOps & CI/CD,DevOps & CI/CD,DevOps,http://data.europa.eu/esco/skill/f0de4973-0a70-4644-8fd4-3a97080476f4
+version-control,skill,cat-devops,Version control,Versionsverwaltung,version control|source control|Versionskontrolle|VCS,http://data.europa.eu/esco/skill/9d2e926f-53d9-41f5-98f3-19dfaa687f3f
+ci-cd,skill,cat-devops,CI/CD,CI/CD,continuous integration|continuous delivery|continuous deployment|CI/CD pipelines|Build-Pipelines,
+containers,skill,cat-devops,Containers & orchestration,Container & Orchestrierung,containers|Container|containerisation|Containerisierung|container orchestration,
+iac,skill,cat-devops,Infrastructure as code & configuration management,Infrastructure as Code & Konfigurationsmanagement,infrastructure as code|IaC|configuration management|Konfigurationsmanagement,
+monitoring,skill,cat-devops,Monitoring & observability,Monitoring & Observability,monitoring|observability|Überwachung|logging,
+git,tool,version-control,Git,Git,,
+github,tool,version-control,GitHub,GitHub,,
+gitlab,tool,version-control,GitLab,GitLab,,
+bitbucket,tool,version-control,Bitbucket,Bitbucket,,
+svn,tool,version-control,Subversion,Subversion,SVN,
+jenkins,tool,ci-cd,Jenkins,Jenkins,,http://data.europa.eu/esco/skill/f47a1998-0beb-43be-9f46-380aa4d183da
+gitlab-ci,tool,ci-cd,GitLab CI/CD,GitLab CI/CD,GitLab CI|GitLab Pipelines,
+github-actions,tool,ci-cd,GitHub Actions,GitHub Actions,,
+azure-devops,tool,ci-cd,Azure DevOps,Azure DevOps,Azure DevOps Server|TFS|Team Foundation Server|Azure Pipelines|VSTS,
+teamcity,tool,ci-cd,TeamCity,TeamCity,,
+argocd,tool,ci-cd,Argo CD,Argo CD,ArgoCD|GitOps,
+docker,tool,containers,Docker,Docker,Docker Compose,
+kubernetes,tool,containers,Kubernetes,Kubernetes,K8s|AKS|EKS|GKE,
+openshift,tool,containers,Red Hat OpenShift,Red Hat OpenShift,OpenShift,
+helm,tool,containers,Helm,Helm,,
+rancher,tool,containers,Rancher,Rancher,,
+terraform,tool,iac,Terraform,Terraform,OpenTofu,
+ansible,tool,iac,Ansible,Ansible,,http://data.europa.eu/esco/skill/6f8a40d6-f9ce-43ec-a72f-d4213a53f3ed
+puppet,tool,iac,Puppet,Puppet,,http://data.europa.eu/esco/skill/6417a4cc-6f61-4459-a114-761a7fa0279d
+chef,tool,iac,Chef,Chef,,http://data.europa.eu/esco/skill/49f85a99-086c-45b6-a6fa-eb90305af7b1
+bicep,tool,iac,Bicep,Bicep,ARM templates|ARM Templates,
+cloudformation,tool,iac,AWS CloudFormation,AWS CloudFormation,CloudFormation,
+prometheus,tool,monitoring,Prometheus,Prometheus,,
+grafana,tool,monitoring,Grafana,Grafana,,
+splunk,tool,monitoring,Splunk,Splunk,,
+elk,tool,monitoring,Elastic Stack,Elastic Stack,ELK|ELK Stack|Kibana|Logstash,
+datadog,tool,monitoring,Datadog,Datadog,,
+dynatrace,tool,monitoring,Dynatrace,Dynatrace,,
+nagios,tool,monitoring,Nagios,Nagios,,
+zabbix,tool,monitoring,Zabbix,Zabbix,,
+prtg,tool,monitoring,PRTG,PRTG,PRTG Network Monitor,
+cat-testing,category,,Software testing,Softwaretest,testing|Testing|Softwaretests|test|tests logiciels|quality assurance|QA|Qualitätssicherung,
+test-automation,skill,cat-testing,Test automation,Testautomatisierung,test automation|automated testing|automatisierte Tests|Testautomation|unit testing|Unit-Tests,http://data.europa.eu/esco/skill/7557f0f4-b8bc-4ac0-b91e-222ab1ba744f
+test-management,skill,cat-testing,Test management,Testmanagement,test management|Testmanagement|test planning|Testplanung,
+selenium,tool,test-automation,Selenium,Selenium,Selenium WebDriver,
+cypress,tool,test-automation,Cypress,Cypress,,
+playwright,tool,test-automation,Playwright,Playwright,,
+junit,tool,test-automation,JUnit,JUnit,JUnit 5,
+nunit,tool,test-automation,NUnit,NUnit,xUnit|MSTest,
+pytest,tool,test-automation,pytest,pytest,,
+jest,tool,test-automation,Jest,Jest,,
+testng,tool,test-automation,TestNG,TestNG,,
+cucumber,tool,test-automation,Cucumber,Cucumber,Gherkin|BDD,
+robot-framework,tool,test-automation,Robot Framework,Robot Framework,,
+appium,tool,test-automation,Appium,Appium,,
+postman,tool,test-automation,Postman,Postman,,
+jmeter,tool,test-automation,Apache JMeter,Apache JMeter,JMeter|load testing|Lasttests,
+tosca,tool,test-automation,Tricentis Tosca,Tricentis Tosca,Tosca,
+ranorex,tool,test-automation,Ranorex,Ranorex,,
+xray,tool,test-management,Xray,Xray,Jira Xray,
+testrail,tool,test-management,TestRail,TestRail,,
+alm,tool,test-management,OpenText ALM,OpenText ALM,HP ALM|Micro Focus ALM|Quality Center|ALM,
+zephyr,tool,test-management,Zephyr,Zephyr,,
+istqb,tool,test-management,ISTQB,ISTQB,ISTQB Certified Tester|ISTQB Foundation Level,
+cat-os-infra,category,,OS & infrastructure,Betriebssysteme & Infrastruktur,IT infrastructure|IT-Infrastruktur|infrastructure|Infrastruktur|system engineering|Systemtechnik,http://data.europa.eu/esco/skill/d0c6d77e-cb25-4770-bf77-2073fc5f7523
+operating-systems,skill,cat-os-infra,Operating systems,Betriebssysteme,operating systems|OS|Betriebssystem|systèmes d'exploitation,
+virtualization,skill,cat-os-infra,Virtualisation,Virtualisierung,virtualization|virtualisation|Virtualisierung|VDI,http://data.europa.eu/esco/skill/ae4f0cc6-e0b9-47f5-bdca-2fc2e6316dce
+directory-services,skill,cat-os-infra,Directory & identity services,Verzeichnis- & Identitätsdienste,directory services|Verzeichnisdienste,http://data.europa.eu/esco/skill/d1e954cd-d290-4d80-97c0-7969960d2928
+client-management,skill,cat-os-infra,Client & endpoint management,Client- & Endpoint-Management,client management|endpoint management|Clientmanagement|Client-Management|software deployment|Softwareverteilung,
+server-infra,skill,cat-os-infra,"Servers, storage & messaging","Server, Storage & Messaging",servers|Server|storage|Storage|backup|Backup|Datensicherung,
+windows,tool,operating-systems,Windows,Windows,Windows 10|Windows 11|Microsoft Windows|Windows Client,
+windows-server,tool,operating-systems,Windows Server,Windows Server,MS Windows Server|Windows Server 2019|Windows Server 2022,
+linux,tool,operating-systems,Linux,Linux,Red Hat|RHEL|Red Hat Enterprise Linux|Ubuntu|Debian|SUSE|SLES|CentOS,
+macos,tool,operating-systems,macOS,macOS,Mac OS|OS X|Apple macOS,
+unix,tool,operating-systems,Unix,Unix,AIX|Solaris|HP-UX,
+ibm-i,tool,operating-systems,IBM i,IBM i,AS/400|AS400|iSeries,
+mainframe,tool,operating-systems,IBM Z mainframe,IBM Z Mainframe,Mainframe|z/OS|zOS,
+vmware,tool,virtualization,VMware vSphere,VMware vSphere,VMware|vSphere|ESXi|vCenter,
+hyper-v,tool,virtualization,Microsoft Hyper-V,Microsoft Hyper-V,Hyper-V|HyperV,
+citrix,tool,virtualization,Citrix,Citrix,Citrix Virtual Apps|XenApp|XenDesktop|Citrix Workspace,
+nutanix,tool,virtualization,Nutanix,Nutanix,,
+active-directory,tool,directory-services,Active Directory,Active Directory,AD|MS Active Directory|AD DS,
+entra-id,tool,directory-services,Microsoft Entra ID,Microsoft Entra ID,Azure AD|Azure Active Directory|Entra ID|AAD,
+ldap,tool,directory-services,LDAP,LDAP,,http://data.europa.eu/esco/skill/a57a54b6-2f2e-43e4-9621-b52f4a63cb08
+intune,tool,client-management,Microsoft Intune,Microsoft Intune,Intune|Endpoint Manager|MEM,
+sccm,tool,client-management,Configuration Manager,Configuration Manager,SCCM|MECM|ConfigMgr|System Center Configuration Manager,
+jamf,tool,client-management,Jamf,Jamf,Jamf Pro,
+group-policy,tool,client-management,Group Policy,Gruppenrichtlinien,GPO|Group Policies|Gruppenrichtlinie,
+exchange,tool,server-infra,Microsoft Exchange,Microsoft Exchange,Exchange|Exchange Server|Exchange Online,
+netapp,tool,server-infra,NetApp,NetApp,,
+veeam,tool,server-infra,Veeam,Veeam,Veeam Backup,
+commvault,tool,server-infra,Commvault,Commvault,,
+cat-networking,category,,Networking,Netzwerk,network|networks|Netzwerk|Netzwerke|réseau|reti,
+network-engineering,skill,cat-networking,Network engineering,Netzwerktechnik,network engineering|network administration|Netzwerkadministration|routing|switching|Routing & Switching|LAN|WAN,
+telephony,skill,cat-networking,Telephony & unified communications,Telefonie & Unified Communications,telephony|Telefonie|unified communications|UC,http://data.europa.eu/esco/skill/b478d218-21df-447f-9eba-6fb11f94b071
+cisco,tool,network-engineering,Cisco,Cisco,Cisco IOS|Cisco Networking|Cisco Meraki|Meraki,http://data.europa.eu/esco/skill/709ef32a-7435-48e2-8fa2-16e389ecab8a
+juniper,tool,network-engineering,Juniper,Juniper,Junos,
+aruba,tool,network-engineering,HPE Aruba,HPE Aruba,Aruba,
+tcp-ip,tool,network-engineering,TCP/IP,TCP/IP,TCP IP|IP networking,
+dns-dhcp,tool,network-engineering,DNS & DHCP,DNS & DHCP,DNS|DHCP,
+vpn,tool,network-engineering,VPN,VPN,IPsec|SSL VPN,
+wlan,tool,network-engineering,Wi-Fi,WLAN,WLAN|WiFi|wireless LAN,
+sd-wan,tool,network-engineering,SD-WAN,SD-WAN,SDWAN,
+ccna,tool,network-engineering,Cisco CCNA,Cisco CCNA,CCNA,
+ccnp,tool,network-engineering,Cisco CCNP,Cisco CCNP,CCNP,
+voip,tool,telephony,VoIP,VoIP,Voice over IP|SIP|IP-Telefonie,
+cat-security,category,,Security,Sicherheit,IT security|IT-Sicherheit|information security|Informationssicherheit|cyber security|cybersecurity|Cybersecurity|sécurité informatique|sicurezza informatica,http://data.europa.eu/esco/skill/8088750d-8388-4170-a76f-48354c469c44
+network-security,skill,cat-security,Network security,Netzwerksicherheit,network security|firewalls|Firewall|Firewalls,
+iam,skill,cat-security,Identity & access management,Identity & Access Management,IAM|identity and access management|access management|PAM|privileged access management,
+security-operations,skill,cat-security,"Security operations (SOC, SIEM)","Security Operations (SOC, SIEM)",SOC|SIEM|security operations|incident response|threat detection,
+application-security,skill,cat-security,Application security,Applikationssicherheit,application security|AppSec|secure coding|penetration testing|Penetrationstests|pentesting,
+security-compliance,skill,cat-security,Security standards & compliance,Sicherheitsstandards & Compliance,security compliance|ISMS|information security management|Datenschutz|data protection,
+fortinet,tool,network-security,Fortinet,Fortinet,FortiGate,
+palo-alto,tool,network-security,Palo Alto Networks,Palo Alto Networks,Palo Alto|PAN-OS,
+check-point,tool,network-security,Check Point,Check Point,Checkpoint,
+okta,tool,iam,Okta,Okta,,
+cyberark,tool,iam,CyberArk,CyberArk,,
+sailpoint,tool,iam,SailPoint,SailPoint,,
+saml-oauth,tool,iam,SAML & OAuth,SAML & OAuth,SAML|OAuth|OAuth2|OpenID Connect|OIDC|SSO|single sign-on,
+sentinel,tool,security-operations,Microsoft Sentinel,Microsoft Sentinel,Azure Sentinel|Sentinel,
+qradar,tool,security-operations,IBM QRadar,IBM QRadar,QRadar,
+crowdstrike,tool,security-operations,CrowdStrike,CrowdStrike,CrowdStrike Falcon,
+defender,tool,security-operations,Microsoft Defender,Microsoft Defender,Defender for Endpoint|MS Defender|Microsoft 365 Defender,
+vulnerability-scanners,tool,security-operations,Vulnerability scanners,Schwachstellenscanner,Nessus|Tenable|Qualys|vulnerability management|Schwachstellenmanagement,http://data.europa.eu/esco/skill/2891f0dc-4426-4a9a-8fbb-db4fb0a66f91
+owasp,tool,application-security,OWASP,OWASP,OWASP Top 10,http://data.europa.eu/esco/skill/902fb91c-3113-4004-9b4f-79aa86b638b7
+burp-suite,tool,application-security,Burp Suite,Burp Suite,Burp,
+iso-27001,tool,security-compliance,ISO 27001,ISO 27001,ISO/IEC 27001|ISO27001,
+nist,tool,security-compliance,NIST Cybersecurity Framework,NIST Cybersecurity Framework,NIST|NIST CSF,
+gdpr,tool,security-compliance,GDPR / Swiss FADP,DSGVO / revDSG,GDPR|DSGVO|DSG|revDSG|nDSG|FADP|RGPD,
+cissp,tool,security-compliance,CISSP,CISSP,,
+cism,tool,security-compliance,CISM,CISM,,
+ceh,tool,security-compliance,CEH,CEH,Certified Ethical Hacker,
+cat-itsm,category,,ITSM & support tools,ITSM- & Support-Tools,IT support|IT-Support|service desk|Servicedesk|helpdesk|Helpdesk|support informatique,
+itsm-tools,skill,cat-itsm,Service management tools,Service-Management-Tools,ticketing|Ticketsystem|ticket system|ITSM tool|ITSM-Tool,http://data.europa.eu/esco/skill/6430eb0d-c6de-46b7-a7fc-3dd2e8e62a69
+remote-support,skill,cat-itsm,Remote support tools,Remote-Support-Tools,remote support|Fernwartung|remote maintenance,
+servicenow,tool,itsm-tools,ServiceNow,ServiceNow,Service Now|SNOW,
+jira-service-management,tool,itsm-tools,Jira Service Management,Jira Service Management,Jira Service Desk|JSM,
+topdesk,tool,itsm-tools,TOPdesk,TOPdesk,,
+bmc-helix,tool,itsm-tools,BMC Helix,BMC Helix,BMC Remedy|Remedy,
+otrs,tool,itsm-tools,OTRS,OTRS,Znuny,
+ivanti,tool,itsm-tools,Ivanti,Ivanti,Ivanti Neurons|HEAT,
+freshservice,tool,itsm-tools,Freshservice,Freshservice,,
+teamviewer,tool,remote-support,TeamViewer,TeamViewer,,
+anydesk,tool,remote-support,AnyDesk,AnyDesk,,
+beyondtrust,tool,remote-support,BeyondTrust Remote Support,BeyondTrust Remote Support,BeyondTrust|Bomgar,
+cat-office,category,,Office & collaboration,Office & Zusammenarbeit,office software|Office-Anwendungen,
+office-suite,skill,cat-office,Office suite,Office-Paket,office suite|MS Office|Microsoft Office|Office-Programme|Office-Kenntnisse|MS-Office-Kenntnisse|bureautique,http://data.europa.eu/esco/skill/cf310cff-0d28-4dbc-9dbb-cc500a3196c2
+collaboration-tools,skill,cat-office,Collaboration & documentation,Zusammenarbeit & Dokumentation,collaboration tools|Kollaborationstools|documentation tools,
+low-code-automation,skill,cat-office,Low-code & automation,Low-Code & Automatisierung,low-code|low code|no-code|RPA|robotic process automation|Prozessautomatisierung,
+microsoft-365,tool,office-suite,Microsoft 365,Microsoft 365,M365|Office 365|O365|MS 365,
+excel,tool,office-suite,Microsoft Excel,Microsoft Excel,Excel|MS Excel,
+word,tool,office-suite,Microsoft Word,Microsoft Word,Word|MS Word,
+powerpoint,tool,office-suite,Microsoft PowerPoint,Microsoft PowerPoint,PowerPoint|MS PowerPoint,
+outlook,tool,office-suite,Microsoft Outlook,Microsoft Outlook,Outlook|MS Outlook,
+google-workspace,tool,office-suite,Google Workspace,Google Workspace,G Suite|Google Docs|Google Sheets,
+teams,tool,collaboration-tools,Microsoft Teams,Microsoft Teams,Teams|MS Teams,
+sharepoint,tool,collaboration-tools,SharePoint,SharePoint,SharePoint Online|MS SharePoint,
+confluence,tool,collaboration-tools,Confluence,Confluence,Atlassian Confluence,
+jira,tool,collaboration-tools,Jira,Jira,JIRA|Atlassian Jira,
+slack,tool,collaboration-tools,Slack,Slack,,
+miro,tool,collaboration-tools,Miro,Miro,,
+power-apps,tool,low-code-automation,Power Apps,Power Apps,PowerApps|Power Platform|Microsoft Power Platform,
+power-automate,tool,low-code-automation,Power Automate,Power Automate,Microsoft Flow|PowerAutomate,
+outsystems,tool,low-code-automation,OutSystems,OutSystems,,
+mendix,tool,low-code-automation,Mendix,Mendix,,
+uipath,tool,low-code-automation,UiPath,UiPath,,
+automation-anywhere,tool,low-code-automation,Automation Anywhere,Automation Anywhere,,
+cat-erp,category,,ERP & business software,ERP & Business-Software,ERP|enterprise resource planning|ERP-System|ERP-Systeme|business software|Unternehmenssoftware,http://data.europa.eu/esco/skill/f0393af3-bcd9-41af-a36e-0cfb83b60081
+sap,skill,cat-erp,SAP,SAP,SAP ERP|SAP-Kenntnisse|SAP ECC|SAP R/3,http://data.europa.eu/esco/skill/bb99af26-71ff-4dca-bde7-1eb1f6194426
+microsoft-dynamics,skill,cat-erp,Microsoft Dynamics,Microsoft Dynamics,Dynamics|MS Dynamics,
+other-erp,skill,cat-erp,Other ERP systems,Andere ERP-Systeme,,
+crm,skill,cat-erp,CRM,CRM,customer relationship management|CRM-System|CRM systems,http://data.europa.eu/esco/skill/dc9a236c-c640-43c3-812f-269403591edb
+sap-s4hana,tool,sap,SAP S/4HANA,SAP S/4HANA,S/4HANA|S4HANA|S/4|SAP S4,
+sap-fico,tool,sap,SAP FI/CO,SAP FI/CO,SAP FI|SAP CO|SAP FICO|FI/CO,
+sap-mm,tool,sap,SAP MM,SAP MM,SAP Materials Management,
+sap-sd,tool,sap,SAP SD,SAP SD,SAP Sales and Distribution,
+sap-pp,tool,sap,SAP PP,SAP PP,SAP Production Planning,
+sap-hcm,tool,sap,SAP HCM,SAP HCM,SAP HR|SAP HCM/HR,
+sap-successfactors,tool,sap,SAP SuccessFactors,SAP SuccessFactors,SuccessFactors,
+sap-basis,tool,sap,SAP Basis,SAP Basis,SAP NetWeaver|NetWeaver,
+sap-fiori,tool,sap,SAP Fiori,SAP Fiori,Fiori|SAPUI5|UI5,
+sap-btp,tool,sap,SAP BTP,SAP BTP,SAP Business Technology Platform|SAP Cloud Platform|SAP CPI,
+sap-hana,tool,sap,SAP HANA,SAP HANA,HANA,
+dynamics-365,tool,microsoft-dynamics,Dynamics 365 Finance & Operations,Dynamics 365 Finance & Operations,Dynamics 365|D365|D365 F&O|Dynamics AX|AX,
+business-central,tool,microsoft-dynamics,Dynamics 365 Business Central,Dynamics 365 Business Central,Business Central|Dynamics NAV|Navision|NAV,
+abacus,tool,other-erp,Abacus,Abacus,Abacus ERP|AbaWeb,
+sage,tool,other-erp,Sage,Sage,Sage 50|Sage 200,
+bexio,tool,other-erp,bexio,bexio,,
+proffix,tool,other-erp,PROFFIX,PROFFIX,,
+odoo,tool,other-erp,Odoo,Odoo,,
+infor,tool,other-erp,Infor,Infor,Infor LN|Infor M3,
+oracle-erp,tool,other-erp,Oracle ERP,Oracle ERP,Oracle E-Business Suite|Oracle Fusion|JD Edwards|JDE,
+proalpha,tool,other-erp,proALPHA,proALPHA,,
+salesforce,tool,crm,Salesforce,Salesforce,Salesforce CRM|SFDC|Sales Cloud|Service Cloud,
+hubspot,tool,crm,HubSpot,HubSpot,,
+dynamics-crm,tool,crm,Dynamics 365 Customer Engagement,Dynamics 365 Customer Engagement,Dynamics CRM|MS Dynamics CRM|Dynamics 365 Sales,
+cat-methods,category,,Methods & frameworks,Methoden & Frameworks,methods|Methoden|frameworks|méthodes,
+agile,skill,cat-methods,Agile methods,Agile Methoden,agile|Agile|agil|agile Methoden|agile Softwareentwicklung|agile development|méthodes agiles,http://data.europa.eu/esco/skill/dba46f87-0831-49cd-a1c7-340a653c0221
+project-management-methods,skill,cat-methods,Project management methods,Projektmanagementmethoden,project management methods|Projektmanagement-Methoden|classic project management|klassisches Projektmanagement,
+it-service-frameworks,skill,cat-methods,IT service management frameworks,IT-Service-Management-Frameworks,ITSM|IT service management|IT-Service-Management,
+architecture-modelling,skill,cat-methods,Architecture & modelling,Architektur & Modellierung,enterprise architecture|Enterprise Architecture|modelling|Modellierung|process modelling|Prozessmodellierung,
+requirements-engineering,skill,cat-methods,Requirements engineering,Requirements Engineering,requirements engineering|Anforderungsmanagement|requirements management|Anforderungsanalyse,
+software-design,skill,cat-methods,Software architecture & design,Softwarearchitektur & Design,software architecture|Softwarearchitektur|software design|clean code|design patterns|Entwurfsmuster,http://data.europa.eu/esco/skill/3bddfd7c-ab6d-40c2-883d-5e97fb7640ba
+scrum,tool,agile,Scrum,Scrum,Scrum Master|PSM|CSM,
+kanban,tool,agile,Kanban,Kanban,,
+safe,tool,agile,SAFe,SAFe,Scaled Agile Framework|Scaled Agile,
+hermes,tool,project-management-methods,HERMES,HERMES,HERMES 5|HERMES 2022,
+prince2,tool,project-management-methods,PRINCE2,PRINCE2,Prince 2,http://data.europa.eu/esco/skill/7106b5df-e017-4c28-8c40-98814db5b775
+pmp,tool,project-management-methods,PMP,PMP,PMI|PMBOK,
+ipma,tool,project-management-methods,IPMA,IPMA,,
+itil,tool,it-service-frameworks,ITIL,ITIL,ITIL v4|ITIL 4|ITIL Foundation,http://data.europa.eu/esco/skill/d12e9d68-84c5-444e-aa98-d36533bf03f6
+cobit,tool,it-service-frameworks,COBIT,COBIT,,http://data.europa.eu/esco/skill/9bb7a97a-1a16-431e-8ea6-ad0f9f59aa0a
+togaf,tool,architecture-modelling,TOGAF,TOGAF,,
+uml,tool,architecture-modelling,UML,UML,Unified Modeling Language,http://data.europa.eu/esco/skill/7193cb6d-8334-494f-86e5-21e6d03a47c3
+bpmn,tool,architecture-modelling,BPMN,BPMN,BPMN 2.0,
+archimate,tool,architecture-modelling,ArchiMate,ArchiMate,,
+ireb,tool,requirements-engineering,IREB CPRE,IREB CPRE,IREB|CPRE,
+microservices,tool,software-design,Microservices,Microservices,microservice architecture|Microservice-Architektur,
+domain-driven-design,tool,software-design,Domain-driven design,Domain-driven Design,DDD,
+tdd,tool,software-design,Test-driven development,Testgetriebene Entwicklung,TDD,
+cat-other-professional,category,,Other professional skills,Weitere Fachkompetenzen,,

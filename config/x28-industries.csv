@@ -1,0 +1,35 @@
+# x28 company industries (company metadata type INDUSTRY) mapped to NOGA 2008 sections.
+# Loaded into radar_source_tag_map as reviewed manual mappings. "uncertain" marks a judgement call.
+x28_id,x28_name,noga,note
+65000001,Architektur und Planung,M,
+65000002,Baugewerbe,F,
+65000004,Detailhandel,G,
+65000006,"Elektro- und Medizinaltechnik, Optik",C,
+65000007,Energieversorgung,D,
+65000008,Facility Management,N,
+65000009,Fahrzeugbau,C,
+65000010,Fahrzeughandel und -unterhalt,G,
+65000011,Finanzdienstleistungen,K,
+65000012,Forschung,M,
+65000013,Gastronomie und Hotellerie,I,
+65000014,Gesundheitswesen,Q,
+65000016,Grosshandel,G,
+65000019,Informatik,J,
+65000020,Land- und Forstwirtschaft,A,
+65000023,Marketing und Kommunikation,M,
+65000024,Maschinenbau,C,
+65000025,Metallindustrie,C,
+65000027,NPO,S,uncertain: membership organisations are S 94; charities can also be Q 88
+65000028,Öffentliche Verwaltung,O,
+65000029,Personalberatung,N,employment activities N 78
+65000030,Pharma und Chemie,C,
+65000031,Rechts- und Unternehmensberatung,M,
+65000033,Sozialwesen,Q,
+65000034,"Sport, Kultur und Unterhaltung",R,
+65000035,Textilgewerbe,C,
+65000036,Tourismus,I,uncertain: travel agencies are N 79
+65000037,Uhren und Schmuck,C,
+65000038,Umwelttechnik,M,uncertain: engineering services M 71; waste and remediation would be E
+65000039,Verkehr und Transport,H,
+65000040,Verlags- und Druckbranche,J,uncertain: publishing is J 58; printing is C 18
+65000042,Wasserversorgung,E,

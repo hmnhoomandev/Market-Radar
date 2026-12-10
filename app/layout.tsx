@@ -1,8 +1,13 @@
 import type { Metadata } from 'next';
+import { Inter } from 'next/font/google';
 import './style.css';
+import { Shell } from './components/shell';
 
-export const metadata: Metadata = { title: 'Market Radar · Powercoders', description: 'Swiss labour-market intelligence for Powercoders' };
+export const metadata: Metadata = { title: 'Market Radar · Powercoders', description: 'The Swiss IT job market for Powercoders' };
+
+/** Inter, served from the app itself: browsers make no request to Google (docs/redesign-plan.md V1). */
+const inter = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-inter', display: 'swap' });
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+  return <html lang="en" className={inter.variable}><body><Shell>{children}</Shell></body></html>;
 }

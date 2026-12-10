@@ -1,0 +1,23 @@
+# NOGA 2008 sections (identical to NACE Rev. 2 sections).
+code,label_en,label_de,label_fr,label_it
+A,"Agriculture, forestry and fishing","Land- und Forstwirtschaft, Fischerei","Agriculture, sylviculture et pêche","Agricoltura, silvicoltura e pesca"
+B,Mining and quarrying,Bergbau und Gewinnung von Steinen und Erden,Industries extractives,Estrazione di minerali da cave e miniere
+C,Manufacturing,Verarbeitendes Gewerbe/Herstellung von Waren,Industrie manufacturière,Attività manifatturiere
+D,"Electricity, gas, steam and air conditioning supply",Energieversorgung,"Production et distribution d'électricité, de gaz, de vapeur et d'air conditionné","Fornitura di energia elettrica, gas, vapore e aria condizionata"
+E,"Water supply; sewerage, waste management and remediation","Wasserversorgung; Abwasser- und Abfallentsorgung, Beseitigung von Umweltverschmutzungen","Production et distribution d'eau; assainissement, gestion des déchets et dépollution","Fornitura di acqua; reti fognarie, gestione dei rifiuti e risanamento"
+F,Construction,Baugewerbe/Bau,Construction,Costruzioni
+G,Wholesale and retail trade; repair of motor vehicles and motorcycles,Handel; Instandhaltung und Reparatur von Motorfahrzeugen,Commerce; réparation d'automobiles et de motocycles,Commercio all'ingrosso e al dettaglio; riparazione di autoveicoli e motocicli
+H,Transportation and storage,Verkehr und Lagerei,Transports et entreposage,Trasporto e magazzinaggio
+I,Accommodation and food service activities,Gastgewerbe/Beherbergung und Gastronomie,Hébergement et restauration,Attività dei servizi di alloggio e di ristorazione
+J,Information and communication,Information und Kommunikation,Information et communication,Servizi di informazione e comunicazione
+K,Financial and insurance activities,Erbringung von Finanz- und Versicherungsdienstleistungen,Activités financières et d'assurance,Attività finanziarie e assicurative
+L,Real estate activities,Grundstücks- und Wohnungswesen,Activités immobilières,Attività immobiliari
+M,"Professional, scientific and technical activities","Erbringung von freiberuflichen, wissenschaftlichen und technischen Dienstleistungen","Activités spécialisées, scientifiques et techniques","Attività professionali, scientifiche e tecniche"
+N,Administrative and support service activities,Erbringung von sonstigen wirtschaftlichen Dienstleistungen,Activités de services administratifs et de soutien,Attività amministrative e di servizi di supporto
+O,Public administration and defence; compulsory social security,Öffentliche Verwaltung und Verteidigung; Sozialversicherung,Administration publique et défense; sécurité sociale obligatoire,Amministrazione pubblica e difesa; assicurazione sociale obbligatoria
+P,Education,Erziehung und Unterricht,Enseignement,Istruzione
+Q,Human health and social work activities,Gesundheits- und Sozialwesen,Santé humaine et action sociale,Sanità e assistenza sociale
+R,"Arts, entertainment and recreation","Kunst, Unterhaltung und Erholung","Arts, spectacles et activités récréatives","Attività artistiche, sportive, di intrattenimento e divertimento"
+S,Other service activities,Erbringung von sonstigen Dienstleistungen,Autres activités de services,Altre attività di servizi
+T,Activities of households as employers; undifferentiated goods- and services-producing activities of households for own use,Private Haushalte mit Hauspersonal; Herstellung von Waren und Erbringung von Dienstleistungen durch private Haushalte für den Eigenbedarf,Activités des ménages en tant qu'employeurs; activités indifférenciées des ménages en tant que producteurs de biens et services pour usage propre,Attività di famiglie e convivenze come datori di lavoro per personale domestico; produzione di beni e servizi indifferenziati per uso proprio
+U,Activities of extraterritorial organisations and bodies,Exterritoriale Organisationen und Körperschaften,Activités extra-territoriales,Organizzazioni ed organismi extraterritoriali

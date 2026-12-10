@@ -1,0 +1,230 @@
+// The resolve step (docs/data-model.md §4, §7): a pure function of the x28 values, the valid AI values, the
+// manual values and the configuration. It fills resolved_value, resolved_origin and status in radar_job_fields,
+// copies the resolved values into radar_jobs, and opens or closes issues. It can be re-run at any time.
+// Until AI enrichment (step 6) runs, the AI values are absent and the x28 values and rules decide.
+
+import type { Connection } from '../data/db';
+import type { FieldStatus, ResolvedField, ResolvedOrigin } from '../domain/vocabulary';
+import { resolvedFields } from '../domain/vocabulary';
+import { textSignal, titleSignal, type EntryTerms } from './rules/entry-level';
+import { bulkInsert } from './sql';
+
+export const POSTING_LANGUAGES = ['de', 'fr', 'it', 'en'];
+export const OTHER_IT = 'rf:other-it';
+export const NON_IT = 'rf:non-it';
+
+export type FamilyInfo = { id: string; is_it: boolean; catch_all: boolean; refines: string[] };
+export type ResolveConfig = { families: ReadonlyMap<string, FamilyInfo>; entry: EntryTerms };
+
+export type FieldValues = { x28_value: unknown; ai_value: unknown; manual_value: unknown };
+export type OccupationCandidate = { occupation_id: string; family_id: string };
+export type JobInput = {
+  id: string;
+  title: string;
+  /** PII-stripped text, for the entry-level phrases. */
+  text: string | null;
+  fields: Partial<Record<ResolvedField, FieldValues>>;
+  /** Occupations of the job's mapped JOB tags, in x28 order. */
+  candidates: OccupationCandidate[];
+};
+export type FieldResult = { resolved_value: unknown; resolved_origin: ResolvedOrigin; status: FieldStatus };
+export type IssueDraft = { kind: 'conflict' | 'consistency'; field: ResolvedField; detail: Record<string, unknown> };
+export type Resolution = { fields: Record<ResolvedField, FieldResult>; issues: IssueDraft[] };
+
+const present = (value: unknown) => value !== null && value !== undefined;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** How the x28 and AI values relate, judged against the resolved value when only one of them exists. */
+function compare(x28: unknown, ai: unknown, resolved: unknown): FieldStatus {
+  if (present(x28) && present(ai)) return same(x28, ai) ? 'agree' : 'conflict';
+  if (present(x28)) return present(resolved) && !same(resolved, x28) ? 'conflict' : 'x28_only';
+  if (present(ai)) return present(resolved) && !same(resolved, ai) ? 'conflict' : 'ai_only';
+  return 'none';
+}
+
+const result = (resolved_value: unknown, resolved_origin: ResolvedOrigin, status: FieldStatus): FieldResult =>
+  ({ resolved_value: present(resolved_value) ? resolved_value : null, resolved_origin: present(resolved_value) ? resolved_origin : 'none', status });
+
+export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
+  const get = (field: ResolvedField) => job.fields[field] ?? { x28_value: null, ai_value: null, manual_value: null };
+  const fields = {} as Record<ResolvedField, FieldResult>;
+  const issues: IssueDraft[] = [];
+
+  // Fields that only the AI or a person can fill.
+  for (const field of ['experience_min_years', 'education_level', 'remote'] as const) {
+    const { ai_value: ai, manual_value: manual } = get(field);
+    fields[field] = present(manual) ? result(manual, 'manual', compare(null, ai, manual))
+      : result(ai, 'ai', compare(null, ai, ai));
+  }
+
+  // Posting language: x28 when it is one of the four posting languages, otherwise the AI.
+  {
+    const { x28_value, ai_value: ai, manual_value: manual } = get('posting_language');
+    const x28 = typeof x28_value === 'string' && POSTING_LANGUAGES.includes(x28_value) ? x28_value : null;
+    const [value, origin]: [unknown, ResolvedOrigin] = present(manual) ? [manual, 'manual'] : present(x28) ? [x28, 'x28'] : [ai, 'ai'];
+    fields.posting_language = result(value, origin, compare(x28, ai, value));
+  }
+
+  // IT or not: agreement, else the single value; on a conflict the AI wins (the spot check found it more
+  // accurate, data-model §8); nothing at all → IT, because x28 tags the whole sample as IT.
+  {
+    const { x28_value: x28, ai_value: ai, manual_value: manual } = get('is_it');
+    const [value, origin]: [unknown, ResolvedOrigin] = present(manual) ? [manual, 'manual']
+      : present(x28) && present(ai) && x28 !== ai ? [ai, 'ai']
+        : present(x28) ? [x28, 'x28'] : present(ai) ? [ai, 'ai'] : [true, 'rule'];
+    fields.is_it = result(value, origin, compare(x28, ai, value));
+  }
+  const isIt = fields.is_it.resolved_value !== false;
+
+  // Role family.
+  {
+    const { x28_value, ai_value, manual_value: manual } = get('role_family');
+    const family = (value: unknown) => typeof value === 'string' ? config.families.get(value) : undefined;
+    const specific = (value: unknown) => Boolean(family(value) && !family(value)!.catch_all);
+    let value: unknown;
+    let origin: ResolvedOrigin;
+    let status: FieldStatus;
+    if (present(manual)) {
+      [value, origin, status] = [manual, 'manual', compare(x28_value, ai_value, manual)];
+    } else if (!isIt) {
+      value = NON_IT;
+      origin = x28_value === NON_IT ? 'x28' : ai_value === NON_IT ? 'ai' : 'rule';
+      status = compare(x28_value, ai_value, value);
+    } else {
+      // A non-IT family cannot stand for an IT job: treat it as no answer.
+      const x28 = family(x28_value)?.is_it ? x28_value : null;
+      const ai = family(ai_value)?.is_it ? ai_value : null;
+      if (present(x28) && present(ai) && x28 !== ai) {
+        const refines = specific(ai) && (!specific(x28) || family(ai)!.refines.includes(x28 as string));
+        [value, origin, status] = refines ? [ai, 'ai', 'refined'] : [ai, 'ai', 'conflict'];
+      } else if (present(x28)) [value, origin, status] = [x28, 'x28', present(ai) ? 'agree' : 'x28_only'];
+      else if (present(ai)) [value, origin, status] = [ai, 'ai', 'ai_only'];
+      else [value, origin, status] = [OTHER_IT, 'rule', 'none'];
+    }
+    fields.role_family = result(value, origin, status);
+  }
+
+  // Occupation: the first mapped JOB tag (IT occupations first, as in x28/project.ts), unless another JOB tag of
+  // the job belongs to the AI's family.
+  {
+    const { manual_value: manual } = get('occupation');
+    const aiFamily = fields.role_family.resolved_origin === 'ai' ? fields.role_family.resolved_value : null;
+    const pick = job.candidates.find(candidate => candidate.family_id === aiFamily) ?? job.candidates[0];
+    fields.occupation = present(manual) ? result(manual, 'manual', pick ? 'x28_only' : 'none')
+      : result(pick?.occupation_id ?? null, 'x28', pick ? 'x28_only' : 'none');
+  }
+
+  // Entry level: the decision order of data-model §4.
+  {
+    const { x28_value, ai_value, manual_value: manual } = get('entry_level');
+    const x28 = x28_value === true ? true : null; // x28 only ever says JUNIOR; null never means false
+    const ai = typeof ai_value === 'boolean' ? ai_value : null; // "unknown" counts as no answer
+    const experience = fields.experience_min_years.resolved_value;
+    const years = typeof experience === 'number' ? experience : null;
+    const title = titleSignal(job.title, config.entry);
+    const entryRule = title === 'entry' || textSignal(job.text, config.entry);
+    let value: boolean | null;
+    let origin: ResolvedOrigin;
+    if (present(manual)) [value, origin] = [manual as boolean, 'manual'];
+    else if (years !== null && years >= 3) {
+      [value, origin] = [false, 'rule'];
+      if (x28 === true || ai === true || entryRule) {
+        issues.push({ kind: 'consistency', field: 'entry_level', detail: { experience_min_years: years, x28, ai, entry_keyword: entryRule } });
+      }
+    } else if (ai !== null) [value, origin] = [ai, 'ai'];
+    else if (title === 'senior') [value, origin] = [false, 'rule'];
+    else if (years !== null && years <= 1) [value, origin] = [true, 'rule'];
+    else if (entryRule) [value, origin] = [true, 'rule'];
+    else if (years !== null && years >= 2) [value, origin] = [false, 'rule'];
+    else if (x28) [value, origin] = [true, 'x28'];
+    else [value, origin] = [null, 'none'];
+    fields.entry_level = result(value, origin, compare(x28, ai, value));
+  }
+
+  // A disagreement nobody has settled by hand becomes a conflict issue, unless a consistency issue covers it.
+  for (const field of resolvedFields) {
+    const { status, resolved_origin, resolved_value } = fields[field];
+    if (status !== 'conflict' || resolved_origin === 'manual' || issues.some(issue => issue.field === field)) continue;
+    const { x28_value, ai_value } = get(field);
+    issues.push({ kind: 'conflict', field, detail: { x28: x28_value ?? null, ai: ai_value ?? null, resolved: resolved_value, origin: resolved_origin } });
+  }
+  return { fields, issues };
+}
+
+// Database side --------------------------------------------------------------------------------------
+
+const jobColumns: Record<ResolvedField, string> = {
+  is_it: 'is_it', role_family: 'role_family_id', occupation: 'occupation_id', entry_level: 'is_entry_level',
+  experience_min_years: 'experience_min_years', education_level: 'education_level_id', remote: 'remote',
+  posting_language: 'posting_language',
+};
+
+export async function readFamilies(db: Connection) {
+  const { rows } = await db.query<FamilyInfo>('SELECT id, is_it, catch_all, refines FROM radar_role_family_catalog');
+  return new Map(rows.map(row => [row.id, row]));
+}
+
+/** Resolves the given jobs and writes the results. Returns the number of open issues it left for them. */
+export async function applyResolution(db: Connection, jobIds: string[], config: ResolveConfig) {
+  if (!jobIds.length) return { jobs: 0, issues: 0 };
+  const jobs = (await db.query<{ id: string; title: string; text_clean: string | null }>(
+    'SELECT id, title, text_clean FROM radar_jobs WHERE id = ANY($1::text[])', [jobIds])).rows;
+  const fieldRows = (await db.query<FieldValues & { job_id: string; field: ResolvedField }>(
+    'SELECT job_id, field, x28_value, ai_value, manual_value FROM radar_job_fields WHERE job_id = ANY($1::text[])', [jobIds])).rows;
+  const candidateRows = (await db.query<OccupationCandidate & { job_id: string }>(
+    `SELECT t.job_id, m.concept_id AS occupation_id, f.family_id
+     FROM radar_job_tags t
+     JOIN radar_source_tag_map m ON m.source = 'x28' AND m.tag_type = t.tag_type AND m.tag_id = t.tag_id
+       AND m.concept_type = 'occupation' AND m.concept_id IS NOT NULL
+     JOIN radar_occupation_families f ON f.occupation_id = m.concept_id
+     JOIN radar_role_family_catalog c ON c.id = f.family_id
+     WHERE t.tag_type = 'JOB' AND t.job_id = ANY($1::text[])
+     ORDER BY t.job_id, c.is_it DESC, t.position`, [jobIds])).rows;
+
+  const inputs = new Map<string, JobInput>(jobs.map(job => [job.id, { id: job.id, title: job.title, text: job.text_clean, fields: {}, candidates: [] }]));
+  for (const row of fieldRows) inputs.get(row.job_id)!.fields[row.field] = row;
+  for (const row of candidateRows) inputs.get(row.job_id)!.candidates.push({ occupation_id: row.occupation_id, family_id: row.family_id });
+
+  const fieldUpdates: Record<string, unknown>[] = [];
+  const jobUpdates: Record<string, unknown>[] = [];
+  const issues: Record<string, unknown>[] = [];
+  for (const input of inputs.values()) {
+    const resolution = resolveJob(input, config);
+    const columns: Record<string, unknown> = { id: input.id };
+    for (const field of resolvedFields) {
+      const { resolved_value, resolved_origin, status } = resolution.fields[field];
+      fieldUpdates.push({ job_id: input.id, field, resolved_value, resolved_origin, status });
+      columns[jobColumns[field]] = resolved_value;
+    }
+    jobUpdates.push(columns);
+    for (const issue of resolution.issues) issues.push({ job_id: input.id, kind: issue.kind, field: issue.field, detail: issue.detail });
+  }
+
+  await bulkInsert(db, 'radar_job_fields',
+    [['job_id', 'text'], ['field', 'text'], ['resolved_value', 'jsonb'], ['resolved_origin', 'text'], ['status', 'text']],
+    fieldUpdates, { conflict: ['job_id', 'field'] });
+  for (let start = 0; start < jobUpdates.length; start += 1000) {
+    await db.query(
+      `UPDATE radar_jobs j SET is_it = t.is_it, role_family_id = t.role_family_id, occupation_id = t.occupation_id,
+         is_entry_level = t.is_entry_level, experience_min_years = t.experience_min_years,
+         education_level_id = t.education_level_id, remote = t.remote, posting_language = t.posting_language
+       FROM jsonb_to_recordset($1::jsonb) AS t(id text, is_it boolean, role_family_id text, occupation_id text,
+         is_entry_level boolean, experience_min_years real, education_level_id text, remote text, posting_language text)
+       WHERE j.id = t.id`, [JSON.stringify(jobUpdates.slice(start, start + 1000))]);
+  }
+
+  // Issues: refresh the open ones that still apply, open new ones, close the ones that no longer apply.
+  await db.query(
+    `UPDATE radar_issues SET status = 'resolved', resolution = 'no longer applies after re-resolving', resolved_at = now()
+     WHERE status = 'open' AND kind IN ('conflict', 'consistency') AND job_id = ANY($1::text[])
+       AND (job_id, kind, field) NOT IN (SELECT job_id, kind, field FROM jsonb_to_recordset($2::jsonb) AS t(job_id text, kind text, field text))`,
+    [jobIds, JSON.stringify(issues)]);
+  for (let start = 0; start < issues.length; start += 1000) {
+    await db.query(
+      `INSERT INTO radar_issues(job_id, kind, field, detail)
+       SELECT job_id, kind, field, detail FROM jsonb_to_recordset($1::jsonb) AS t(job_id text, kind text, field text, detail jsonb)
+       ON CONFLICT ((coalesce(job_id, '')), kind, (coalesce(field, ''))) WHERE status = 'open' DO UPDATE SET detail = excluded.detail`,
+      [JSON.stringify(issues.slice(start, start + 1000))]);
+  }
+  return { jobs: inputs.size, issues: issues.length };
+}

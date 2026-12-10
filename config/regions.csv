@@ -1,0 +1,9 @@
+# The 7 BFS large regions (Grossregionen, NUTS 2).
+code,label_de,label_fr,label_it,label_en
+CH01,Genferseeregion,Région lémanique,Regione del Lemano,Lake Geneva region
+CH02,Espace Mittelland,Espace Mittelland,Espace Mittelland,Espace Mittelland
+CH03,Nordwestschweiz,Suisse du Nord-Ouest,Svizzera nordoccidentale,Northwestern Switzerland
+CH04,Zürich,Zurich,Zurigo,Zurich
+CH05,Ostschweiz,Suisse orientale,Svizzera orientale,Eastern Switzerland
+CH06,Zentralschweiz,Suisse centrale,Svizzera centrale,Central Switzerland
+CH07,Tessin,Tessin,Ticino,Ticino
