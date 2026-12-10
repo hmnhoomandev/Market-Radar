@@ -7,10 +7,8 @@ import { url, type Query } from '../../lib/query';
 import { overviewMetrics } from '../../lib/metrics/insights';
 import { AutoSelect } from '../components/controls';
 import { AddFilters, FilterChips, HiddenQuery, REACH_TITLE, SwitchChip } from '../components/filters';
-import { Icon } from '../components/icons';
 import { PageHead } from '../components/page-head';
 import { SaveReport } from '../components/save-report';
-import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
 import { clearHref, explorerHref, filterChips, filterOptions, OVERVIEW_PATH, selectionLabel, type Chip, type FilterOptions } from '../../lib/metrics/explorer';
 import {
@@ -101,7 +99,6 @@ function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metric
           <noscript><button className="quiet">Apply</button></noscript>
         </Form>
         <span className={s.selection}><b>{number(total)}</b> {total === 1 ? 'job' : 'jobs'}</span>
-        {total > 0 && <Link className="button quiet" href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show jobs<Icon name="arrow" size={15} className="go" /></Link>}
       </div>
       <div className={s.filterRow}>
         {toggles.map(toggle => <Link key={toggle.label} className={s.toggle} href={toggle.href} {...linkProps} data-on={String(toggle.on)}

@@ -18,7 +18,6 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 - Three cards answer the team's questions: **What to learn** (SQL, in 27% of 256 beginner jobs), **Rising skill** (Machine learning & AI, +6.6 points) and **Who hires beginners** (Lavaux Numérique SA, 15 of 164). **Compare** opens the same question in the Builder.
 - Then the canton map and panels titled as questions, among them **Which technologies?** with programming languages and tools. Explanations sit behind the ⓘ by each title; under each chart there is only its source line.
 - Hover a canton for its jobs and share, then click **ZH**: the whole page filters (274 jobs) and the other cantons fade. Switch on **Open to beginners**, or pick a role family from **+ Role family**. Each filter appears as a chip; ✕ removes it.
-- **Show jobs →** opens the same selection as a list.
 
 ## 2. From a number to the postings (3 min)
 
