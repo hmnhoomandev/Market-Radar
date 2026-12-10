@@ -244,7 +244,7 @@ test('the ten metrics on a fixture with known answers', async context => {
   // M9 ---------------------------------------------------------------------------------------------------
   const small = await trendsMetric(db, await filter());
   assert.deepEqual([small.data.status, small.data.periods], ['base-too-small', { p0: { from: '2026-06', to: '2026-08' }, p1: { from: '2026-09', to: '2026-11' }, n0: 0, n1: 3 }]);
-  assert.match(small.notes[0], /^Not enough postings in 2026-06 to 2026-08/);
+  assert.match(small.notes[0], /^Not enough postings in Jun – Aug 2026/);
 
   // M10 --------------------------------------------------------------------------------------------------
   const m10 = await entryBarrierMetric(db, await filter({ exp: '0-1', edu: 'tertiary' }));

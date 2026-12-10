@@ -34,6 +34,9 @@ export type Filter = {
   trendMonths: typeof TREND_MONTHS[number];
   /** The skills panel shows hard skills (M4) or soft skills (M5); both are computed. */
   skillView: 'hard' | 'soft';
+  /** The beginners panel (M10) shows experience or education; the languages panel (M6) combinations or German levels. */
+  barrierView: 'experience' | 'education';
+  languageView: 'combinations' | 'german';
   /** Parameter values that were dropped because they are unknown or malformed. */
   dropped: string[];
 };
@@ -44,7 +47,7 @@ export type Dimension = 'period' | 'canton' | 'role' | 'occ' | 'skill' | 'soft' 
 export const emptyFilter = (): Filter => ({
   from: null, to: null, canton: [], role: [], occ: [], skill: [], skillMatch: 'any', soft: [], lang: [], langset: [],
   company: [], exp: [], edu: [], entry: false, excludeAgencies: false, excludeStale: false,
-  employersWithAgencies: false, trendMonths: 3, skillView: 'hard', dropped: [],
+  employersWithAgencies: false, trendMonths: 3, skillView: 'hard', barrierView: 'experience', languageView: 'combinations', dropped: [],
 });
 
 const month = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -111,6 +114,8 @@ export async function readFilter(db: Connection, query: Query): Promise<Filter> 
   filter.employersWithAgencies = one(query, 'employers') === 'all';
   filter.trendMonths = one(query, 'trend') === '6' ? 6 : 3;
   filter.skillView = one(query, 'skills') === 'soft' ? 'soft' : 'hard';
+  filter.barrierView = one(query, 'barrier') === 'education' ? 'education' : 'experience';
+  filter.languageView = one(query, 'languages') === 'german' ? 'german' : 'combinations';
   return filter;
 }
 
@@ -129,6 +134,8 @@ export function filterQuery(filter: Filter): Query {
   if (filter.employersWithAgencies) query.employers = 'all';
   if (filter.trendMonths !== 3) query.trend = String(filter.trendMonths);
   if (filter.skillView === 'soft') query.skills = 'soft';
+  if (filter.barrierView === 'education') query.barrier = 'education';
+  if (filter.languageView === 'german') query.languages = 'german';
   return query;
 }
 

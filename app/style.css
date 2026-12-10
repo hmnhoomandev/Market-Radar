@@ -310,8 +310,11 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (max-width: 560px) {
   .metrics, .settings { grid-template-columns: 1fr; }
-  .bar-head, .bar-row { grid-template-columns: minmax(96px, 1.3fr) minmax(40px, 1fr) 38px 38px 0; gap: 8px; }
-  .bar-go { display: none; }
+  /* On a phone the label takes its own line, so names are not cut short; bar, share and count sit below it. */
+  .bar-head, .bar-row { grid-template-columns: minmax(0, 1fr) 40px 40px; column-gap: 10px; row-gap: 3px; }
+  .bar-head > :first-child, .bar-head > :nth-child(5), .bar-row > :nth-child(5) { display: none; }
+  .bar-row { padding: 6px 8px; }
+  .bar-label { grid-column: 1 / -1; white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

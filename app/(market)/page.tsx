@@ -1,10 +1,14 @@
+import Form from 'next/form';
 import Link from 'next/link';
 import s from './overview.module.css';
 import { currentDataset } from '../../lib/data/dataset';
 import { monthLabel, number, percent } from '../../lib/format';
 import { url, type Query } from '../../lib/query';
 import { allMetrics } from '../../lib/metrics';
+import { AutoSelect } from '../components/controls';
 import { FilterChips, SwitchChip } from '../components/filters';
+import { Icon } from '../components/icons';
+import { Info } from '../components/info';
 import { PageHead } from '../components/page-head';
 import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
@@ -16,7 +20,10 @@ import {
 
 const linkProps = { scroll: false, prefetch: false } as const;
 
-/** The Overview: key figures and the cross-filtered panels (docs/metrics.md), laid out as mockup variant A. */
+/**
+ * The Overview: key figures and the cross-filtered panels (docs/metrics.md), in the redesign's layout
+ * (docs/redesign-plan.md step 3): the map across, then pairs of panels of similar height.
+ */
 export default async function Overview({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
   const { kind, db } = await currentDataset();
@@ -36,76 +43,104 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 }
 
 function Dashboard({ filter, metrics, chips }: { filter: Filter; metrics: Metrics; chips: Chip[] }) {
-  if (!metrics.postings.data.total) return <div className={s.root}>
-    <FilterBar filter={filter} metrics={metrics} chips={chips} />
-    <section className="panel"><h2>No IT jobs match these filters</h2>
-      <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
-  </div>;
+  const empty = !metrics.postings.data.total;
   return <div className={s.root}>
     <FilterBar filter={filter} metrics={metrics} chips={chips} />
-    <Kpis filter={filter} metrics={metrics} />
-    <div className={s.grid}>
-      <CantonPanel result={metrics.cantons} filter={filter} />
-      <RolesPanel result={metrics.roles} filter={filter} />
-      <SkillsPanel hard={metrics.hardSkills} soft={metrics.softSkills} filter={filter} />
-      <LanguagesPanel result={metrics.languages} filter={filter} />
-      <EntryBarrierPanel result={metrics.entryBarrier} filter={filter} />
-      <EmployersPanel result={metrics.employers} filter={filter} />
-      <div className={s.stack}>
+    {empty ? <section className="panel"><h2>No IT jobs match these filters</h2>
+      <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
+      : <>
+        <Kpis filter={filter} metrics={metrics} />
+        <CantonPanel result={metrics.cantons} filter={filter} />
+        <div className={s.pair}>
+          <RolesPanel result={metrics.roles} filter={filter} />
+          <SkillsPanel hard={metrics.hardSkills} soft={metrics.softSkills} filter={filter} />
+        </div>
+        <div className={s.pair}>
+          <LanguagesPanel result={metrics.languages} filter={filter} />
+          <EmployersPanel result={metrics.employers} filter={filter} />
+        </div>
         <DemandPanel result={metrics.demand} filter={filter} />
-        <TrendsPanel result={metrics.trends} filter={filter} />
-      </div>
-    </div>
+        <div className={s.pair}>
+          <EntryBarrierPanel result={metrics.entryBarrier} filter={filter} />
+          <TrendsPanel result={metrics.trends} filter={filter} />
+        </div>
+      </>}
   </div>;
 }
 
+/** One row above everything it scopes, kept in view while the page scrolls. The period applies as soon as it changes. */
 function FilterBar({ filter, metrics, chips }: { filter: Filter; metrics: Metrics; chips: Chip[] }) {
-  const months = metrics.demand.data.months.map(row => row.month);
+  const months = metrics.demand.data.months.map(row => ({ value: row.month, label: monthLabel(row.month) }));
   const hidden = Object.entries(filterQuery({ ...filter, from: null, to: null }))
     .flatMap(([key, value]) => [value ?? []].flat().map((item, index) => <input key={`${key}-${index}`} type="hidden" name={key} value={item} />));
   const toggles = [
-    { label: 'Open to beginners only', on: filter.entry, href: explorerHref(filter, next => { next.entry = !next.entry; }), title: 'Only jobs that say they are open to beginners' },
-    { label: 'Direct employers only', on: filter.excludeAgencies, href: explorerHref(filter, next => { next.excludeAgencies = !next.excludeAgencies; }), title: 'Leave out jobs posted through recruitment agencies' },
-    { label: 'Hide stale postings', on: filter.excludeStale, href: explorerHref(filter, next => { next.excludeStale = !next.excludeStale; }), title: 'Leave out jobs created more than 365 days before the as-of date' },
+    { label: 'Open to beginners', on: filter.entry, href: explorerHref(filter, next => { next.entry = !next.entry; }), title: 'Only jobs that say they are open to beginners' },
+    { label: 'Direct employers', on: filter.excludeAgencies, href: explorerHref(filter, next => { next.excludeAgencies = !next.excludeAgencies; }), title: 'Leave out jobs posted through recruitment agencies' },
+    { label: 'Hide stale', on: filter.excludeStale, href: explorerHref(filter, next => { next.excludeStale = !next.excludeStale; }), title: 'Leave out jobs created more than 365 days before the as-of date' },
   ];
-  return <section className={s.filterBar} aria-label="Filters">
-    <div className={s.controls}>
-      <form className={s.period} action={OVERVIEW_PATH}>
+  const total = metrics.postings.data.total;
+  return <>
+    <section className={s.filterBar} aria-label="Filters">
+      <Form className={s.period} action={OVERVIEW_PATH} scroll={false} prefetch={false}>
         {hidden}
-        <label><span>Created from</span><select name="from" defaultValue={filter.from ?? ''}><option value="">Any month</option>
-          {months.map(month => <option key={month} value={month}>{monthLabel(month)}</option>)}</select></label>
-        <label><span>to</span><select name="to" defaultValue={filter.to ?? ''}><option value="">Any month</option>
-          {months.map(month => <option key={month} value={month}>{monthLabel(month)}</option>)}</select></label>
-        <button className="quiet">Apply</button>
-      </form>
+        <label><span>From</span><AutoSelect name="from" label="Created from" defaultValue={filter.from ?? ''}
+          options={[{ value: '', label: 'Any month' }, ...months]} /></label>
+        <label><span>to</span><AutoSelect name="to" label="Created until" defaultValue={filter.to ?? ''}
+          options={[{ value: '', label: 'Any month' }, ...months]} /></label>
+        <noscript><button className="quiet">Apply</button></noscript>
+      </Form>
+      <span className={s.divider} aria-hidden="true" />
       {toggles.map(toggle => <Link key={toggle.label} className={s.toggle} href={toggle.href} {...linkProps} data-on={String(toggle.on)}
-        title={toggle.title}><i aria-hidden="true" />{toggle.label}<span className={s.srOnly}>{toggle.on ? ' (on)' : ' (off)'}</span></Link>)}
-      <span className={s.selection}><b>{number(metrics.postings.data.total)}</b> IT jobs in this selection
-        {metrics.postings.data.total > 0 && <Link className={s.showJobs} href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show these jobs →</Link>}</span>
-    </div>
-    <FilterChips chips={chips} clearHref={clearHref(filter)} empty="No filters yet: every IT posting is counted. Click a bar, canton or month to filter.">
-      {filter.skill.length > 1 && <SwitchChip href={explorerHref(filter, next => { next.skillMatch = next.skillMatch === 'all' ? 'any' : 'all'; })}
-        group="Skills" label={filter.skillMatch === 'all' ? 'all of them' : 'any of them'} />}
-    </FilterChips>
-    {metrics.postings.notes.map(note => <p key={note} className={s.notice} role="status">{note}</p>)}
-  </section>;
+        title={toggle.title}><i aria-hidden="true" />{toggle.label}<span className="sr-only">{toggle.on ? ' (on)' : ' (off)'}</span></Link>)}
+      <FilterChips chips={chips} clearHref={clearHref(filter)}>
+        {filter.skill.length > 1 && <SwitchChip href={explorerHref(filter, next => { next.skillMatch = next.skillMatch === 'all' ? 'any' : 'all'; })}
+          group="Skills" label={filter.skillMatch === 'all' ? 'all of them' : 'any of them'} />}
+      </FilterChips>
+      <span className={s.selection}><b>{number(total)}</b> {total === 1 ? 'job' : 'jobs'}</span>
+      {total > 0 && <Link className="button quiet" href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show jobs<Icon name="arrow" size={15} className="go" /></Link>}
+    </section>
+    {metrics.postings.notes.map(note => <p key={note} className="notice" role="status">{note}</p>)}
+  </>;
+}
+
+/** A line of the monthly counts behind the first figure, without the month in progress. */
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const width = 84;
+  const height = 30;
+  const max = Math.max(1, ...values);
+  const points = values.map((value, index) => `${((index * width) / (values.length - 1)).toFixed(1)},${(height - 3 - (value / max) * (height - 6)).toFixed(1)}`).join(' ');
+  return <svg className={s.spark} viewBox={`0 0 ${width} ${height}`} aria-hidden="true"><polyline points={points} /></svg>;
+}
+
+function Kpi({ label, info, value, sub, href, on, children }: {
+  label: string; info: string; value: string; sub: string; href?: string; on?: boolean; children?: React.ReactNode;
+}) {
+  return <div className={s.kpi} data-link={String(Boolean(href))} data-on={String(Boolean(on))}>
+    <div className={s.kpiLabel}>{href ? <Link href={href} {...linkProps} className={s.kpiLink}>{label}</Link> : label}<Info label={`About “${label}”`}>{info}</Info></div>
+    <div className={s.kpiRow}><strong>{value}</strong>{children}</div>
+    <small>{sub}</small>
+  </div>;
 }
 
 function Kpis({ filter, metrics }: { filter: Filter; metrics: Metrics }) {
-  const { postings, languages, employers } = metrics;
+  const { postings, languages, employers, demand } = metrics;
   const data = postings.data;
   const german = languages.data.germanNotRequired;
+  const agencies = employers.data.agencyShare === null ? null : Math.round(employers.data.agencyShare * employers.base);
   return <section className={s.kpis} aria-label="Key figures">
-    <div className={s.kpi} data-lead="true"><span>IT jobs</span><strong>{number(data.total)}</strong><small>in this selection</small></div>
-    <Link className={s.kpi} href={explorerHref(filter, next => { next.entry = !next.entry; })} {...linkProps} data-on={String(filter.entry)}
-      title={filter.entry ? 'Show all jobs again' : 'Show only jobs open to beginners'}>
-      <span>Open to beginners</span><strong>{percent(data.entryShare, postings.base)}</strong>
-      <small>{number(data.entry)} of {number(postings.base)} jobs · {filter.entry ? 'showing only these' : 'click to show only these'}</small>
-    </Link>
-    <div className={s.kpi}><span>Beginner status unclear</span><strong>{percent(data.unknownShare, postings.base)}</strong><small>{number(data.unknown)} postings do not say</small></div>
-    <div className={s.kpi}><span>German not required</span><strong>{percent(german.share, german.base)}</strong>
-      <small>{number(german.count)} of {number(german.base)} jobs that name a language</small></div>
-    <div className={s.kpi}><span>Through agencies</span><strong>{percent(employers.data.agencyShare, employers.base)}</strong>
-      <small>posted by recruitment agencies</small></div>
+    <Kpi label="IT jobs" value={number(data.total)} sub="in this selection"
+      info="IT postings that are online and not duplicates. The filters above change this number; the line shows new postings per month.">
+      <Sparkline values={demand.data.months.filter(row => !row.partial).map(row => row.count)} />
+    </Kpi>
+    <Kpi label="Open to beginners" value={percent(data.entryShare, postings.base)} sub={`${number(data.entry)} of ${number(postings.base)} jobs`}
+      href={explorerHref(filter, next => { next.entry = !next.entry; })} on={filter.entry}
+      info={filter.entry ? 'Jobs open to beginners. Click to show all jobs again.' : 'Jobs that say they are open to beginners. Click to show only these.'} />
+    <Kpi label="Beginner status unclear" value={percent(data.unknownShare, postings.base)} sub={`${number(data.unknown)} jobs`}
+      info="The posting says nothing about whether beginners are welcome." />
+    <Kpi label="German not required" value={percent(german.share, german.base)} sub={`${number(german.count)} of ${number(german.base)} jobs`}
+      info="Of the jobs that name a required language, those that do not require German. Preferred languages are left out." />
+    <Kpi label="Through agencies" value={percent(employers.data.agencyShare, employers.base)} sub={agencies === null ? 'posted by agencies' : `${number(agencies)} jobs`}
+      info={'Posted by recruitment agencies rather than by the employer. "Direct employers" above leaves them out.'} />
   </section>;
 }

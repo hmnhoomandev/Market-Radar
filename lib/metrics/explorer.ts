@@ -58,7 +58,8 @@ export const monthHref = (filter: Filter, month: string) => explorerHref(filter,
 
 /** Removes every filter; the Overview's panel settings stay. */
 export const clearAll: FilterChange = next => {
-  Object.assign(next, emptyFilter(), { employersWithAgencies: next.employersWithAgencies, trendMonths: next.trendMonths, skillView: next.skillView });
+  const { employersWithAgencies, trendMonths, skillView, barrierView, languageView } = next;
+  Object.assign(next, emptyFilter(), { employersWithAgencies, trendMonths, skillView, barrierView, languageView });
 };
 export const clearHref = (filter: Filter) => explorerHref(filter, clearAll);
 

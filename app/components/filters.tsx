@@ -25,7 +25,9 @@ export function filterFlags(filter: Filter, link: (change: FilterChange) => stri
 }
 
 export function FilterChips({ chips, flags = [], clearHref, empty, children }: {
-  chips: Chip[]; flags?: FilterFlag[]; clearHref?: string; empty: string;
+  chips: Chip[]; flags?: FilterFlag[]; clearHref?: string;
+  /** Said when no filter is on; pages that need no such line leave it out. */
+  empty?: string;
   /** More chips after the filters, such as the any/all switch for several skills. */
   children?: ReactNode;
 }) {
@@ -37,7 +39,7 @@ export function FilterChips({ chips, flags = [], clearHref, empty, children }: {
       aria-label={`Remove filter: ${flag.chip}`}><b>{flag.chip}</b><i aria-hidden="true">✕</i></Link>)}
     {children}
     {any && clearHref && <Link className={s.clear} href={clearHref} {...linkProps}>Clear all</Link>}
-    {!any && <span className={s.none}>{empty}</span>}
+    {!any && empty && <span className={s.none}>{empty}</span>}
     {flags.filter(flag => !flag.on && flag.add).map(flag => <Link key={flag.chip} className={s.toggle} href={flag.href} {...linkProps}
       title={flag.title}>{flag.add}</Link>)}
   </div>;

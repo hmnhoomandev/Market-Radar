@@ -2,6 +2,7 @@
 // rule (§1.3) and returns counts and shares over the universe of resolved values, never over raw x28 values.
 
 import type { Connection } from '../data/db';
+import { periodLabel } from '../format';
 import {
   DEMAND_MONTHS, SOURCE_LABELS, TOP_COMBINATIONS, TOP_N, TREND_MIN_ITEM_JOBS, TREND_MIN_PERIOD_JOBS, TREND_MIN_Z, TREND_ROWS,
 } from './constants';
@@ -343,7 +344,8 @@ export async function trendsMetric(db: Connection, filter: Filter): Promise<Metr
   const notes = [SNAPSHOT_CAVEAT];
   const data: TrendsData = { periods: { p0, p1, n0, n1 }, roles: empty, skills: empty, status: 'base-too-small' };
   if (!source.asOf || n0 < TREND_MIN_PERIOD_JOBS || n1 < TREND_MIN_PERIOD_JOBS) {
-    notes.unshift(`Not enough postings in ${n0 < TREND_MIN_PERIOD_JOBS ? `${p0.from} to ${p0.to}` : `${p1.from} to ${p1.to}`} to compare (at least ${TREND_MIN_PERIOD_JOBS} per period).`);
+    const short = n0 < TREND_MIN_PERIOD_JOBS ? p0 : p1;
+    notes.unshift(`Not enough postings in ${periodLabel(short.from, short.to)} to compare (at least ${TREND_MIN_PERIOD_JOBS} per period).`);
     return result(data, n0 + n1, source, notes);
   }
   type Raw = { id: string; label: string; k0: number; k1: number };

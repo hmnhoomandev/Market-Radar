@@ -15,13 +15,17 @@ export const percent = (share: number | null, base: number) => {
 };
 
 const monthDate = (month: string) => new Date(`${month}-01T00:00:00Z`);
+// Month names come from en-US, which writes "Sep" where en-CH and en-GB write "Sept".
 /** A month (YYYY-MM) as "Dec 2026". */
 export const monthLabel = (month: string) =>
-  new Intl.DateTimeFormat('en-CH', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(monthDate(month));
+  new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(monthDate(month));
 /** A month (YYYY-MM) as "Dec". */
-export const shortMonth = (month: string) => new Intl.DateTimeFormat('en-CH', { month: 'short', timeZone: 'UTC' }).format(monthDate(month));
-/** "Dec 2026", or "Jun 2026 – Nov 2026". */
-export const periodLabel = (from: string, to: string) => (from === to ? monthLabel(from) : `${monthLabel(from)} – ${monthLabel(to)}`);
+export const shortMonth = (month: string) => new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(monthDate(month));
+/** "Dec 2026", "Jun – Nov 2026", or "Nov 2025 – Jan 2026". */
+export const periodLabel = (from: string, to: string) => {
+  if (from === to) return monthLabel(from);
+  return from.slice(0, 4) === to.slice(0, 4) ? `${shortMonth(from)} – ${monthLabel(to)}` : `${monthLabel(from)} – ${monthLabel(to)}`;
+};
 
 /** A calendar date (YYYY-MM-DD) as "1 Dec 2026". */
 export const dayLabel = (date: string | null) => (date
