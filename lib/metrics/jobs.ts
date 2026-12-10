@@ -2,9 +2,9 @@
 // and one posting with the origin of each value. The list and the CSV use the same filter and universe as the
 // Overview and the Builder, so a count there and the length of the list here agree.
 //
-// Privacy (docs/data-model.md §1): the posting text never leaves the database. The page shows the quotes the
-// AI and x28 gave for each value; these are short parts of the text, and real data only reaches signed-in
-// staff (lib/data/dataset.ts), so guests only ever see quotes from the invented demo postings.
+// Privacy (docs/data-model.md §1): the posting text, with personal data removed, is shown on the posting page
+// with the quotes behind each value marked (docs/insights-plan.md I9). Real data only reaches signed-in staff
+// (lib/data/dataset.ts), so guests only ever see the invented demo texts. The text never goes into a CSV.
 
 import { csv } from '../csv';
 import type { Connection } from '../data/db';
@@ -153,6 +153,8 @@ export type JobDetail = {
   cantons: { code: string; label: string }[];
   roleFamilyId: string; occupationId: string | null;
   workload: string | null; flags: string[];
+  /** The posting text with personal data removed (text_clean); null when the source gave none. */
+  text: string | null;
   fields: FieldRow[];
   hardSkills: SkillItem[]; implied: ImpliedSkill[]; softSkills: SkillItem[]; languages: LanguageItem[];
 };
@@ -167,11 +169,11 @@ export async function jobDetail(db: Connection, id: string): Promise<JobDetail |
     via_agency: boolean; agency_reason: string | null; created: string; first_seen: string; last_seen: string; deleted: boolean;
     duplicate_of: string | null; is_it: boolean; role_family_id: string; occupation_id: string | null; is_entry_level: boolean | null;
     experience_min_years: number | null; education_level_id: string | null; remote: string | null; posting_language: string | null;
-    workload_min: number | null; workload_max: number | null; quality_flags: string[];
+    workload_min: number | null; workload_max: number | null; quality_flags: string[]; text_clean: string | null;
   }>(`SELECT j.id, j.source, j.title, j.url, j.company_id, c.name AS company, c.is_agency AS company_agency, j.via_agency, j.agency_reason,
       ${createdSql} AS created, j.first_seen::text AS first_seen, j.last_seen::text AS last_seen, j.deleted, j.duplicate_of, j.is_it,
       j.role_family_id, j.occupation_id, j.is_entry_level, j.experience_min_years, j.education_level_id, j.remote, j.posting_language,
-      j.workload_min, j.workload_max, j.quality_flags
+      j.workload_min, j.workload_max, j.quality_flags, j.text_clean
     FROM radar_jobs j JOIN radar_companies c ON c.id = j.company_id WHERE j.id = $1`, [id])).rows[0];
   if (!job) return null;
 
@@ -241,7 +243,7 @@ export async function jobDetail(db: Connection, id: string): Promise<JobDetail |
     excluded: job.deleted ? 'deleted' : job.duplicate_of ? 'duplicate' : !job.is_it ? 'not_it' : null,
     duplicateOf: job.duplicate_of,
     cantons, roleFamilyId: job.role_family_id, occupationId: job.occupation_id,
-    workload: workloadLabel(job.workload_min, job.workload_max), flags: job.quality_flags,
+    workload: workloadLabel(job.workload_min, job.workload_max), flags: job.quality_flags, text: job.text_clean,
     fields, hardSkills, implied, softSkills: stated('soft'), languages,
   };
 }

@@ -1,16 +1,18 @@
 // One posting with the origin of every value (docs/restructure-plan.md, /jobs/[id]): shown beside the job list
-// and on the posting's own page. The posting text itself is never shown, only the quotes that back each value.
+// and on the posting's own page. Below the values comes the posting text, with the quotes that back each value
+// marked (docs/insights-plan.md I9).
 // Each value carries one small origin label; its quote shows on hover, or for every value with "Show quotes"
 // (docs/redesign-plan.md step 5).
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import s from './jobs.module.css';
 import { Info } from '../../components/info';
 import { Icon } from '../../components/icons';
 import { url } from '../../../lib/query';
 import { JOBS_PATH, type FieldRow, type JobDetail, type JobField, type Origin } from '../../../lib/metrics/jobs';
 import { dayLabel } from '../../../lib/format';
+import { highlight, type Quote } from '../../../lib/metrics/highlight';
 
 const fieldLabels: Record<JobField, string> = {
   is_it: 'IT job', role_family: 'Role family', occupation: 'Occupation (ESCO)', entry_level: 'Open to beginners',
@@ -127,6 +129,7 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
       <Link href={url(JOBS_PATH, { company: job.company.id })} prefetch={false}>{job.company.name}</Link>
       {job.cantons.length > 0 && <> · {job.cantons.map(canton => canton.label).join(', ')}</>}
       {' '}· posted {dayLabel(job.created)}
+      {job.text && <> · <a href="#posting-text">Read the text ↓</a></>}
       {staff && job.url && <> · <a href={job.url} target="_blank" rel="noopener noreferrer">Open original ↗</a></>}
     </p>
     {job.excluded && <p className={`notice ${s.excluded}`} role="note">{excludedNotes[job.excluded]}</p>}
@@ -164,7 +167,34 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
         label={[language.label, language.level].filter(Boolean).join(' · ')}
         detail={`${requirementText(language.requirement)} · from ${originLabels[language.origin].label}`} />)}
     </ul> : <p className={s.unknown}>None named.</p>}
+
+    <PostingText job={job} demo={demo} />
   </article>;
+}
+
+/** The posting text, with the words behind each value marked; hovering a mark names the values it backs. */
+function PostingText({ job, demo }: { job: JobDetail; demo: boolean }) {
+  if (!job.text) return null;
+  const quotes: Quote[] = [
+    ...job.fields.flatMap(row => (row.quote && row.value ? [{ quote: row.quote, label: `${fieldLabels[row.field]}: ${row.value}` }] : [])),
+    ...[...job.hardSkills, ...job.softSkills].flatMap(item => (item.quote ? [{ quote: item.quote, label: item.label }] : [])),
+    ...job.languages.flatMap(item => (item.quote ? [{ quote: item.quote, label: [item.label, item.level].filter(Boolean).join(' ') }] : [])),
+  ];
+  const segments = highlight(job.text, quotes);
+  return <section className={s.text} id="posting-text" aria-label="Posting text">
+    <h3>Posting text
+      <Info label="About the posting text">
+        <p>The text of the posting, with names, e-mail addresses and phone numbers removed.</p>
+        <p>Marked words are the quotes behind the values above; hover a mark to see which. The AI’s quotes are always in the text; x28’s tag phrases are marked only where they appear word for word.</p>
+        <p>{demo ? 'Demo posting: the text is invented.' : 'Real postings are shown to signed-in staff only, and the text never goes into a CSV.'}</p>
+      </Info>
+    </h3>
+    <div className={s.textBody}>
+      {segments.map((segment, index) => segment.labels.length
+        ? <mark key={index} title={segment.labels.join(' · ')}>{segment.text}</mark>
+        : <Fragment key={index}>{segment.text}</Fragment>)}
+    </div>
+  </section>;
 }
 
 const requirementText = (requirement: string) => (requirement === 'required' ? 'Required' : requirement === 'preferred' ? 'Preferred' : 'Requirement not stated');
