@@ -28,7 +28,7 @@ Use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env.local` and s
 - `EDITOR_PASSWORD` for the local editor sign-in (leave the email empty);
 - `SESSION_SECRET`, a random value of at least 32 characters, for example from `openssl rand -hex 32`;
 - `OPENROUTER_API_KEY` for the AI steps and for AI Radar. It stays in `.env.local` and is never committed. `RADAR_MODEL`, `RADAR_HOURLY_LIMIT` and `RADAR_DAILY_LIMIT` tune AI Radar (`.env.example`);
-- `ELEVENLABS_API_KEY` for AI Radar's voice, also only in `.env.local`. `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL` and `RADAR_VOICE_DAILY_CHARACTERS` tune it.
+- `ELEVENLABS_API_KEY` for AI Radar's voice, also only in `.env.local`. `ELEVENLABS_VOICE_ID` (the default voice; visitors can pick another in the settings), `ELEVENLABS_MODEL` and `RADAR_VOICE_DAILY_CHARACTERS` tune it. `npm run voice-samples` remakes the voice samples in `public/voices/` (six short ElevenLabs calls).
 
 Then run `npm run dev` and open http://localhost:3000.
 

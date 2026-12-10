@@ -59,7 +59,7 @@ test('a request is checked before anything is spent', () => {
     history: [{ role: 'assistant', text: 'Hello' }, { role: 'user', text: 'A' }, { role: 'user', text: 'B' }, { role: 'assistant', text: 'C' }, { role: 'user', text: 'failed' }],
   });
   assert.deepEqual(parsed, {
-    question: 'Which canton?', page: '/', voice: false,
+    question: 'Which canton?', page: '/', voice: false, speaker: null,
     history: [{ role: 'user', text: 'A\n\nB' }, { role: 'assistant', text: 'C' }],
   }, 'starts with a question, joins two in a row, drops an unanswered question and a foreign page');
   // The page AI Radar came from (?from=) is only ever a path on this site.

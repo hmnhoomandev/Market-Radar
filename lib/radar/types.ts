@@ -40,8 +40,8 @@ export type RadarEvent =
   | { type: 'error'; text: string };
 
 export type RadarTurn = { role: 'user' | 'assistant'; text: string };
-/** `voice`: speak the answer (docs/radar-plan.md E8). */
-export type RadarRequest = { question: string; history: RadarTurn[]; page: string; voice: boolean };
+/** `voice`: speak the answer (docs/radar-plan.md E8); `speaker`: the key of the voice picked in the settings (lib/voice/voices.ts). */
+export type RadarRequest = { question: string; history: RadarTurn[]; page: string; voice: boolean; speaker?: string | null };
 
 /** I18: the size of a question, how much of the conversation the model sees, and the rounds of tool calls. */
 export const RADAR_LIMITS = { question: 600, history: 8, turn: 4000, page: 2000, rounds: 6, figures: 4 } as const;

@@ -1,12 +1,14 @@
 // AI Radar's voice (docs/radar-plan.md E3, E8, E9): what is spoken, how word timings map back to the text, the
 // guests' daily voice budget, and the ElevenLabs client against a fake ElevenLabs. No real calls.
 
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRadarRequest, VoiceBudget } from '../lib/radar/guard';
 import { parseRich, speechPlan, wordTimes } from '../lib/radar/speech';
 import { spokenAnswer } from '../lib/radar/voice';
 import { DEFAULT_SPEECH_MODEL, DEFAULT_VOICE, speak, transcribe, TRANSCRIBE_MODEL, VoiceError } from '../lib/voice/elevenlabs';
+import { VOICES, voiceByKey, voiceSample } from '../lib/voice/voices';
 
 const ANSWER = [
   'In **Zürich**, 71 jobs are open to beginners (demo data).',
@@ -105,6 +107,24 @@ test('the voice is asked for with a plain true; anything else means text only', 
   for (const voice of ['true', 1, undefined, null]) assert.equal((parseRadarRequest({ question: 'Hi', voice }) as { voice: boolean }).voice, false);
 });
 
+test('the voice list has female and male voices with distinct keys and ids, and a sample each', () => {
+  assert.ok(VOICES.some(item => item.gender === 'female') && VOICES.some(item => item.gender === 'male'));
+  assert.equal(new Set(VOICES.map(item => item.key)).size, VOICES.length);
+  assert.equal(new Set(VOICES.map(item => item.id)).size, VOICES.length);
+  assert.ok(VOICES.some(item => item.id === DEFAULT_VOICE), 'the default voice is one of the list');
+  for (const item of VOICES) {
+    assert.match(item.key, /^[a-z]+$/);
+    assert.ok(existsSync(`public${voiceSample(item.key)}`), `public/voices/${item.key}.mp3`);
+  }
+});
+
+test('the picked voice is a key from the list; anything else means the server default', () => {
+  const speaker = (value: unknown) => (parseRadarRequest({ question: 'Hi', voice: true, speaker: value }) as { speaker: string | null }).speaker;
+  assert.equal(speaker('sarah'), 'sarah');
+  assert.equal(voiceByKey(speaker('brian'))?.gender, 'male');
+  for (const value of ['Sarah', 'EXAVITQu4vr4xnSDxMaL', '../george', 1, undefined, null, {}]) assert.equal(speaker(value), null);
+});
+
 test('the ElevenLabs client sends the key, voice and model, and checks what comes back', async () => {
   let url = '', init: RequestInit | undefined;
   const reply = (body: unknown, status = 200) => async (input: string | URL | Request, options?: RequestInit) => {
@@ -118,6 +138,8 @@ test('the ElevenLabs client sends the key, voice and model, and checks what come
   const body = JSON.parse(String(init?.body));
   assert.equal(body.model_id, DEFAULT_SPEECH_MODEL);
   assert.equal(body.text, 'Hallo Zürich.');
+  await speak('Hallo Zürich.', { apiKey: 'k', voice: voiceByKey('alice')?.id, fetch: reply({ audio_base64: 'SUQz', alignment: timings('Hallo Zürich.') }) });
+  assert.match(url, /\/v1\/text-to-speech\/Xb7hH8MSUJpSbSDYk0k2\/with-timestamps/);
 
   await assert.rejects(speak('x', { apiKey: 'k', fetch: reply({ audio_base64: 'SUQz', alignment: null }) }), /no timings/);
   await assert.rejects(speak('x', { apiKey: 'k', fetch: reply({ detail: { message: 'quota exceeded' } }, 401) }), (error: VoiceError) => error.status === 401 && /quota exceeded/.test(error.message));

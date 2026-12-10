@@ -71,6 +71,7 @@ A chat that answers questions about the market from the same data (docs/insights
   - a spoken question is recorded in the browser (push to talk, at most 30 s) and goes to `/api/radar/transcribe`, which sends it to ElevenLabs Scribe v3 and returns the text. Guests have the same limits as for questions, counted apart, so a question asked by voice counts once;
   - with "Speak the answers" on, the route speaks the finished answer with one ElevenLabs call (`eleven_v4_turbo`, `/with-timestamps`) and sends the MP3 and the start and end of each word as a last `speech` event. Only the server's own answer is spoken; the browser cannot send text to be read. A stopped answer is not spoken;
   - `speechPlan` turns the answer into what is spoken (no markup, a pause after each line, at most about 1,800 characters in whole lines) and keeps each word's place in the text, so the page highlights the word being said;
+  - the settings offer six voices (`lib/voice/voices.ts`, three female and three male), each with a short sample in `public/voices/` made once by `npm run voice-samples`. The request names the voice by its key, and the server accepts only keys from the list; without one it uses `ELEVENLABS_VOICE_ID`;
   - guests share a daily budget of spoken characters (`RADAR_VOICE_DAILY_CHARACTERS`, 10,000 by default); after that the answers stay in text. Staff are not counted.
 
 ## Code layout

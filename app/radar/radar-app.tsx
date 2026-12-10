@@ -4,11 +4,13 @@
 // stream in as the model writes them, with the figures they were built from, and are spoken with the word being
 // said highlighted. Questions can be typed or spoken (push to talk). The conversation lasts for the browser session
 // (sessionStorage) and starts again when the data changes (sign-in or sign-out); the mode and the settings are kept
-// in localStorage. Audio stays in memory only.
+// in localStorage, with the voice picked from lib/voice/voices.ts (each has a short sample to hear first). Audio stays
+// in memory only.
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { speechPlan } from '../../lib/radar/speech';
 import { RADAR_LIMITS, RADAR_PATH, RECORDING_SECONDS, TRANSCRIBE_PATH, type Figure, type RadarEvent } from '../../lib/radar/types';
+import { VOICES, voiceByKey, voiceSample } from '../../lib/voice/voices';
 import { Icon } from '../components/icons';
 import { FigureCard, RichText } from './figures';
 import s from './radar.module.css';
@@ -16,7 +18,8 @@ import s from './radar.module.css';
 /** The page the user came from, whose filter "here" means; `label` says it in words. */
 export type Here = { page: string; label: string };
 export type Mode = 'tour' | 'grains' | 'chat';
-type Settings = { mode: Mode; speak: boolean; highlight: boolean };
+/** `voice`: the key of the picked voice; null is the server's default. */
+type Settings = { mode: Mode; speak: boolean; highlight: boolean; voice: string | null };
 /** `voice`: the spoken answer is being made, ready to play, or not there (`note` says why). */
 type Message = {
   id: number; role: 'user' | 'assistant'; text: string; draft: string; figures: Figure[]; status: string | null; error: boolean;
@@ -34,7 +37,8 @@ const MODES: { key: Mode; label: string; hint: string }[] = [
 ];
 /** The modes that work in this version; the others are shown as coming. */
 const READY = new Set<Mode>(['chat']);
-const DEFAULTS: Settings = { mode: 'chat', speak: true, highlight: true };
+const DEFAULTS: Settings = { mode: 'chat', speak: true, highlight: true, voice: null };
+const GENDERS = [{ key: 'female', label: 'Female voices' }, { key: 'male', label: 'Male voices' }] as const;
 const EXAMPLES = [
   'What should a beginner learn to get a data job?',
   'Where are the most jobs for our learners?',
@@ -47,11 +51,13 @@ function readSettings(): Settings {
   try {
     const stored = JSON.parse(localStorage.getItem(SETTINGS) ?? 'null') as Partial<Settings> | null;
     const settings = { ...DEFAULTS, ...stored };
+    settings.voice = voiceByKey(settings.voice)?.key ?? null;
     return READY.has(settings.mode) ? settings : { ...settings, mode: DEFAULTS.mode };
   } catch { return DEFAULTS; }
 }
 
-export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: Here | null; voice: boolean }) {
+/** `defaultVoice`: the key of the server's voice when it is one of the list. */
+export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | 'real'; here: Here | null; voice: boolean; defaultVoice: string | null }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,6 +70,7 @@ export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: H
   const [seconds, setSeconds] = useState(0);
   const [transcribing, setTranscribing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sample, setSample] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -73,7 +80,9 @@ export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: H
   const speeches = useRef(new Map<number, Speech>());
   const audio = useRef<{ context: AudioContext | null; source: AudioBufferSourceNode | null; frame: number }>({ context: null, source: null, frame: 0 });
   const recorder = useRef<{ recorder: MediaRecorder; cancelled: boolean; timer: number } | null>(null);
+  const sampler = useRef<HTMLAudioElement | null>(null);
   const speak = voice && settings.speak;
+  const chosen = settings.voice ?? defaultVoice;
 
   // Stored state is read after the first render, so the server and the browser render the same page.
   useEffect(() => {
@@ -98,7 +107,12 @@ export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: H
   useEffect(() => {
     if (!menu) return;
     const close = (event: MouseEvent | globalThis.KeyboardEvent) => {
-      if (event instanceof globalThis.KeyboardEvent ? event.key === 'Escape' : !menuBox.current?.contains(event.target as Node)) setMenu(false);
+      if (event instanceof globalThis.KeyboardEvent ? event.key === 'Escape' : !menuBox.current?.contains(event.target as Node)) {
+        setMenu(false);
+        sampler.current?.pause();
+        sampler.current = null;
+        setSample(null);
+      }
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', close);
@@ -111,8 +125,9 @@ export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: H
   }, [recording]);
   // Leaving the page stops the voice and the microphone.
   useEffect(() => {
-    const sound = audio.current, mic = recorder;
+    const sound = audio.current, mic = recorder, voiceSampler = sampler;
     return () => {
+      voiceSampler.current?.pause();
       cancelAnimationFrame(sound.frame);
       try { sound.source?.stop(); } catch { /* already stopped */ }
       void sound.context?.close().catch(() => {});
@@ -135,6 +150,9 @@ export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: H
     return audio.current.context;
   }
   function stopVoice() {
+    sampler.current?.pause();
+    sampler.current = null;
+    setSample(null);
     const sound = audio.current;
     cancelAnimationFrame(sound.frame);
     if (sound.source) {
@@ -177,6 +195,20 @@ export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: H
     audio.current.frame = requestAnimationFrame(tick);
   }
 
+  /** Plays the short sample of a voice from public/voices (made by scripts/voice-samples.ts); a second click stops it. */
+  function playSample(key: string) {
+    const again = sample === key;
+    stopVoice();
+    if (again) return;
+    const player = new Audio(voiceSample(key));
+    const done = () => { if (sampler.current === player) { sampler.current = null; setSample(null); } };
+    player.onended = done;
+    player.onerror = done;
+    sampler.current = player;
+    setSample(key);
+    void player.play().catch(done);
+  }
+
   async function ask(question: string) {
     const text = question.trim();
     if (!text || busy) return;
@@ -197,7 +229,7 @@ export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: H
     try {
       const response = await fetch(RADAR_PATH, {
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, history, page: here && useHere ? here.page : '/', voice: speak }),
+        body: JSON.stringify({ question: text, history, page: here && useHere ? here.page : '/', voice: speak, speaker: settings.voice }),
       });
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null) as { error?: string } | null;
@@ -325,6 +357,19 @@ export function RadarApp({ data, here, voice }: { data: 'demo' | 'real'; here: H
               <small>{voice ? 'Read aloud by ElevenLabs' : 'The voice is not set up on this server'}</small></label>
             <label><input type="checkbox" checked={settings.highlight} onChange={() => change({ highlight: !settings.highlight })} />Highlight while speaking
               <small>The word being said; in Tour and Grains, also what it names</small></label>
+            {voice && <fieldset className={s.voices} disabled={!speak}>
+              <legend>Voice <small>New answers use it</small></legend>
+              {GENDERS.map(gender => <div key={gender.key} role="radiogroup" aria-label={gender.label}>
+                <span className={s.gender}>{gender.label}</span>
+                {VOICES.filter(item => item.gender === gender.key).map(item => <div key={item.key} className={s.voice}>
+                  <label><input type="radio" name="radar-voice" checked={chosen === item.key} onChange={() => change({ voice: item.key })} />
+                    {item.name}<small>{item.note}</small></label>
+                  <button type="button" className={s.sample} onClick={() => playSample(item.key)} aria-pressed={sample === item.key}
+                    aria-label={`${sample === item.key ? 'Stop' : 'Hear'} the voice of ${item.name}`} title={sample === item.key ? 'Stop' : 'Hear a sample'}>
+                    <Icon name={sample === item.key ? 'stop' : 'play'} size={12} /></button>
+                </div>)}
+              </div>)}
+            </fieldset>}
             <span className={s.menuNote}>Kept in this browser</span>
           </div>}
         </div>

@@ -52,9 +52,9 @@ async function call(path: string, init: RequestInit, options: Options): Promise<
 
 const numbers = (value: unknown): value is number[] => Array.isArray(value) && value.every(item => typeof item === 'number' && Number.isFinite(item));
 
-/** Speaks the text with the voice and model of the settings; returns the MP3 as base64 and the character timings. */
-export async function speak(text: string, options: Options = {}): Promise<Speech> {
-  const body = await call(`/text-to-speech/${encodeURIComponent(voiceId())}/with-timestamps?output_format=mp3_44100_128`, {
+/** Speaks the text with the given voice id (or the default) and the model of the settings; returns the MP3 as base64 and the character timings. */
+export async function speak(text: string, options: Options & { voice?: string } = {}): Promise<Speech> {
+  const body = await call(`/text-to-speech/${encodeURIComponent(options.voice ?? voiceId())}/with-timestamps?output_format=mp3_44100_128`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     // A calm, steady explainer: a little slower than normal, no added drama.
     body: JSON.stringify({ text, model_id: speechModel(), voice_settings: { stability: 0.6, similarity_boost: 0.75, speed: 0.95 } }),

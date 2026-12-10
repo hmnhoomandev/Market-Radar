@@ -12,6 +12,7 @@ import {
 import type { RadarEvent } from '../../../lib/radar/types';
 import { spokenAnswer } from '../../../lib/radar/voice';
 import { speak, voiceEnabled } from '../../../lib/voice/elevenlabs';
+import { voiceByKey } from '../../../lib/voice/voices';
 
 const refuse = (status: number, error: string) => Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -51,7 +52,8 @@ export async function POST(request: Request) {
           + `${done.usage.input_tokens}+${done.usage.output_tokens} tokens · $${done.usage.cost_usd.toFixed(4)}`);
         if (question.voice && voiceEnabled() && answer && !stopped) {
           const budget = voiceBudget(), limit = voiceDailyCharacters();
-          emit(await spokenAnswer(answer, { speak: text => speak(text), allow: characters => staff || budget.take(characters, limit) }));
+          const voice = voiceByKey(question.speaker)?.id;
+          emit(await spokenAnswer(answer, { speak: text => speak(text, { voice }), allow: characters => staff || budget.take(characters, limit) }));
         }
       } catch (error) {
         console.error('[radar] no answer:', error instanceof Error ? error.message : error);

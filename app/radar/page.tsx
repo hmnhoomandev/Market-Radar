@@ -5,7 +5,8 @@ import type { Connection } from '../../lib/data/db';
 import { one, type Query } from '../../lib/query';
 import { pageContext } from '../../lib/radar/engine';
 import { radarEnabled, safePage } from '../../lib/radar/guard';
-import { voiceEnabled } from '../../lib/voice/elevenlabs';
+import { voiceEnabled, voiceId } from '../../lib/voice/elevenlabs';
+import { VOICES } from '../../lib/voice/voices';
 import { RadarApp, type Here } from './radar-app';
 
 // AI Radar's own page (docs/radar-plan.md E1, E5, E6): the chat on the left, the stage on the right. The button on
@@ -32,6 +33,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
   const { db, kind } = await currentDataset();
   return <main id="content" className="radar-page">
     <PageHead title="AI Radar" data />
-    <RadarApp data={kind} here={from && db ? await here(db, safePage(from)) : null} voice={voiceEnabled()} />
+    <RadarApp data={kind} here={from && db ? await here(db, safePage(from)) : null} voice={voiceEnabled()}
+      defaultVoice={VOICES.find(item => item.id === voiceId())?.key ?? null} />
   </main>;
 }
