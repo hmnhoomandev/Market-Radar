@@ -8,14 +8,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, demoDatabase } from '../lib/data/db';
 import { postingsMetric } from '../lib/metrics';
-import { builderCsv, builderTable, builderTrend, dimensionKeys, groupFilter, readBuilderState } from '../lib/metrics/builder';
+import { builderCsv, builderQuery, builderTable, builderTrend, dimensionKeys, groupFilter, pickGroups, readBuilderState } from '../lib/metrics/builder';
 import { emptyFilter, readFilter } from '../lib/metrics/filter';
 import { buildDemo } from '../lib/sources/demo';
 
 test('builder state falls back to safe defaults', () => {
-  assert.deepEqual(readBuilderState({}), { x: 'role', by: null, view: 'bars', count: 'jobs' });
-  assert.deepEqual(readBuilderState({ x: 'canton', by: 'canton' }), { x: 'canton', by: null, view: 'bars', count: 'jobs' }, 'no split by itself');
-  assert.deepEqual(readBuilderState({ x: 'nope', by: 'lang', view: 'pie', count: 'share' }), { x: 'role', by: 'lang', view: 'heat', count: 'share' });
+  const base = { count: 'jobs', top: null, sort: 'jobs' } as const;
+  assert.deepEqual(readBuilderState({}), { x: 'role', by: null, view: 'bars', ...base });
+  assert.deepEqual(readBuilderState({ x: 'canton', by: 'canton' }), { x: 'canton', by: null, view: 'bars', ...base }, 'no split by itself');
+  assert.deepEqual(readBuilderState({ x: 'nope', by: 'lang', view: 'pie', count: 'share', top: '7', sort: 'size' }),
+    { x: 'role', by: 'lang', view: 'heat', ...base, count: 'share' });
+  const full = readBuilderState({ x: 'plang', by: 'reach', view: 'profile', count: 'column', top: '25', sort: 'name' });
+  assert.deepEqual(full, { x: 'plang', by: 'reach', view: 'profile', count: 'column', top: 25, sort: 'name' });
+  assert.deepEqual(readBuilderState(builderQuery(full)), full, 'the address holds the whole question');
+
+  // The groups a chart shows: the largest, then in the chosen order; months keep theirs.
+  const group = (key: string, jobs: number, other = false) => ({ key, label: key, other, sort: null, jobs });
+  const groups = [group('b', 5), group('a', 9), group('other', 50, true), group('c', 1)];
+  assert.deepEqual(pickGroups('role', groups, 2, 'jobs').map(g => g.key), ['a', 'b'], 'catch-alls come last');
+  assert.deepEqual(pickGroups('role', groups, 3, 'name', false).map(g => g.key), ['a', 'b', 'c']);
+  assert.deepEqual(pickGroups('month', [group('2026-01', 1), group('2026-02', 9), group('2026-03', 5)], 2, 'name').map(g => g.key), ['2026-02', '2026-03']);
 });
 
 test('builder counts, drill-down filters and CSV', async context => {
@@ -67,6 +79,16 @@ test('builder counts, drill-down filters and CSV', async context => {
   assert.equal(trend.months.length, 12);
   assert.ok(trend.series.length > 0 && trend.series.length <= 4);
 
+  // New dimensions: programming languages (with SQL) and "for our learners".
+  const languages = await builderTable(db, filter, 'plang', null);
+  assert.ok(languages.rows.some(row => row.key === 'tech:python'));
+  assert.ok(languages.rows.every(row => row.key !== 'tech:sql' || row.label === 'SQL'));
+  const reach = await builderTable(db, filter, 'reach', null);
+  const reachable = reach.rows.find(row => row.key === 'yes')!;
+  assert.equal(reachable.label, 'For our learners');
+  assert.equal((await postingsMetric(db, groupFilter(filter, 'reach', 'yes')!)).data.total, reachable.jobs);
+  assert.equal(groupFilter(filter, 'reach', 'no'), null);
+
   // CSV: a header and one line per group.
   const csv = await builderCsv(db, filter, readBuilderState({ x: 'role' }));
   const lines = csv.trim().split('\r\n');
@@ -74,4 +96,34 @@ test('builder counts, drill-down filters and CSV', async context => {
   assert.equal(lines.length, (await builderTable(db, filter, 'role', null)).rows.length + 1);
   const companies = await builderCsv(db, filter, readBuilderState({ x: 'company', by: 'role' }));
   assert.ok(companies.includes('"Jet d\'Eau Systèmes SA"') || companies.includes("Jet d'Eau Systèmes SA"), 'employer names pass through');
+  assert.ok(companies.split('\r\n')[0].endsWith('Share of row,Share of column'));
+});
+
+test('every pair of dimensions counts consistently', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-pairs-'));
+  context.after(async () => {
+    await closeDatabase();
+    await rm(directory, { recursive: true, force: true });
+  });
+  process.env.LOCAL_DEMO_DATABASE_DIR = join(directory, 'demo');
+  const db = await demoDatabase();
+  await buildDemo(db, { asOf: '2026-12-09', jobs: 160 });
+  const filter = emptyFilter();
+  for (const x of dimensionKeys) {
+    for (const by of dimensionKeys) {
+      if (by === x) continue;
+      const table = await builderTable(db, filter, x, by);
+      const rows = new Map(table.rows.map(row => [row.key, row]));
+      const columns = new Map(table.columns.map(column => [column.key, column]));
+      for (const cell of table.cells) {
+        assert.ok(cell.count <= rows.get(cell.x)!.jobs, `${x} × ${by}: a cell never exceeds its row`);
+        assert.ok(cell.count <= columns.get(cell.y)!.jobs, `${x} × ${by}: a cell never exceeds its column`);
+      }
+      assert.ok(table.rows.every(row => row.jobs <= table.total) && table.columns.every(column => column.jobs <= table.total), `${x} × ${by}`);
+      // The largest cell's link, when the filter can express it, selects exactly its jobs.
+      const [largest] = [...table.cells].sort((a, b) => b.count - a.count);
+      const drill = largest && groupFilter(filter, x, largest.x, { dimension: by, key: largest.y });
+      if (drill) assert.equal((await postingsMetric(db, drill)).data.total, largest.count, `${x} × ${by}: the cell's jobs`);
+    }
+  }
 });

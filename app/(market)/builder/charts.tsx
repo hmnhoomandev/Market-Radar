@@ -1,5 +1,5 @@
-// The Builder's views: bars, grouped bars, heat map, trend lines and the table. Server components; the only
-// interaction is links (every number opens its jobs) and CSS hover tips.
+// The Builder's views: bars, grouped bars, 100% bars, heat map, profile (radar), map, trend lines and the table.
+// Server components; the only interaction is links (every number opens its jobs) and CSS hover tips.
 
 import Link from 'next/link';
 import s from './builder.module.css';
@@ -8,12 +8,20 @@ import { Icon } from '../../components/icons';
 import { jobsLabel, monthLabel, number, percent, shortMonth } from '../../../lib/format';
 import { url } from '../../../lib/query';
 import { filterQuery, type Filter } from '../../../lib/metrics/filter';
-import { dimensions, groupFilter, type BuilderTable, type BuilderTrend, type DimensionKey, type Group } from '../../../lib/metrics/builder';
+import {
+  dimensions, groupFilter, pickGroups, type BuilderState, type BuilderTable, type BuilderTrend, type DimensionKey, type Group,
+} from '../../../lib/metrics/builder';
+import { CantonMap } from '../canton-map';
 import { JOBS_PATH } from '../../../lib/metrics/jobs';
 import { MIN_BASE_SHARE } from '../../../lib/metrics/constants';
 
 /** Series colours in a fixed order, validated for all pairs on the card surface (crimson, blue, yellow, aqua). */
 export const SERIES = ['#a52442', '#257de0', '#e0a100', '#00a888'] as const;
+/** Six colours for the segments of a 100% bar, validated for neighbouring pairs; past six, "Other" is grey. */
+export const SEGMENTS = [...SERIES, '#7a52d1', '#eb6834'] as const;
+const OTHER_COLOUR = '#b9c0cb';
+type Count = BuilderState['count'];
+type Order = BuilderState['sort'];
 const linkProps = { prefetch: false } as const;
 
 /** Rows a ranked list renders; "Show all" opens those past the first BAR_TOP, the CSV has every row. */
@@ -30,22 +38,35 @@ function MaybeLink({ href, className, children, title }: { href: string | null; 
     : <span className={className} title={title} data-static="true">{children}</span>;
 }
 
+/** The jobs in a cell, and what the chosen count shows for it: jobs, share of its row or share of its column. */
+function cellValue(table: BuilderTable, count: Count) {
+  const counts = new Map(table.cells.map(item => [`${item.x}|${item.y}`, item.count]));
+  const n = (row: Group, column: Group) => counts.get(`${row.key}|${column.key}`) ?? 0;
+  const base = (row: Group, column: Group) => (count === 'share' ? row.jobs : count === 'column' ? column.jobs : 1);
+  return {
+    n,
+    value: (row: Group, column: Group) => (count === 'jobs' ? n(row, column) : n(row, column) / Math.max(1, base(row, column))),
+    label: (row: Group, column: Group) => (count === 'jobs' ? number(n(row, column)) : percent(n(row, column) / Math.max(1, base(row, column)), base(row, column))),
+    base,
+  };
+}
+const countWord = (count: Count) => (count === 'share' ? 'of the row' : count === 'column' ? 'of the column' : '');
+
 /** One dimension: the shared ranked bars (share of all jobs in the selection and jobs), each row opening its jobs. */
-export function RankedBars({ table, filter }: { table: BuilderTable; filter: Filter }) {
+export function RankedBars({ table, filter, top, sort }: { table: BuilderTable; filter: Filter; top: number; sort: Order }) {
   return <Bars caption={`${dimensions[table.x].label}: jobs per group`} base={table.total} top={BAR_TOP}
-    rows={table.rows.slice(0, BAR_LIMIT).map(row => ({
+    rows={pickGroups(table.x, table.rows, Math.min(top, BAR_LIMIT), sort).map(row => ({
       key: row.key, label: row.label, count: row.jobs, share: row.jobs / Math.max(1, table.total), other: row.other,
       href: jobsHref(filter, table.x, row.key) ?? undefined,
     }))} />;
 }
 
 /** Two dimensions as grouped bars: per row, one bar for each of the four largest split values. */
-export function GroupedBars({ table, filter, share, limit = 10 }: { table: BuilderTable; filter: Filter; share: boolean; limit?: number }) {
-  const columns = table.columns.filter(column => !column.other).slice(0, SERIES.length);
-  const rows = table.rows.slice(0, limit);
-  const count = (x: string, y: string) => table.cells.find(item => item.x === x && item.y === y)?.count ?? 0;
-  const value = (row: Group, y: string) => (share ? count(row.key, y) / Math.max(1, row.jobs) : count(row.key, y));
-  const max = Math.max(...rows.flatMap(row => columns.map(column => value(row, column.key))), 1e-9);
+export function GroupedBars({ table, filter, count, top, sort }: { table: BuilderTable; filter: Filter; count: Count; top: number; sort: Order }) {
+  const columns = pickGroups(table.by!, table.columns, SERIES.length, 'jobs', false);
+  const rows = pickGroups(table.x, table.rows, top, sort);
+  const cell = cellValue(table, count);
+  const max = Math.max(...rows.flatMap(row => columns.map(column => cell.value(row, column))), 1e-9);
   return <>
     <Legend items={columns.map(column => column.label)} />
     <ol className={s.groups}>
@@ -53,17 +74,120 @@ export function GroupedBars({ table, filter, share, limit = 10 }: { table: Build
         <span className={s.groupLabel}>{row.label}<small>{jobsLabel(row.jobs)}</small></span>
         <span className={s.groupBars}>
           {columns.map((column, index) => {
-            const n = count(row.key, column.key);
+            const n = cell.n(row, column);
             return <MaybeLink key={column.key} href={n ? jobsHref(filter, table.x, row.key, { dimension: table.by!, key: column.key }) : null} className={s.groupBar}
-              title={`${row.label} · ${column.label}: ${jobsLabel(n)}${share ? ` (${percent(n / Math.max(1, row.jobs), row.jobs)} of the row)` : ''}`}>
-              <span className={s.track}><i style={{ width: `${n ? Math.max(1, (value(row, column.key) / max) * 100) : 0}%`, background: SERIES[index] }} /></span>
-              <b>{share ? percent(n / Math.max(1, row.jobs), row.jobs) : number(n)}</b>
+              title={`${row.label} · ${column.label}: ${jobsLabel(n)}${count !== 'jobs' ? ` (${cell.label(row, column)} ${countWord(count)})` : ''}`}>
+              <span className={s.track}><i style={{ width: `${n ? Math.max(1, (cell.value(row, column) / max) * 100) : 0}%`, background: SERIES[index] }} /></span>
+              <b>{cell.label(row, column)}</b>
             </MaybeLink>;
           })}
         </span>
       </li>)}
     </ol>
   </>;
+}
+
+/**
+ * Two dimensions as 100% bars: each row's mix of the six largest split values, the rest as "Other". A job with
+ * several split values counts in each, so a bar shows the mix of values among the row's jobs.
+ */
+export function StackedBars({ table, filter, top, sort }: { table: BuilderTable; filter: Filter; top: number; sort: Order }) {
+  const columns = pickGroups(table.by!, table.columns, SEGMENTS.length, 'jobs', false);
+  const shown = new Set(columns.map(column => column.key));
+  const rows = pickGroups(table.x, table.rows, top, sort);
+  const cell = cellValue(table, 'jobs');
+  const rest = (row: Group) => table.cells.filter(item => item.x === row.key && !shown.has(item.y)).reduce((sum, item) => sum + item.count, 0);
+  return <>
+    <ul className={s.legend} aria-label="Legend">
+      {columns.map((column, index) => <li key={column.key}><i style={{ background: SEGMENTS[index] }} aria-hidden="true" />{column.label}</li>)}
+      {rows.some(row => rest(row) > 0) && <li><i style={{ background: OTHER_COLOUR }} aria-hidden="true" />Other</li>}
+    </ul>
+    <ol className={s.stacks}>
+      {rows.map(row => {
+        const parts = [...columns.map((column, index) => ({ key: column.key, label: column.label, n: cell.n(row, column), colour: SEGMENTS[index], column })),
+          { key: '', label: 'Other', n: rest(row), colour: OTHER_COLOUR, column: null }].filter(part => part.n > 0);
+        const sum = parts.reduce((total, part) => total + part.n, 0);
+        return <li key={row.key}>
+          <span className={s.groupLabel}>{row.label}<small>{jobsLabel(row.jobs)}</small></span>
+          <span className={s.stack} aria-label={`${row.label}: ${parts.map(part => `${part.label} ${Math.round((part.n / sum) * 100)}%`).join(', ')}`}>
+            {parts.map(part => {
+              const width = (part.n / sum) * 100;
+              const href = part.column ? jobsHref(filter, table.x, row.key, { dimension: table.by!, key: part.column.key }) : null;
+              return <span key={part.key || 'other'} className={s.segmentSlot} style={{ width: `${width}%` }}>
+                <MaybeLink href={href} className={s.segment} title={`${row.label} · ${part.label}: ${jobsLabel(part.n)}, ${Math.round(width)}%`}>
+                  <i style={{ background: part.colour }} />
+                  {width >= 9 && <b data-dark={String(part.colour === SEGMENTS[2])}>{Math.round(width)}%</b>}
+                </MaybeLink>
+              </span>;
+            })}
+          </span>
+        </li>;
+      })}
+    </ol>
+  </>;
+}
+
+/**
+ * A profile (radar chart): for up to four groups of the first dimension, the share of their jobs in each of the
+ * largest values of the split, one axis per value. Without a split, one shape: the share of all jobs per group.
+ */
+export function ProfileChart({ table, top, sort }: { table: BuilderTable; top: number; sort: Order }) {
+  const split = Boolean(table.by);
+  const axes = split ? pickGroups(table.by!, table.columns, Math.min(top, 12), sort, false) : pickGroups(table.x, table.rows, Math.min(top, 12), sort, false);
+  if (axes.length < 3) return <p className="empty">A profile needs at least three {dimensions[split ? table.by! : table.x].plural} to draw.</p>;
+  const series = split ? pickGroups(table.x, table.rows, SERIES.length, 'jobs', false) : [{ key: 'all', label: 'All jobs', other: false, sort: null, jobs: table.total }];
+  const cell = cellValue(table, 'share');
+  const value = (group: Group, axis: Group) => (split ? cell.value(group, axis) : axis.jobs / Math.max(1, table.total));
+  const max = Math.max(...series.flatMap(group => axes.map(axis => value(group, axis))), 1e-9);
+  const { top: scaleTop, steps } = ticks(max, true);
+  const size = 560;
+  const centre = size / 2;
+  const radius = 170;
+  const angle = (index: number) => -Math.PI / 2 + (index * 2 * Math.PI) / axes.length;
+  const point = (index: number, v: number) => [centre + Math.cos(angle(index)) * radius * (v / scaleTop), centre + Math.sin(angle(index)) * radius * (v / scaleTop)] as const;
+  const polygon = (values: number[]) => values.map((v, index) => point(index, v).map(n => n.toFixed(1)).join(',')).join(' ');
+  return <figure className={s.profile}>
+    {series.length > 1 && <Legend items={series.map(group => group.label)} line />}
+    <p className={s.ringNote}>Outer ring: {Math.round(scaleTop * 100)}% of {split ? 'each group’s' : 'all'} jobs</p>
+    <svg viewBox={`0 0 ${size} ${size - 40}`} role="img"
+      aria-label={`Profile: share of jobs per ${dimensions[split ? table.by! : table.x].label.toLowerCase()}${split ? ` for the ${series.length} largest ${dimensions[table.x].plural}` : ''}; the table below has the numbers.`}>
+      <g transform="translate(0,-20)">
+        {steps.filter(step => step > 0).map(step => <polygon key={step} points={polygon(axes.map(() => step))} className={s.ring} />)}
+        {axes.map((axis, index) => {
+          const [x2, y2] = point(index, scaleTop);
+          const [lx, ly] = point(index, scaleTop * 1.16);
+          const anchor = Math.abs(lx - centre) < 8 ? 'middle' : lx > centre ? 'start' : 'end';
+          return <g key={axis.key}>
+            <line x1={centre} y1={centre} x2={x2} y2={y2} className={s.spoke} />
+            <text x={lx} y={ly + 4} textAnchor={anchor} className={s.axisLabel}>{clip(axis.label, 24)}<title>{axis.label}</title></text>
+          </g>;
+        })}
+        {/* Ring values along the first axis; the outer ring's value would touch the axis name, so its value is in the legend line. */}
+        {steps.filter(step => step > 0 && step < scaleTop).map(step => <text key={step} x={centre + 5} y={centre - radius * (step / scaleTop) - 3} className={s.tick}>{Math.round(step * 100)}%</text>)}
+        {series.map((group, index) => {
+          const values = axes.map(axis => value(group, axis));
+          return <g key={group.key}>
+            <polygon points={polygon(values)} fill={SERIES[index]} fillOpacity={0.1} stroke={SERIES[index]} strokeWidth={2} strokeLinejoin="round" />
+            {values.map((v, i) => {
+              const [cx, cy] = point(i, v);
+              return <circle key={axes[i].key} cx={cx} cy={cy} r={4} fill={SERIES[index]} stroke="#fff" strokeWidth={1.5} className={s.dot}>
+                <title>{`${group.label} · ${axes[i].label}: ${Math.round(v * 100)}% of ${jobsLabel(group.jobs)}`}</title>
+              </circle>;
+            })}
+          </g>;
+        })}
+      </g>
+    </svg>
+  </figure>;
+}
+
+/** Canton as the first dimension, on the map: darker for more jobs; each canton opens its jobs. */
+export function BuilderMap({ table, filter }: { table: BuilderTable; filter: Filter }) {
+  const cantons = table.rows.filter(row => row.key !== 'unknown').map(row => ({
+    code: row.key, label: row.label, count: row.jobs, share: row.jobs / Math.max(1, table.total),
+    href: jobsHref(filter, 'canton', row.key) ?? '', selected: false,
+  }));
+  return <div className={s.mapView}><CantonMap cantons={cantons} base={table.total} /></div>;
 }
 
 export function Legend({ items, line = false }: { items: string[]; line?: boolean }) {
@@ -76,17 +200,16 @@ export function Legend({ items, line = false }: { items: string[]; line?: boolea
 const HEAT_STEPS = 5;
 
 /** Two dimensions as a heat map in the canton map's colours: the largest rows and columns, darker for more; each cell opens its jobs. */
-export function HeatMap({ table, filter, share, rowLimit = 12, columnLimit = 8 }: {
-  table: BuilderTable; filter: Filter; share: boolean; rowLimit?: number; columnLimit?: number;
-}) {
-  const columns = table.columns.filter(column => !column.other).slice(0, columnLimit);
-  const rows = table.rows.filter(row => !row.other).slice(0, rowLimit);
-  const count = (x: string, y: string) => table.cells.find(item => item.x === x && item.y === y)?.count ?? 0;
-  const value = (row: Group, y: string) => (share ? count(row.key, y) / Math.max(1, row.jobs) : count(row.key, y));
-  // A row too small for shares shows dashes, so its cells stay grey and do not set the scale.
-  const tooSmall = (row: Group) => share && row.jobs < MIN_BASE_SHARE;
-  const max = Math.max(...rows.filter(row => !tooSmall(row)).flatMap(row => columns.map(column => value(row, column.key))), 1e-9);
+export function HeatMap({ table, filter, count, top, sort }: { table: BuilderTable; filter: Filter; count: Count; top: number; sort: Order }) {
+  const columns = pickGroups(table.by!, table.columns, Math.min(top, 12), sort, false);
+  const rows = pickGroups(table.x, table.rows, top, sort, false);
+  const cell = cellValue(table, count);
+  // A row (or column) too small for shares shows dashes, so its cells stay grey and do not set the scale.
+  const tooSmall = (row: Group, column: Group) => count !== 'jobs' && cell.base(row, column) < MIN_BASE_SHARE;
+  const max = Math.max(...rows.flatMap(row => columns.filter(column => !tooSmall(row, column)).map(column => cell.value(row, column))), 1e-9);
+  const share = count !== 'jobs';
   const xLabel = dimensions[table.x].label.toLowerCase();
+  const yLabel = dimensions[table.by!].label.toLowerCase();
   return <div className={s.heatScroll}>
     <table className={s.heat}>
       <caption className="sr-only">{dimensions[table.x].label} by {dimensions[table.by!].label.toLowerCase()}</caption>
@@ -96,17 +219,18 @@ export function HeatMap({ table, filter, share, rowLimit = 12, columnLimit = 8 }
         {rows.map(row => <tr key={row.key}>
           <th scope="row" title={row.label}>{row.label}</th>
           {columns.map(column => {
-            const n = count(row.key, column.key);
-            const v = value(row, column.key);
-            const step = n === 0 || tooSmall(row) ? 0 : Math.min(HEAT_STEPS, 1 + Math.floor((v / max) * (HEAT_STEPS - 0.001)));
+            const n = cell.n(row, column);
+            const v = cell.value(row, column);
+            const step = n === 0 || tooSmall(row, column) ? 0 : Math.min(HEAT_STEPS, 1 + Math.floor((v / max) * (HEAT_STEPS - 0.001)));
             const rowShare = percent(n / Math.max(1, row.jobs), row.jobs);
+            const columnShare = percent(n / Math.max(1, column.jobs), column.jobs);
             const href = n ? jobsHref(filter, table.x, row.key, { dimension: table.by!, key: column.key }) : null;
             return <td key={column.key}>
               <MaybeLink href={href} className={s.cell}>
-                <span data-step={step}>{share ? rowShare : number(n)}</span>
+                <span data-step={step}>{cell.label(row, column)}</span>
                 <span className={s.tip} role="tooltip">
                   <b>{row.label} · {column.label}</b>
-                  {jobsLabel(n)} · {rowShare} of this {xLabel}&apos;s jobs
+                  {jobsLabel(n)} · {rowShare} of this {xLabel}&apos;s jobs · {columnShare} of this {yLabel}&apos;s jobs
                   {href && <em>Click to open the jobs</em>}
                 </span>
               </MaybeLink>
@@ -115,7 +239,7 @@ export function HeatMap({ table, filter, share, rowLimit = 12, columnLimit = 8 }
         </tr>)}
       </tbody>
     </table>
-    <p className={s.scale} aria-hidden="true"><b>{share ? 'Share of row' : 'Jobs'}</b><i data-step={0} />none
+    <p className={s.scale} aria-hidden="true"><b>{count === 'share' ? 'Share of row' : count === 'column' ? 'Share of column' : 'Jobs'}</b><i data-step={0} />none
       <span className={s.ramp}>{Array.from({ length: HEAT_STEPS }, (_, step) => <i key={step} data-step={step + 1} />)}</span>
       {share ? `up to ${percent(max, 100)}` : `1 to ${number(max)}`}</p>
   </div>;
@@ -209,13 +333,16 @@ export function TrendChart({ trend, share }: { trend: BuilderTrend; share: boole
   </figure>;
 }
 
-/** Every group as a row, largest first: the accessible view of each chart and the CSV in small. Each row opens its jobs. */
-export function GroupTable({ table, filter, limit }: { table: BuilderTable; filter: Filter; limit?: number }) {
+/** Every group as a row, largest first (or A–Z): the accessible view of each chart and the CSV in small. Each row opens its jobs. */
+export function GroupTable({ table, filter, limit, sort = 'jobs' }: { table: BuilderTable; filter: Filter; limit?: number; sort?: Order }) {
   const rows = new Map(table.rows.map(row => [row.key, row]));
   const columns = new Map(table.columns.map(column => [column.key, column]));
+  const byName = (a: { x: Group; y: Group | null; count: number }, b: { x: Group; y: Group | null; count: number }) =>
+    a.x.label.localeCompare(b.x.label) || (a.y?.label ?? '').localeCompare(b.y?.label ?? '') || b.count - a.count;
+  const order = sort === 'name' ? byName : (a: { count: number }, b: { count: number }) => b.count - a.count;
   const entries = table.by
-    ? [...table.cells].sort((a, b) => b.count - a.count).map(item => ({ x: rows.get(item.x)!, y: columns.get(item.y) ?? null, count: item.count }))
-    : table.rows.map(row => ({ x: row, y: null as Group | null, count: row.jobs })).sort((a, b) => b.count - a.count);
+    ? [...table.cells].map(item => ({ x: rows.get(item.x)!, y: columns.get(item.y) ?? null, count: item.count })).sort(order)
+    : table.rows.map(row => ({ x: row, y: null as Group | null, count: row.jobs })).sort(order);
   const shown = limit ? entries.slice(0, limit) : entries;
   return <div className="table-scroll">
     <table className={s.table}>

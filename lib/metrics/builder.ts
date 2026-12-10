@@ -9,8 +9,9 @@ import { one, type Query } from '../query';
 import { addMonths, metricSource, OTHER_PROFESSIONAL } from './index';
 import {
   combinationKeySql, educationBucketSql, educationBuckets, experienceBucketSql, experienceBuckets, hardSkillRowsSql, jobsCte, monthSql,
-  Params, statedLanguagesSql, type Filter,
+  Params, reachableSql, statedLanguagesSql, type Filter,
 } from './filter';
+import { technologyLabel, technologySql } from './insights';
 import { educationLabels, experienceLabels } from './explorer';
 import { DEMAND_MONTHS } from './constants';
 
@@ -21,6 +22,7 @@ export const dimensions = {
   category: { label: 'Skill category', plural: 'skill categories', multi: true },
   skill: { label: 'Skill', plural: 'skills', multi: true },
   tool: { label: 'Tool', plural: 'tools', multi: true },
+  plang: { label: 'Programming language', plural: 'programming languages', multi: true },
   soft: { label: 'Soft skill', plural: 'soft skills', multi: true },
   lang: { label: 'Language', plural: 'languages', multi: true },
   langset: { label: 'Language combination', plural: 'language combinations', multi: false },
@@ -28,6 +30,7 @@ export const dimensions = {
   exp: { label: 'Experience asked', plural: 'experience levels', multi: false },
   edu: { label: 'Education asked', plural: 'education levels', multi: false },
   entry: { label: 'Open to beginners', plural: 'beginner statuses', multi: false },
+  reach: { label: 'For our learners', plural: 'learner statuses', multi: false },
   agency: { label: 'Posted by', plural: 'poster types', multi: false },
   month: { label: 'Month created', plural: 'months', multi: false },
 } as const;
@@ -51,6 +54,8 @@ const dimensionSql: Record<DimensionKey, string> = {
   category: skillLevel('category'),
   skill: skillLevel('skill'),
   tool: skillLevel('tool'),
+  plang: `SELECT h.job_id, k.id AS key, k.label_en AS label, false AS other, NULL::int AS sort FROM (${hardSkillRowsSql}) h
+    JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE ${technologySql('languages')}`,
   soft: `SELECT s.job_id, k.id AS key, k.label_en AS label, false AS other, NULL::int AS sort FROM radar_job_skills s
     JOIN j ON j.id = s.job_id JOIN radar_skills k ON k.id = s.skill_id WHERE k.kind = 'soft' AND s.origin <> 'inferred'`,
   lang: `SELECT s.job_id, s.language AS key, l.label_en AS label, false AS other, NULL::int AS sort FROM (${statedLanguagesSql}) s
@@ -64,6 +69,8 @@ const dimensionSql: Record<DimensionKey, string> = {
     FROM j CROSS JOIN LATERAL (SELECT ${educationBucketSql('j')} AS key) b`,
   entry: `SELECT j.id AS job_id, b.key, b.key AS label, b.key = 'unknown' AS other, ${fixed(['yes', 'no', 'unknown'], 'b.key')} AS sort
     FROM j CROSS JOIN LATERAL (SELECT CASE WHEN j.is_entry_level THEN 'yes' WHEN NOT j.is_entry_level THEN 'no' ELSE 'unknown' END AS key) b`,
+  reach: `SELECT j.id AS job_id, CASE WHEN ${reachableSql('j')} THEN 'yes' ELSE 'no' END AS key, '' AS label, false AS other,
+    CASE WHEN ${reachableSql('j')} THEN 1 ELSE 2 END AS sort FROM j`,
   agency: `SELECT j.id AS job_id, CASE WHEN j.via_agency THEN 'agency' ELSE 'direct' END AS key, '' AS label, false AS other,
     CASE WHEN j.via_agency THEN 2 ELSE 1 END AS sort FROM j`,
   month: `SELECT j.id AS job_id, ${monthSql('j')} AS key, ${monthSql('j')} AS label, false AS other, NULL::int AS sort FROM j`,
@@ -72,6 +79,7 @@ const dimensionSql: Record<DimensionKey, string> = {
 const fixedLabels: Partial<Record<DimensionKey, Record<string, string>>> = {
   exp: experienceLabels, edu: educationLabels,
   entry: { yes: 'Open to beginners', no: 'Not for beginners', unknown: 'Not stated' },
+  reach: { yes: 'For our learners', no: 'Not for our learners' },
   agency: { direct: 'Direct employer', agency: 'Recruitment agency' },
 };
 
@@ -91,6 +99,7 @@ export type BuilderTable = {
 async function labelsFor(db: Connection, dimension: DimensionKey, groups: Group[]) {
   if (fixedLabels[dimension]) for (const group of groups) group.label = fixedLabels[dimension]![group.key] ?? group.key;
   if (dimension === 'month') for (const group of groups) group.label = monthLabel(group.key);
+  if (dimension === 'plang') for (const group of groups) group.label = technologyLabel(group.key, group.label);
   if (dimension === 'langset') {
     const names = new Map((await db.query<{ code: string; label: string }>('SELECT code, label_en AS label FROM radar_languages')).rows.map(row => [row.code, row.label]));
     for (const group of groups) group.label = group.key === 'none' ? 'No required language stated' : group.key.split('+').map(code => names.get(code) ?? code).join(' + ');
@@ -178,6 +187,7 @@ export function groupFilter(filter: Filter, dimension: DimensionKey, key: string
       case 'edu': next.edu = [value as Filter['edu'][number]]; return true;
       case 'month': next.from = value; next.to = value; return true;
       case 'entry': if (value !== 'yes') return false; next.entry = true; return true;
+      case 'reach': if (value !== 'yes') return false; next.reach = true; return true;
       case 'agency': if (value !== 'direct') return false; next.excludeAgencies = true; return true;
       case 'canton': case 'soft': case 'lang': {
         const list = narrow(next[dim], value);
@@ -185,7 +195,7 @@ export function groupFilter(filter: Filter, dimension: DimensionKey, key: string
         next[dim] = list;
         return true;
       }
-      case 'category': case 'skill': case 'tool': {
+      case 'category': case 'skill': case 'tool': case 'plang': {
         // Skills combine with "all of them", which the filter can express only when it has one skill or already uses "all".
         if (next.skill.includes(value)) return true;
         if (next.skill.length > 1 && next.skillMatch !== 'all') return false;
@@ -202,12 +212,22 @@ export function groupFilter(filter: Filter, dimension: DimensionKey, key: string
 
 // The question in the URL ------------------------------------------------------------------------------
 
-export const views = ['bars', 'heat', 'trend', 'table'] as const;
+export const views = ['bars', 'stacked', 'heat', 'profile', 'map', 'trend', 'table'] as const;
 export type BuilderView = typeof views[number];
-export type BuilderState = { x: DimensionKey; by: DimensionKey | null; view: BuilderView; count: 'jobs' | 'share' };
+export const tops = [10, 25, 50] as const;
+export type BuilderTop = typeof tops[number];
+/**
+ * The question: what to compare, the optional split, the view, what a number counts (jobs, share of the row or
+ * of the column), how many groups to show (`top`, null for the view's own default) and their order.
+ */
+export type BuilderState = {
+  x: DimensionKey; by: DimensionKey | null; view: BuilderView; count: 'jobs' | 'share' | 'column'; top: BuilderTop | null; sort: 'jobs' | 'name';
+};
 export const BUILDER_PATH = '/builder';
+/** Dimensions with an order of their own (months, scales), which "A–Z" does not change. */
+export const ordered = (dimension: DimensionKey) => ['month', 'exp', 'edu', 'entry', 'reach', 'agency'].includes(dimension);
 
-/** Reads x, by, view and count; unknown values fall back to role family, no split, bars (heat map with a split) and jobs. */
+/** Reads the question; unknown values fall back to role family, no split, bars (heat map with a split), jobs, the view's own number of groups, largest first. */
 export function readBuilderState(query: Query): BuilderState {
   const rawX = one(query, 'x');
   const x: DimensionKey = isDimension(rawX) ? rawX : 'role';
@@ -215,11 +235,32 @@ export function readBuilderState(query: Query): BuilderState {
   const by = isDimension(rawBy) && rawBy !== x ? rawBy : null;
   const rawView = one(query, 'view');
   const view = (views as readonly string[]).includes(rawView) ? rawView as BuilderView : by ? 'heat' : 'bars';
-  return { x, by, view, count: one(query, 'count') === 'share' ? 'share' : 'jobs' };
+  const rawCount = one(query, 'count');
+  const top = Number(one(query, 'top'));
+  return {
+    x, by, view, count: rawCount === 'share' || rawCount === 'column' ? rawCount : 'jobs',
+    top: (tops as readonly number[]).includes(top) ? top as BuilderTop : null, sort: one(query, 'sort') === 'name' ? 'name' : 'jobs',
+  };
 }
 
-export const builderQuery = (state: BuilderState): Query =>
-  ({ x: state.x, by: state.by ?? undefined, view: state.view, count: state.count === 'share' ? 'share' : undefined });
+export const builderQuery = (state: BuilderState): Query => ({
+  x: state.x, by: state.by ?? undefined, view: state.view, count: state.count === 'jobs' ? undefined : state.count,
+  top: state.top ? String(state.top) : undefined, sort: state.sort === 'name' ? 'name' : undefined,
+});
+
+/** How many groups a view shows by default: a ranked list more, a chart with two dimensions fewer. */
+export const defaultTop = (view: BuilderView): BuilderTop => (view === 'bars' || view === 'table' ? 25 : 10);
+
+/**
+ * The groups a chart shows: the `top` largest (catch-all groups last, when there is room), then in the chosen
+ * order. Months and scales keep their own order.
+ */
+export function pickGroups(dimension: DimensionKey, groups: Group[], top: number, sort: BuilderState['sort'], withOther = true) {
+  const ranked = [...groups].filter(group => withOther || !group.other).sort((a, b) => Number(a.other) - Number(b.other) || b.jobs - a.jobs || a.label.localeCompare(b.label));
+  const picked = ranked.slice(0, top);
+  if (ordered(dimension)) return groups.filter(group => picked.includes(group));
+  return sort === 'name' ? picked.sort((a, b) => Number(a.other) - Number(b.other) || a.label.localeCompare(b.label)) : picked;
+}
 
 // CSV -----------------------------------------------------------------------------------------------------
 
@@ -238,9 +279,10 @@ export async function builderCsv(db: Connection, filter: Filter, state: BuilderS
   if (!state.by) return csv([[xLabel, 'Jobs', 'Share of jobs'], ...table.rows.map(row => [row.label, row.jobs, ratio(row.jobs, table.total)])]);
   const rows = new Map(table.rows.map(row => [row.key, row]));
   const columns = new Map(table.columns.map(column => [column.key, column]));
-  return csv([[xLabel, dimensions[state.by].label, 'Jobs', 'Share of row'],
+  return csv([[xLabel, dimensions[state.by].label, 'Jobs', 'Share of row', 'Share of column'],
     ...[...table.cells].sort((a, b) => b.count - a.count).map(item => {
       const row = rows.get(item.x)!;
-      return [row.label, columns.get(item.y)?.label ?? item.y, item.count, ratio(item.count, row.jobs)];
+      const column = columns.get(item.y);
+      return [row.label, column?.label ?? item.y, item.count, ratio(item.count, row.jobs), column ? ratio(item.count, column.jobs) : null];
     })]);
 }

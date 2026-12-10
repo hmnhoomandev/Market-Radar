@@ -2,7 +2,7 @@ import Form from 'next/form';
 import Link from 'next/link';
 import s from './builder.module.css';
 import { AutoSelect, CopyLink } from '../../components/controls';
-import { BAR_LIMIT, GroupedBars, GroupTable, HeatMap, RankedBars, TrendChart, TrendTable } from './charts';
+import { BAR_LIMIT, BuilderMap, GroupedBars, GroupTable, HeatMap, ProfileChart, RankedBars, StackedBars, TrendChart, TrendTable } from './charts';
 import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
@@ -15,7 +15,7 @@ import { Panel } from '../../components/panel';
 import { Info } from '../../components/info';
 import { Icon, type IconName } from '../../components/icons';
 import {
-  BUILDER_PATH, builderQuery, builderTable, builderTrend, dimensionKeys, dimensions, readBuilderState, TREND_SERIES,
+  BUILDER_PATH, builderQuery, builderTable, builderTrend, defaultTop, dimensionKeys, dimensions, ordered, readBuilderState, tops, TREND_SERIES,
   type BuilderState, type BuilderTable, type BuilderTrend, type BuilderView,
 } from '../../../lib/metrics/builder';
 import { metricSource } from '../../../lib/metrics';
@@ -31,8 +31,14 @@ const quickQuestions: { label: string; query: Query }[] = [
   { label: 'Which tools do cloud jobs need?', query: { x: 'tool', view: 'bars', role: 'rf:cloud-devops-engineer' } },
 ];
 
-const viewLabels: Record<BuilderView, { label: string; icon: IconName }> = {
-  bars: { label: 'Bars', icon: 'bars' }, heat: { label: 'Heat map', icon: 'heat' }, trend: { label: 'Trend', icon: 'trend' }, table: { label: 'Table', icon: 'table' },
+const viewLabels: Record<BuilderView, { label: string; icon: IconName; needs?: string }> = {
+  bars: { label: 'Bars', icon: 'bars' },
+  stacked: { label: 'Stacked', icon: 'stacked', needs: 'Needs a split: choose one under “Split by”' },
+  heat: { label: 'Heat map', icon: 'heat', needs: 'Needs a split: choose one under “Split by”' },
+  profile: { label: 'Profile', icon: 'profile' },
+  map: { label: 'Map', icon: 'map', needs: 'Shows cantons: choose Canton under “Compare”' },
+  trend: { label: 'Trend', icon: 'trend' },
+  table: { label: 'Table', icon: 'table' },
 };
 
 export default async function Builder({ searchParams }: { searchParams: Promise<Query> }) {
@@ -77,10 +83,10 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
             <CopyLink />
           </>}
           source={<SourceLine source={source} base={table?.total ?? trend?.totals.reduce((sum, n) => sum + n, 0)} extra={sourceExtra(state, table, trend)} />}>
-          <Result state={state} filter={filter} table={table} trend={trend} />
+          <Result state={state} filter={filter} table={table} trend={trend} href={href} />
         </Panel>
         {state.view !== 'table' && hasData && <Panel title="Table" info={table ? 'Largest groups first. Every row opens its jobs.' : 'Jobs per month for each line.'}>
-          {table ? <GroupTable table={table} filter={filter} limit={25} /> : trend && <TrendTable trend={trend} />}
+          {table ? <GroupTable table={table} filter={filter} limit={25} sort={state.sort} /> : trend && <TrendTable trend={trend} />}
         </Panel>}
       </div>
     </div>
@@ -89,7 +95,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
 
 function Head() {
   return <PageHead title="Builder" data
-    info="Count jobs by any one or two dimensions, as bars, a heat map, a trend or a table. Every number opens its jobs, and the address holds the whole question, so it can be shared." />;
+    info="Count jobs by any one or two dimensions, as bars, 100% bars, a heat map, a profile (radar), a map, a trend or a table. Every number opens its jobs, and the address holds the whole question, so it can be shared." />;
 }
 
 function title(state: BuilderState) {
@@ -107,8 +113,13 @@ function explain(state: BuilderState, table: BuilderTable | null, trend: Builder
   if (!table) return '';
   const plural = dimensions[table.x].plural;
   if (state.view === 'table') return 'Every group, largest first. Every row opens its jobs.';
+  if (state.view === 'map') return 'Jobs per canton; darker means more jobs. Click a canton to see its jobs.';
+  if (state.view === 'profile') return state.by
+    ? `For the ${Math.min(4, table.rows.length)} largest ${plural}, the share of their jobs in each of the largest ${dimensions[state.by].plural}: one axis per ${dimensions[state.by].label.toLowerCase()}. To compare other ${plural}, filter them.`
+    : `The share of all jobs in the selection per ${dimensions[table.x].label.toLowerCase()}, one axis each. Add a split to compare up to four ${plural}.`;
   if (!state.by) return `Share of all jobs in the selection and number of jobs per ${dimensions[table.x].label.toLowerCase()}. Click a row to see its jobs.`;
-  if (state.view === 'heat') return `The largest ${plural} and ${dimensions[state.by].plural}; darker = ${state.count === 'share' ? 'a larger share of the row' : 'more jobs'}. Click a cell to see its jobs.`;
+  if (state.view === 'stacked') return `Each ${dimensions[table.x].label.toLowerCase()}'s mix of the six largest ${dimensions[state.by].plural}; the rest is “Other”. Click a segment to see its jobs.`;
+  if (state.view === 'heat') return `The largest ${plural} and ${dimensions[state.by].plural}; darker = ${state.count === 'share' ? 'a larger share of the row' : state.count === 'column' ? 'a larger share of the column' : 'more jobs'}. Click a cell to see its jobs.`;
   return `Per ${dimensions[table.x].label.toLowerCase()}, the ${Math.min(TREND_SERIES, table.columns.length)} largest ${dimensions[state.by].plural}. Click a bar to see its jobs.`;
 }
 
@@ -119,28 +130,47 @@ function howWeCount(state: BuilderState) {
     multi.length ? `A job with several ${multi.map(key => dimensions[key].plural).join(' or ')} counts in each, so groups can add up to more than the total.` : null,
     state.view === 'trend' || state.x === 'month' || state.by === 'month'
       ? 'Months are creation months of postings still online on the as-of date, so older months hold fewer jobs; this is the age of current postings, not demand over time.' : null,
-    state.count === 'share' && state.view !== 'trend' && state.by ? 'Share of row: the jobs in the cell divided by all jobs of its row.' : null,
+    state.count === 'share' && ['heat', 'bars'].includes(state.view) && state.by ? 'Share of row: the jobs in the cell divided by all jobs of its row.' : null,
+    state.count === 'column' && ['heat', 'bars'].includes(state.view) && state.by ? 'Share of column: the jobs in the cell divided by all jobs of its column.' : null,
+    state.view === 'stacked' && state.by && dimensions[state.by].multi ? `A job with several ${dimensions[state.by].plural} counts in each, so a bar shows the mix of ${dimensions[state.by].plural} named in the row's jobs.` : null,
   ].filter((note): note is string => Boolean(note));
 }
 
 /** How much of the answer the chart shows, when it is not all of it. */
 function sourceExtra(state: BuilderState, table: BuilderTable | null, trend: BuilderTrend | null) {
   if (trend?.more) return `the ${trend.series.length} largest of ${number(trend.series.length + trend.more)} ${dimensions[trend.dimension!].plural}`;
-  if (table && state.view === 'bars' && !state.by && table.rows.length > BAR_LIMIT) return `the ${BAR_LIMIT} largest of ${number(table.rows.length)} ${dimensions[table.x].plural}; the CSV has all`;
+  if (!table || state.view === 'table' || state.view === 'map') return undefined;
+  const top = Math.min(state.top ?? defaultTop(state.view), state.view === 'bars' ? BAR_LIMIT : 50);
+  if (state.view === 'profile' && state.by) {
+    const series = Math.min(4, table.rows.filter(row => !row.other).length);
+    const axes = Math.min(top, 12, table.columns.filter(column => !column.other).length);
+    return `the ${series} largest of ${number(table.rows.length)} ${dimensions[table.x].plural} on ${axes} of ${number(table.columns.length)} ${dimensions[state.by].plural}`;
+  }
+  if (state.view === 'profile' && table.rows.length > Math.min(top, 12)) return `${Math.min(top, 12)} of ${number(table.rows.length)} ${dimensions[table.x].plural}`;
+  if (table.rows.length > top) return `the ${top} largest of ${number(table.rows.length)} ${dimensions[table.x].plural}; the CSV has all`;
   return undefined;
 }
 
-function Result({ state, filter, table, trend }: { state: BuilderState; filter: Filter; table: BuilderTable | null; trend: BuilderTrend | null }) {
-  const share = state.count === 'share';
+function Result({ state, filter, table, trend, href }: {
+  state: BuilderState; filter: Filter; table: BuilderTable | null; trend: BuilderTrend | null; href: (change?: FilterChange, changes?: Partial<BuilderState>) => string;
+}) {
   const none = <p className="empty">No jobs match these filters. Remove a filter to see more.</p>;
   if (trend) return !trend.months.length ? <p className="empty">No complete months in this period.</p>
-    : trend.totals.some(count => count > 0) ? <TrendChart trend={trend} share={share} /> : none;
+    : trend.totals.some(count => count > 0) ? <TrendChart trend={trend} share={state.count !== 'jobs'} /> : none;
   if (!table) return null;
   if (!table.total) return none;
-  if (state.view === 'table') return <GroupTable table={table} filter={filter} />;
-  if (state.view === 'heat') return table.by ? <HeatMap table={table} filter={filter} share={share} />
-    : <p className="empty">A heat map needs two dimensions: choose one under “Split by”.</p>;
-  return table.by ? <GroupedBars table={table} filter={filter} share={share} /> : <RankedBars table={table} filter={filter} />;
+  const top = state.top ?? defaultTop(state.view);
+  const options = { table, filter, top, sort: state.sort };
+  const needsSplit = (what: string) => <p className="empty">{what} needs two dimensions: choose one under “Split by”.</p>;
+  switch (state.view) {
+    case 'table': return <GroupTable table={table} filter={filter} sort={state.sort} />;
+    case 'heat': return table.by ? <HeatMap {...options} count={state.count} /> : needsSplit('A heat map');
+    case 'stacked': return table.by ? <StackedBars {...options} /> : needsSplit('A 100% bar');
+    case 'profile': return <ProfileChart table={table} top={top} sort={state.sort} />;
+    case 'map': return table.x === 'canton' ? <BuilderMap table={table} filter={filter} />
+      : <p className="empty">The map shows cantons. <Link className="text-link" href={href(undefined, { x: 'canton', by: null })} prefetch={false}>Compare by canton</Link> to see it.</p>;
+    default: return table.by ? <GroupedBars {...options} count={state.count} /> : <RankedBars {...options} />;
+  }
 }
 
 function Controls({ state, filter, chips, href, options: choices }: {
@@ -150,13 +180,21 @@ function Controls({ state, filter, chips, href, options: choices }: {
   const hidden = (keep: Query) => <HiddenQuery query={keep} />;
   const months = [{ value: '', label: 'Any month' }, ...choices.month];
   const options = dimensionKeys.map(key => ({ value: key, label: dimensions[key].label }));
-  const shareLabel = state.view === 'trend' ? 'Share of month' : 'Share of row';
-  // Plain bars and the table show both jobs and shares, so "Count" only matters for a split or a trend.
-  const counts = state.view === 'trend' || (Boolean(state.by) && state.view !== 'table');
+  // Plain bars and the table show both jobs and shares, 100% bars and profiles always shares, so "Count" only
+  // matters for a trend, or for grouped bars and the heat map with a split.
+  const counts = state.view === 'trend' || (Boolean(state.by) && (state.view === 'bars' || state.view === 'heat'));
+  const countOptions: { value: BuilderState['count']; label: string }[] = state.view === 'trend'
+    ? [{ value: 'jobs', label: 'Jobs' }, { value: 'share', label: 'Share of month' }]
+    : [{ value: 'jobs', label: 'Jobs' }, { value: 'share', label: 'Share of row' }, { value: 'column', label: 'Share of column' }];
+  const current = state.view === 'trend' && state.count === 'column' ? 'share' : state.count;
+  // How many groups, and in which order, for every view that ranks groups.
+  const ranks = !['trend', 'map'].includes(state.view);
+  const top = state.top ?? defaultTop(state.view);
+  const sortable = ranks && !ordered(state.view === 'profile' && state.by ? state.by : state.x);
   return <aside className={s.controls} aria-label="Question">
     {/* Keyed by the question, so the uncontrolled selects show the new values after a client-side navigation. */}
     <Form key={`${state.x}|${state.by}`} action={BUILDER_PATH} className={s.form} scroll={false} prefetch={false}>
-      {hidden({ ...filterQuery(filter), view: state.view, count: state.count === 'share' ? 'share' : undefined })}
+      {hidden({ ...filterQuery(filter), ...builderQuery(state), x: undefined, by: undefined })}
       <label className={s.step}><span><i>1</i>Compare</span>
         <AutoSelect name="x" label="Compare" defaultValue={state.x} options={options} /></label>
       <label className={s.step}><span><i>2</i>Split by <small>optional</small></span>
@@ -165,16 +203,31 @@ function Controls({ state, filter, chips, href, options: choices }: {
     </Form>
     <div className={s.step}><span><i>3</i>Show as</span>
       <nav className={s.views} aria-label="Show as">
-        {(Object.keys(viewLabels) as BuilderView[]).map(view => <Link key={view} href={href(undefined, { view })} prefetch={false}
-          aria-current={state.view === view ? 'true' : undefined} title={view === 'heat' && !state.by ? 'Needs a split: choose one under “Split by”' : undefined}>
-          <Icon name={viewLabels[view].icon} size={17} />{viewLabels[view].label}</Link>)}
+        {(Object.keys(viewLabels) as BuilderView[]).map(view => {
+          const unmet = view === 'map' ? state.x !== 'canton' : (view === 'heat' || view === 'stacked') && !state.by;
+          return <Link key={view} href={href(undefined, { view })} prefetch={false} data-unmet={String(unmet)}
+            aria-current={state.view === view ? 'true' : undefined} title={unmet ? viewLabels[view].needs : undefined}>
+            <Icon name={viewLabels[view].icon} size={17} />{viewLabels[view].label}</Link>;
+        })}
       </nav>
     </div>
     {counts && <div className={s.step}><span><i>4</i>Count</span>
       <nav className={`segmented ${s.wide}`} aria-label="Count">
-        <Link href={href(undefined, { count: 'jobs' })} prefetch={false} aria-current={state.count === 'jobs' ? 'true' : undefined}>Jobs</Link>
-        <Link href={href(undefined, { count: 'share' })} prefetch={false} aria-current={state.count === 'share' ? 'true' : undefined}>{shareLabel}</Link>
+        {countOptions.map(option => <Link key={option.value} href={href(undefined, { count: option.value })} prefetch={false}
+          aria-current={current === option.value ? 'true' : undefined}>{option.label}</Link>)}
       </nav>
+    </div>}
+    {ranks && <div className={s.step}><span><i>{counts ? 5 : 4}</i>Show</span>
+      <div className={s.showRow}>
+        <nav className="segmented" aria-label="How many groups">
+          {tops.map(value => <Link key={value} href={href(undefined, { top: value === defaultTop(state.view) ? null : value })} prefetch={false}
+            aria-current={top === value ? 'true' : undefined}>Top {value}</Link>)}
+        </nav>
+        {sortable && <nav className="segmented" aria-label="Order">
+          <Link href={href(undefined, { sort: 'jobs' })} prefetch={false} aria-current={state.sort === 'jobs' ? 'true' : undefined} title="Largest first">Most jobs</Link>
+          <Link href={href(undefined, { sort: 'name' })} prefetch={false} aria-current={state.sort === 'name' ? 'true' : undefined} title="Alphabetical">A–Z</Link>
+        </nav>}
+      </div>
     </div>}
     <div className={s.filters}>
       <span className={s.filtersTitle}>Filters

@@ -21,6 +21,9 @@ const paths = {
   trend: 'M3 17l5-5 4 3 8-8M15 7h5v5',
   table: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 10v9',
   learn: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6',
+  stacked: 'M3 6h7v4H3zM10 6h11v4H10zM3 14h12v4H3zM15 14h6v4h-6z',
+  profile: 'M12 3l8.6 6.2-3.3 10.1H6.7L3.4 9.2zM12 3v9M3.4 9.2L12 12l8.6-2.8M6.7 19.3L12 12l5.3 7.3',
+  map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
   building: 'M4 21V5l8-2v18M12 8h8v13M2 21h20M8 8h.01M8 12h.01M8 16h.01M16 12h.01M16 16h.01',
 } as const;
 

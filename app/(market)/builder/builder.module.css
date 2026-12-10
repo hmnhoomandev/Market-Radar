@@ -154,6 +154,15 @@
 .views a[aria-current='true'] svg {
   color: var(--accent);
 }
+/* A view that needs another choice first (a split, or Canton) stays available but quieter. */
+.views a[data-unmet='true']:not([aria-current='true']) {
+  opacity: .55;
+}
+.showRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .wide {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -175,11 +184,11 @@
   font-weight: 600;
   color: var(--ink-2);
 }
-.adders {
+.filters .adders {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
-.adders select {
+.filters .adders select {
   width: 100%;
 }
 .period {
@@ -590,4 +599,107 @@ a.groupBar:hover .track i {
   .result :global(.bar-row) {
     grid-template-columns: minmax(0, 1fr) 40px 40px;
   }
+}
+
+/* 100% bars: each row's mix of the split, with a 2px gap between segments. */
+.stacks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.stacks > li {
+  display: grid;
+  grid-template-columns: minmax(140px, 290px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.stacks > li:last-child {
+  border-bottom: 0;
+}
+.stack {
+  display: flex;
+  height: 24px;
+  gap: 2px;
+}
+.segmentSlot {
+  display: block;
+  min-width: 2px;
+}
+.segment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.segment i {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  transition: filter .12s;
+}
+.stack .segmentSlot:first-child .segment i {
+  border-radius: 4px 3px 3px 4px;
+}
+.stack .segmentSlot:last-child .segment i {
+  border-radius: 3px 4px 4px 3px;
+}
+a.segment:hover i {
+  filter: brightness(.88);
+}
+.segment b {
+  position: relative;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.segment b[data-dark='true'] {
+  color: #0b0b0b;
+}
+
+/* Profile (radar): rings and spokes recessive, the shapes in the series colours. */
+.profile {
+  margin: 0;
+}
+.profile svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.ring {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.spoke {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.axisLabel {
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+.dot {
+  cursor: help;
+}
+.dot:hover {
+  r: 6;
+}
+.mapView {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.ringNote {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--faint);
 }
