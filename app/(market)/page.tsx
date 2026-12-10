@@ -6,10 +6,12 @@ import { monthLabel, number } from '../../lib/format';
 import { url, type Query } from '../../lib/query';
 import { overviewMetrics } from '../../lib/metrics/insights';
 import { AutoSelect } from '../components/controls';
-import { AddFilters, FilterChips, HiddenQuery, REACH_TITLE, SwitchChip } from '../components/filters';
+import { AddFilters, FilterChips, filterFlags, HiddenQuery, OnlyFilters, SwitchChip } from '../components/filters';
+import { Icon } from '../components/icons';
 import { PageHead } from '../components/page-head';
 import { SaveReport } from '../components/save-report';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
+import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { clearHref, explorerHref, filterChips, filterOptions, OVERVIEW_PATH, selectionLabel, type Chip, type FilterOptions } from '../../lib/metrics/explorer';
 import {
   CantonPanel, DemandPanel, EmployersPanel, EntryBarrierPanel, LanguagesPanel, RolesPanel, SkillsPanel, TechnologiesPanel, TrendsPanel,
@@ -73,22 +75,21 @@ function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metric
 }
 
 /**
- * Above everything it scopes, kept in view while the page scrolls: the selects that add a canton, a profession or
- * an employer, the period, the on/off filters and the active filters as chips. Every change applies at once.
+ * Above everything it scopes, kept in view while the page scrolls: one row with the selects that add a canton, a
+ * profession, an employer or an on/off filter ("+ Only"), the period and the job count, which opens these jobs as a
+ * list; below it the active filters as chips, only when there are any. Every change applies at once.
  */
 function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metrics: Metrics; chips: Chip[]; options: FilterOptions }) {
   const months = metrics.demand.data.months.map(row => ({ value: row.month, label: monthLabel(row.month) }));
-  const toggles = [
-    { label: 'Open to beginners', on: filter.entry, href: explorerHref(filter, next => { next.entry = !next.entry; }), title: 'Only jobs that say they are open to beginners' },
-    { label: 'For our learners', on: filter.reach, href: explorerHref(filter, next => { next.reach = !next.reach; }), title: REACH_TITLE },
-    { label: 'Direct employers', on: filter.excludeAgencies, href: explorerHref(filter, next => { next.excludeAgencies = !next.excludeAgencies; }), title: 'Leave out jobs posted through recruitment agencies' },
-    { label: 'Hide stale', on: filter.excludeStale, href: explorerHref(filter, next => { next.excludeStale = !next.excludeStale; }), title: 'Leave out jobs created more than 365 days before the as-of date' },
-  ];
+  const flags = filterFlags(filter, change => explorerHref(filter, change));
+  const active = chips.length > 0 || flags.some(flag => flag.on);
   const total = metrics.postings.data.total;
+  const count = <><b>{number(total)}</b> {total === 1 ? 'job' : 'jobs'}</>;
   return <>
     <section className={s.filterBar} aria-label="Filters">
       <div className={s.filterRow}>
         <AddFilters action={OVERVIEW_PATH} keep={filterQuery(filter)} filter={filter} options={options} keys={['canton', 'role', 'occ', 'company']} />
+        <OnlyFilters flags={flags} className={s.only} />
         <span className={s.divider} aria-hidden="true" />
         <Form className={s.period} action={OVERVIEW_PATH} scroll={false} prefetch={false}>
           <HiddenQuery query={filterQuery({ ...filter, from: null, to: null })} />
@@ -98,16 +99,17 @@ function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metric
             options={[{ value: '', label: 'Any month' }, ...months]} /></label>
           <noscript><button className="quiet">Apply</button></noscript>
         </Form>
-        <span className={s.selection}><b>{number(total)}</b> {total === 1 ? 'job' : 'jobs'}</span>
+        {total > 0
+          ? <Link className={s.selection} href={url(JOBS_PATH, filterQuery(filter))} prefetch={false} title="Show these jobs as a list">
+            {count}<Icon name="arrow" size={14} className="go" /></Link>
+          : <span className={s.selection}>{count}</span>}
       </div>
-      <div className={s.filterRow}>
-        {toggles.map(toggle => <Link key={toggle.label} className={s.toggle} href={toggle.href} {...linkProps} data-on={String(toggle.on)}
-          title={toggle.title}><i aria-hidden="true" />{toggle.label}<span className="sr-only">{toggle.on ? ' (on)' : ' (off)'}</span></Link>)}
-        <FilterChips chips={chips} clearHref={clearHref(filter)}>
+      {active && <div className={s.filterRow}>
+        <FilterChips chips={chips} flags={flags.map(flag => ({ ...flag, add: undefined }))} clearHref={clearHref(filter)}>
           {filter.skill.length > 1 && <SwitchChip href={explorerHref(filter, next => { next.skillMatch = next.skillMatch === 'all' ? 'any' : 'all'; })}
             group="Skills" label={filter.skillMatch === 'all' ? 'all of them' : 'any of them'} />}
         </FilterChips>
-      </div>
+      </div>}
     </section>
     {metrics.postings.notes.map(note => <p key={note} className="notice" role="status">{note}</p>)}
   </>;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Icon } from './icons';
 
 type Option = { value: string; label: string };
@@ -20,6 +21,18 @@ export function AutoSelect({ name, defaultValue, options = [], groups = [], labe
     {groups.map(group => <optgroup key={group.label} label={group.label}>
       {group.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </optgroup>)}
+  </select>;
+}
+
+/** A select of links: picking an option opens its address; the placeholder ("+ Only") stays shown. */
+export function LinkSelect({ label, placeholder, options, className }: {
+  label: string; placeholder: string; options: { label: string; href: string; title?: string }[]; className?: string;
+}) {
+  const router = useRouter();
+  return <select aria-label={label} className={className} value=""
+    onChange={event => router.push(event.currentTarget.value, { scroll: false })}>
+    <option value="" disabled>{placeholder}</option>
+    {options.map(option => <option key={option.href} value={option.href} title={option.title}>{option.label}</option>)}
   </select>;
 }
 

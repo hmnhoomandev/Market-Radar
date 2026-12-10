@@ -5,7 +5,7 @@ import Form from 'next/form';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import s from './filters.module.css';
-import { AutoSelect } from './controls';
+import { AutoSelect, LinkSelect } from './controls';
 import type { Query } from '../../lib/query';
 import type { Chip, FilterChange, FilterOptions } from '../../lib/metrics/explorer';
 import type { Filter } from '../../lib/metrics/filter';
@@ -48,6 +48,21 @@ export function FilterChips({ chips, flags = [], clearHref, empty, children }: {
     {flags.filter(flag => !flag.on && flag.add).map(flag => <Link key={flag.chip} className={s.toggle} href={flag.href} {...linkProps}
       title={flag.title}>{flag.add}</Link>)}
   </div>;
+}
+
+/**
+ * The on/off filters that are off, as one "+ Only" select next to the others (the Overview); those that are on
+ * show as chips. Without JavaScript they are links.
+ */
+export function OnlyFilters({ flags, className }: { flags: FilterFlag[]; className?: string }) {
+  const off = flags.filter(flag => !flag.on);
+  if (!off.length) return null;
+  const options = off.map(flag => ({ label: (flag.add ?? flag.chip).replace(/^\+ /, ''), href: flag.href, title: flag.title }));
+  return <>
+    <LinkSelect label="Add a filter: only some jobs" placeholder="+ Only" options={options}
+      className={className ? `${s.addSelect} ${className}` : s.addSelect} />
+    <noscript>{off.map(flag => <Link key={flag.chip} className={s.toggle} href={flag.href} {...linkProps}>{flag.add ?? flag.chip}</Link>)}</noscript>
+  </>;
 }
 
 /** A chip that switches a setting rather than removing a filter (the any/all switch for skills). */

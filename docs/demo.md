@@ -17,7 +17,7 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 - **Overview**: four key figures with their change against the three months before: 900 IT jobs, 36 employers hiring directly, 28% open to beginners (256 jobs), 11% for our learners (103 jobs: open to beginners and no German above B1). Changes in counts stay grey (the ⓘ says why); changes in shares are green or red.
 - Three cards answer the team's questions: **What to learn** (SQL, in 27% of 256 beginner jobs), **Rising skill** (Machine learning & AI, +6.6 points) and **Who hires beginners** (Lavaux Numérique SA, 15 of 164). **Compare** opens the same question in the Builder.
 - Then the canton map and panels titled as questions, among them **Which technologies?** with programming languages and tools. Explanations sit behind the ⓘ by each title; under each chart there is only its source line.
-- Hover a canton for its jobs and share, then click **ZH**: the whole page filters (274 jobs) and the other cantons fade. Switch on **Open to beginners**, or pick a role family from **+ Role family**. Each filter appears as a chip; ✕ removes it.
+- Hover a canton for its jobs and share, then click **ZH**: the whole page filters (274 jobs) and the other cantons fade. Pick **Open to beginners** in **+ Only** (with For our learners, Direct employers only and Hide stale postings), or a role family from **+ Role family**. Each filter appears as a chip; ✕ removes it. The count at the end of the filter row (**274 jobs →**) opens the same selection as a list.
 
 ## 2. From a number to the postings (3 min)
 
