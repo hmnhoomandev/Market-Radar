@@ -1,0 +1,82 @@
+// AI Radar's Tour (docs/radar-plan.md E2, E11): while an answer is spoken, the stage shows the page of each step's
+// figure and lights the rows its cue words name. This file turns a script into frames keyed by spoken words, and
+// estimates word times when there is no audio (E8). No server imports: the page uses it.
+
+import type { ScriptStep } from './script';
+import { wordIn } from './script';
+import { speechPlan, type SpeechPlan } from './speech';
+import type { Figure } from './types';
+
+/** What the stage shows: a page of the site, the panel in the spotlight, and the rows lit on it. */
+export type TourView = { href: string; target: string; title: string };
+/** From the spoken word `word` on, the stage shows `view` with `rows` lit. */
+export type TourFrame = { word: number; step: number; view: TourView | null; rows: string[] };
+
+/** The view of a figure, or null when it has none. */
+export const figureView = (figure: Figure | undefined): TourView | null =>
+  figure?.view ? { href: figure.view.href, target: figure.view.target, title: figure.title } : null;
+
+/** The first word that ends after a place in the text (the word at that place, or the next one). */
+const wordAt = (plan: SpeechPlan, offset: number) => {
+  const index = plan.words.findIndex(word => word.to > offset);
+  return index < 0 ? plan.words.length : index;
+};
+
+/** Where a cue word stands in its sentence (as `wordIn` finds it), or -1. */
+function cueOffset(word: string, say: string) {
+  const lower = say.toLocaleLowerCase();
+  const needle = word.toLocaleLowerCase();
+  for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, at + 1)) {
+    if (wordIn(word, say.slice(Math.max(0, at - 1), at + word.length + 1))) return at;
+  }
+  return -1;
+}
+
+/**
+ * The frames of an answer. A script's answer is its steps' sentences, one per line (scriptText): each step starts a
+ * frame with its figure's view, and each cue adds its row from the word on. Without a script the first figure is
+ * shown for the whole answer.
+ */
+export function tourFrames(text: string, steps: ScriptStep[] | null, figures: Figure[]): TourFrame[] {
+  const byId = new Map(figures.map(figure => [figure.id, figure]));
+  if (!steps?.length) {
+    const view = figureView(figures.find(figure => figure.view));
+    return view ? [{ word: 0, step: 0, view, rows: [] }] : [];
+  }
+  const plan = speechPlan(text);
+  const frames: TourFrame[] = [];
+  let at = 0;
+  steps.forEach((step, index) => {
+    const start = text.indexOf(step.say, at);
+    const from = start < 0 ? at : start;
+    at = from + step.say.length;
+    const view = figureView(step.figure ? byId.get(step.figure) : undefined);
+    frames.push({ word: wordAt(plan, from), step: index, view, rows: [] });
+    const cues = step.cues
+      .map(cue => ({ row: cue.row, at: cueOffset(cue.word, step.say) }))
+      .filter((cue): cue is { row: string; at: number } => cue.row !== null && cue.at >= 0)
+      .sort((a, b) => a.at - b.at);
+    const lit: string[] = [];
+    for (const cue of cues) {
+      if (lit.includes(cue.row)) continue;
+      lit.push(cue.row);
+      frames.push({ word: wordAt(plan, from + cue.at), step: index, view, rows: [...lit] });
+    }
+  });
+  return frames;
+}
+
+/** The frame on screen while word `word` is spoken (the last one that has started); the first before any word. */
+export function frameAt(frames: TourFrame[], word: number): TourFrame | null {
+  let found: TourFrame | null = frames[0] ?? null;
+  for (const frame of frames) if (frame.word <= word) found = frame;
+  return found;
+}
+
+/** Seconds per spoken character when there is no audio: about 170 words a minute, a little slower than ElevenLabs. */
+export const SECONDS_PER_CHARACTER = 0.062;
+
+/** Word times estimated from the spoken text, for answers without audio (E8): each word at its place in the text. */
+export function estimatedTimes(plan: SpeechPlan): [number, number][] {
+  return plan.words.map(word => [word.said * SECONDS_PER_CHARACTER, word.saidEnd * SECONDS_PER_CHARACTER]);
+}

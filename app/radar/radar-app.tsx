@@ -1,8 +1,8 @@
 'use client';
 
-// The AI Radar page (docs/radar-plan.md E1–E6, E8, E9, E12, E14): the chat with its mode menu and settings. Answers
-// stream in as the model writes them, with the figures they were built from, and are spoken with the word being
-// said highlighted. Questions can be typed or spoken (push to talk). The conversation lasts for the browser session
+// The AI Radar page (docs/radar-plan.md E1–E6, E8, E9, E11, E12, E14): the chat with its mode menu and settings.
+// Answers stream in as the model writes them, with the figures they were built from, and are spoken with the word
+// being said highlighted. In Tour the stage beside the chat shows the site's own pages while the answer is spoken. Questions can be typed or spoken (push to talk). The conversation lasts for the browser session
 // (sessionStorage) and starts again when the data changes (sign-in or sign-out); the mode and the settings are kept
 // in localStorage, with the voice picked from lib/voice/voices.ts (each has a short sample to hear first). Audio stays
 // in memory only.
@@ -10,10 +10,12 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { shownDraft, type ScriptStep } from '../../lib/radar/script';
 import { speechPlan } from '../../lib/radar/speech';
+import { estimatedTimes, frameAt, tourFrames, type TourFrame, type TourView } from '../../lib/radar/tour';
 import { RADAR_LIMITS, RADAR_PATH, RECORDING_SECONDS, TRANSCRIBE_PATH, type Figure, type RadarEvent } from '../../lib/radar/types';
 import { VOICES, voiceByKey, voiceSample } from '../../lib/voice/voices';
 import { Icon } from '../components/icons';
 import { FigureCard, RichText } from './figures';
+import { Stage } from './stage';
 import s from './radar.module.css';
 
 /** The page the user came from, whose filter "here" means; `label` says it in words. */
@@ -23,14 +25,16 @@ export type Mode = 'tour' | 'grains' | 'chat';
 type Settings = { mode: Mode; speak: boolean; highlight: boolean; voice: string | null };
 /**
  * `voice`: the spoken answer is being made, ready to play, or not there (`note` says why). `script`: the steps of a
- * shown answer (Tour and Grains); `followUps`: questions to ask next.
+ * shown answer (Tour and Grains); `frames`: what the Tour's stage shows while it is spoken; `followUps`: questions
+ * to ask next.
  */
 type Message = {
   id: number; role: 'user' | 'assistant'; text: string; draft: string; figures: Figure[]; status: string | null; error: boolean;
-  voice: 'waiting' | 'ready' | 'none' | null; note: string | null; script: ScriptStep[] | null; followUps: string[];
+  voice: 'waiting' | 'ready' | 'none' | null; note: string | null; script: ScriptStep[] | null; frames: TourFrame[]; followUps: string[];
 };
 type Stored = { data: string; messages: Message[] };
-type Speech = { audio: string; words: [number, number][] };
+/** The audio of an answer and its word times; without audio (voice off or failed) the times are estimated (E8). */
+type Speech = { audio: string | null; words: [number, number][] };
 
 const STORE = 'market-radar-chat';
 const SETTINGS = 'market-radar-settings';
@@ -40,7 +44,7 @@ const MODES: { key: Mode; label: string; hint: string }[] = [
   { key: 'chat', label: 'Chat', hint: 'Text answers with small charts' },
 ];
 /** The modes that work in this version; the others are shown as coming. */
-const READY = new Set<Mode>(['chat']);
+const READY = new Set<Mode>(['chat', 'tour']);
 const DEFAULTS: Settings = { mode: 'chat', speak: true, highlight: true, voice: null };
 const GENDERS = [{ key: 'female', label: 'Female voices' }, { key: 'male', label: 'Male voices' }] as const;
 const EXAMPLES = [
@@ -50,6 +54,14 @@ const EXAMPLES = [
   'Which skills are growing?',
 ];
 const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+/** "Tell me about this selection" (E12) in the browser's language: about the page's filter, or about all jobs. */
+const TELL: Record<string, [string, string]> = {
+  en: ['Tell me about this selection: what stands out?', 'Tell me about the Swiss IT job market: what stands out?'],
+  de: ['Erzähl mir von dieser Auswahl: Was fällt auf?', 'Erzähl mir vom Schweizer IT-Stellenmarkt: Was fällt auf?'],
+  fr: ['Parle-moi de cette sélection : qu’est-ce qui ressort ?', 'Parle-moi du marché suisse de l’emploi IT : qu’est-ce qui ressort ?'],
+  it: ['Raccontami di questa selezione: cosa emerge?', 'Raccontami del mercato svizzero del lavoro IT: cosa emerge?'],
+  ru: ['Расскажи об этой выборке: что в ней главное?', 'Расскажи о рынке IT-вакансий в Швейцарии: что в нём главное?'],
+};
 
 function readSettings(): Settings {
   try {
@@ -75,6 +87,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const [transcribing, setTranscribing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [sample, setSample] = useState<string | null>(null);
+  /** What the Tour's stage shows; it stays after the answer ends. */
+  const [frame, setFrame] = useState<TourFrame | null>(null);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -95,7 +109,9 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     try {
       const stored = JSON.parse(sessionStorage.getItem(STORE) ?? 'null') as Stored | null;
       if (stored?.data === data && Array.isArray(stored.messages)) {
-        const kept = stored.messages.filter(message => !message.status).map(message => ({ ...message, draft: '', voice: null, note: null, script: message.script ?? null, followUps: message.followUps ?? [] }));
+        const kept = stored.messages.filter(message => !message.status).map(message => ({
+          ...message, draft: '', voice: null, note: null, script: message.script ?? null, frames: message.frames ?? [], followUps: message.followUps ?? [],
+        }));
         setMessages(kept);
         nextId.current = Math.max(0, ...kept.map(message => message.id)) + 1;
       }
@@ -167,36 +183,62 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     setPlaying(null);
     setSpoken(null);
   }
-  async function play(id: number) {
+  /**
+   * Plays an answer: its audio, or without audio its estimated word times (E8). The word being said is highlighted,
+   * and in Tour the stage follows the answer's frames (`frames`, from the message).
+   */
+  async function play(id: number, frames: TourFrame[] = []) {
     const speech = speeches.current.get(id);
     if (!speech) return;
     stopVoice();
-    const context = openAudio();
-    let buffer: AudioBuffer;
-    try {
-      buffer = await context.decodeAudioData(Uint8Array.from(atob(speech.audio), char => char.charCodeAt(0)).buffer);
-    } catch {
-      update(id, message => ({ ...message, voice: 'none', note: 'This browser could not play the voice.' }));
-      return;
+    let clock: () => number;
+    let ends = Infinity;
+    if (speech.audio) {
+      const context = openAudio();
+      let buffer: AudioBuffer;
+      try {
+        buffer = await context.decodeAudioData(Uint8Array.from(atob(speech.audio), char => char.charCodeAt(0)).buffer);
+      } catch {
+        update(id, message => ({ ...message, voice: 'none', note: 'This browser could not play the voice.' }));
+        return;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      const start = context.currentTime + 0.05;
+      source.onended = () => { if (audio.current.source === source) stopVoice(); };
+      source.start(start);
+      audio.current.source = source;
+      clock = () => context.currentTime - start;
+    } else {
+      const start = performance.now();
+      clock = () => (performance.now() - start) / 1000;
+      ends = (speech.words.at(-1)?.[1] ?? 0) + 0.8;
     }
-    const source = context.createBufferSource();
-    source.buffer = buffer;
-    source.connect(context.destination);
-    const start = context.currentTime + 0.05;
-    source.onended = () => { if (audio.current.source === source) stopVoice(); };
-    source.start(start);
-    audio.current.source = source;
     setPlaying(id);
+    if (frames.length) setFrame(frames[0]);
     // The word being spoken: the last one whose start has passed.
     let word = -1;
+    let shown = frames[0] ?? null;
     const tick = () => {
-      const time = context.currentTime - start;
+      const time = clock();
+      if (time > ends) { stopVoice(); return; }
       let next = word;
       while (next + 1 < speech.words.length && speech.words[next + 1][0] <= time) next++;
-      if (next !== word) { word = next; setSpoken({ id, word }); }
+      if (next !== word) {
+        word = next;
+        setSpoken({ id, word });
+        const current = frameAt(frames, word);
+        if (current && current !== shown) { shown = current; setFrame(current); }
+      }
       audio.current.frame = requestAnimationFrame(tick);
     };
     audio.current.frame = requestAnimationFrame(tick);
+  }
+  /** The Tour without a voice: the stage follows the answer at a reading pace. */
+  function playSilently(message: Pick<Message, 'id' | 'text' | 'frames'>) {
+    if (!speeches.current.has(message.id)) speeches.current.set(message.id, { audio: null, words: estimatedTimes(speechPlan(message.text)) });
+    void play(message.id, message.frames);
   }
 
   /** Plays the short sample of a voice from public/voices (made by scripts/voice-samples.ts); a second click stops it. */
@@ -221,7 +263,12 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     if (speak) openAudio();
     const history = messages.filter(message => !message.error && !message.status && message.text)
       .map(message => ({ role: message.role, text: message.text })).slice(-RADAR_LIMITS.history);
-    const blank = { draft: '', error: false, voice: null, note: null, script: null, followUps: [] };
+    const blank = { draft: '', error: false, voice: null, note: null, script: null, frames: [], followUps: [] };
+    const touring = settings.mode === 'tour';
+    const got: Figure[] = [];
+    let steps: ScriptStep[] | null = null;
+    let frames: TourFrame[] = [];
+    let written = '';
     const asked: Message = { ...blank, id: nextId.current++, role: 'user', text, figures: [], status: null };
     const answer: Message = { ...blank, id: nextId.current++, role: 'assistant', text: '', figures: [], status: 'Reading the question…' };
     setMessages(current => [...current, asked, answer]);
@@ -254,18 +301,26 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
           if (event.type === 'status') update(answer.id, message => ({ ...message, status: event.text }));
           else if (event.type === 'delta') update(answer.id, message => ({ ...message, draft: message.draft + event.text, status: null }));
           else if (event.type === 'reset') update(answer.id, message => ({ ...message, draft: '' }));
-          else if (event.type === 'figure') update(answer.id, message => ({ ...message, figures: [...message.figures, event.figure] }));
-          else if (event.type === 'script') update(answer.id, message => ({ ...message, script: event.steps }));
+          else if (event.type === 'figure') { got.push(event.figure); update(answer.id, message => ({ ...message, figures: [...message.figures, event.figure] })); }
+          else if (event.type === 'script') { steps = event.steps; update(answer.id, message => ({ ...message, script: event.steps })); }
           else if (event.type === 'followUps') update(answer.id, message => ({ ...message, followUps: event.questions }));
           else if (event.type === 'answer') {
             answered = true;
-            update(answer.id, message => ({ ...message, text: event.text, draft: '', status: null, voice: speak ? 'waiting' : null }));
+            // The Tour's frames: the stage shows the first page at once and follows the answer once it is spoken.
+            written = event.text;
+            frames = touring ? tourFrames(event.text, steps, got) : [];
+            update(answer.id, message => ({ ...message, text: event.text, draft: '', status: null, voice: speak ? 'waiting' : null, frames }));
+            if (frames.length) setFrame(frames[0]);
+            if (frames.length && !speak) playSilently({ id: answer.id, text: event.text, frames });
           } else if (event.type === 'speech') {
             if (event.audio) {
               speeches.current.set(answer.id, { audio: event.audio, words: event.words });
               update(answer.id, message => ({ ...message, voice: 'ready' }));
-              void play(answer.id);
-            } else update(answer.id, message => ({ ...message, voice: 'none', note: event.note ?? null }));
+              void play(answer.id, frames);
+            } else {
+              update(answer.id, message => ({ ...message, voice: 'none', note: event.note ?? null }));
+              if (frames.length) playSilently({ id: answer.id, text: written, frames });
+            }
           } else { answered = true; fail(event.text); }
         }
         if (done) break;
@@ -339,7 +394,13 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(draft); }
   };
   const stop = () => { abort.current?.abort(); stopVoice(); };
-  const restart = () => { abort.current?.abort(); stopVoice(); speeches.current.clear(); setMessages([]); setBusy(false); setNotice(null); input.current?.focus(); };
+  const restart = () => { abort.current?.abort(); stopVoice(); speeches.current.clear(); setMessages([]); setBusy(false); setNotice(null); setFrame(null); input.current?.focus(); };
+  const selection = Boolean(here && useHere);
+  const tell = () => {
+    const language = navigator.language.slice(0, 2).toLowerCase();
+    const [about, market] = TELL[language] ?? TELL.en;
+    void ask(selection ? about : market);
+  };
   const noop = () => {};
   const mark = (message: Message): [number, number] | null => {
     if (!settings.highlight || spoken?.id !== message.id || spoken.word < 0) return null;
@@ -347,6 +408,10 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     return word ? [word.from, word.to] : null;
   };
   const active = busy || playing !== null;
+  // The Tour's stage: the answer's page, or before any answer the page the user came from (or the Overview).
+  const home: TourView = selection && here ? { href: here.page, target: '', title: `Here: ${here.label}` } : { href: '/', target: '', title: 'Overview: all IT jobs' };
+  const latest = messages.findLast(message => message.frames.length > 0);
+  const preload = [...new Set((latest?.frames ?? []).flatMap(item => (item.view ? [item.view.href] : [])))];
 
   return <div className={s.layout} data-mode={settings.mode}>
     <section className={s.chat} aria-label="AI Radar chat">
@@ -386,6 +451,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
       <div className={s.messages} aria-live="polite" ref={box}>
         {!messages.length && <div className={s.welcome}>
           <p>Ask about the Swiss IT job market in your language{voice ? ', typed or spoken' : ''}. I answer from the {data === 'demo' ? 'demo' : 'real'} job data on this site and show the charts behind each answer.</p>
+          {settings.mode === 'tour' && <p>In Tour I open the site&apos;s own pages beside the chat while I answer, and point at what I talk about.</p>}
           <div className={s.examples}>
             {EXAMPLES.map(example => <button type="button" key={example} className={s.example} onClick={() => void ask(example)}>{example}</button>)}
           </div>
@@ -398,6 +464,9 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
             {message.voice === 'waiting' && <p className={s.status}><i aria-hidden="true" />Preparing the voice…</p>}
             {message.voice === 'ready' && <button type="button" className={s.listen} onClick={() => (playing === message.id ? stopVoice() : void play(message.id))}
               aria-pressed={playing === message.id}><Icon name={playing === message.id ? 'stop' : 'speaker'} size={14} />{playing === message.id ? 'Stop' : 'Listen'}</button>}
+            {settings.mode === 'tour' && message.frames.length > 0 && message.voice !== 'ready' && message.voice !== 'waiting' && <button type="button" className={s.listen}
+              onClick={() => (playing === message.id ? stopVoice() : playSilently(message))} aria-pressed={playing === message.id}>
+              <Icon name={playing === message.id ? 'stop' : 'play'} size={14} />{playing === message.id ? 'Stop' : 'Show again'}</button>}
             {message.note && <p className={s.note}>{message.note}</p>}
             {message.figures.map(figure => <FigureCard key={figure.id} figure={figure} onFollow={noop} />)}
             {message.id === messages.at(-1)?.id && !busy && message.followUps.length > 0 && <div className={s.followUps} role="group" aria-label="Ask next">
@@ -409,8 +478,13 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
       </div>
 
       <form className={s.ask} onSubmit={submit}>
-        {here && useHere && <span className={s.here}>Here: {here.label}
-          <button type="button" onClick={() => setUseHere(false)} aria-label="Ask without the filter of that page" title="Ask without this filter"><Icon name="close" size={12} /></button></span>}
+        <div className={s.context}>
+          {here && useHere && <span className={s.here}>Here: {here.label}
+            <button type="button" onClick={() => setUseHere(false)} aria-label="Ask without the filter of that page" title="Ask without this filter"><Icon name="close" size={12} /></button></span>}
+          {!busy && recording === null && <button type="button" className={s.tell} onClick={tell}
+            title={selection ? 'A short story about the jobs of this selection' : 'A short story about all IT jobs'}>
+            <Icon name="radar" size={13} />{selection ? 'Tell me about this selection' : 'Tell me about the market'}</button>}
+        </div>
         {notice && <p className={s.notice} role="status">{notice}</p>}
         <div className={s.inputRow}>
           <textarea ref={input} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={keys} rows={2}
@@ -429,5 +503,6 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
           {voice && ' Spoken questions are turned into text by ElevenLabs, which keeps them by its own rules.'}</p>
       </form>
     </section>
+    {settings.mode === 'tour' && <Stage view={frame?.view ?? home} rows={settings.highlight ? frame?.rows ?? [] : []} preload={preload} />}
   </div>;
 }

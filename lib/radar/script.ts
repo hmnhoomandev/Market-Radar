@@ -26,7 +26,7 @@ export const presentTool: ToolDefinition = {
         items: {
           type: 'object',
           properties: {
-            say: { type: 'string', description: 'One sentence, spoken while the figure is shown, in the language of the answer. Only numbers from the tool results.' },
+            say: { type: 'string', description: 'One sentence, spoken while the figure is shown, in the language of the question. Only numbers from the tool results.' },
             figure: { type: 'string', description: 'The id of the figure whose numbers this step says, from that tool result\'s "figure" (such as "figure-1"). Every step that says a number needs one.' },
             cues: {
               type: 'array', maxItems: SCRIPT_LIMITS.cues,
@@ -46,7 +46,7 @@ export const presentTool: ToolDefinition = {
       },
       follow_ups: {
         type: 'array', maxItems: SCRIPT_LIMITS.followUps, items: { type: 'string' },
-        description: '2 or 3 short questions the user could ask next and the data can answer, in the language of the answer.',
+        description: '2 or 3 short questions the user could ask next and the data can answer, in the language of the question.',
       },
     },
     required: ['steps', 'follow_ups'], additionalProperties: false,

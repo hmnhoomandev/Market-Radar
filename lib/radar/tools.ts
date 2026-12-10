@@ -251,6 +251,7 @@ async function keyFigures(context: ToolContext, args: Record<string, unknown>): 
       { label: 'For our learners', value: percent(data.reach.share, data.reach.base), detail: `${number(data.reach.count)} of ${number(data.reach.base)} jobs` },
     ],
     links: [{ label: 'Open the Overview', href: filterHref(OVERVIEW_PATH, filter) }, jobsLink(filter)],
+    view: { href: filterHref(OVERVIEW_PATH, filter), target: 'key-figures' },
   };
   return {
     result: {
@@ -288,6 +289,8 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
     return group ? filterHref(JOBS_PATH, group) : null;
   };
   const links = [{ label: 'Open in Builder', href: builderHref(filter, { x, by, view: by ? 'heat' : 'bars', count: by ? 'share' : 'jobs' }) }, jobsLink(filter)];
+  // The Tour shows cantons on the Builder's map, everything else as in the link.
+  const view = { href: x === 'canton' && !by ? builderHref(filter, { x, view: 'map' }) : links[0].href, target: 'result' };
   if (!by) {
     return {
       result: {
@@ -298,7 +301,7 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
       figures: [{
         kind: 'bars', title, note: note(context, selection, table.total), unit: 'jobs', more: Math.max(0, table.rows.length - rows.length),
         rows: rows.map(row => ({ label: row.label, value: row.jobs, share: share(row.jobs, table.total), href: jobsOf(row.key) })),
-        links,
+        links, view,
       }],
     };
   }
@@ -325,7 +328,7 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
           return { jobs, share: row.jobs >= MIN_BASE_SHARE ? share(jobs, row.jobs) : null, href: jobs ? jobsOf(row.key, { dimension: by, key: column.key }) : null };
         }),
       })),
-      links,
+      links, view,
     }],
   };
 }
@@ -347,6 +350,7 @@ async function trend(context: ToolContext, args: Record<string, unknown>): Promi
       note: note(context, selection, total), months: data.months,
       series: data.dimension ? data.series.map(series => ({ label: series.label, counts: series.counts })) : [{ label: 'All jobs', counts: data.totals }],
       links: [{ label: 'Open in Builder', href: builderHref(filter, data.dimension ? { x: data.dimension, view: 'trend' } : { x: 'month' }) }, jobsLink(filter)],
+      view: { href: builderHref(filter, data.dimension ? { x: data.dimension, view: 'trend' } : { x: 'month' }), target: 'result' },
     }],
   };
 }
@@ -374,6 +378,8 @@ async function whatToLearn(context: ToolContext, args: Record<string, unknown>):
         { label: 'Open in Builder', href: builderHref(filter, { x: 'plang', by: 'entry', view: 'heat', count: 'column' }) },
         { label: 'Show jobs', href: filterHref(JOBS_PATH, beginners) },
       ],
+      // The Overview's "What to learn" card is the same metric (insightsMetric) for the same filter.
+      view: { href: filterHref(OVERVIEW_PATH, filter), target: 'insights' },
     }] : [],
   };
 }
@@ -401,6 +407,7 @@ async function risingAndFalling(context: ToolContext, args: Record<string, unkno
       kind: 'bars', title: `Skills rising and falling, ${compared}`, note: note(context, selection, n0 + n1), unit: 'points', more: 0,
       rows: skills.map(row => ({ label: row.label, value: Math.round(row.change * 1000) / 10, share: row.p1, href: null })),
       links: [{ label: 'Open the Overview', href: filterHref(OVERVIEW_PATH, filter) + '#trends' }],
+      view: { href: filterHref(OVERVIEW_PATH, filter), target: 'trends' },
     }] : [],
   };
 }

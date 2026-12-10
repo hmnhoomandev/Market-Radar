@@ -2,6 +2,7 @@
 
 // The app frame: a sidebar that collapses to icons on wide screens and slides in as a drawer on narrow ones.
 // The collapsed state is kept in the radar_sidebar cookie, so the server renders it the same way next time.
+// In AI Radar's Tour frame (`?embed=1`, docs/radar-plan.md E11) only the page itself is drawn.
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -14,10 +15,12 @@ import { RadarLauncher } from './radar-launcher';
 export type NavItem = { label: string; href: string; icon: IconName };
 export type NavGroup = { name: string; items: NavItem[] };
 
-export function AppFrame({ groups, who, signInAvailable, collapsed: initial, radar, children }: {
+export function AppFrame({ groups, who, signInAvailable, collapsed: initial, radar, embed = false, children }: {
   groups: NavGroup[]; who: string | null; signInAvailable: boolean; collapsed: boolean;
   /** Whether AI Radar is set up, so its button shows. */
   radar: boolean;
+  /** The page is shown in AI Radar's Tour frame: no menu, no button. */
+  embed?: boolean;
   children: ReactNode;
 }) {
   const path = usePathname();
@@ -33,6 +36,7 @@ export function AppFrame({ groups, who, signInAvailable, collapsed: initial, rad
     aria-current={current(href) ? 'page' : undefined} onClick={() => setOpen(false)}>
     <Icon name={icon} /><span className="nav-label">{label}</span></Link>;
 
+  if (embed) return <div className="app embed"><div className="content">{children}</div></div>;
   return <div className="app" data-collapsed={String(collapsed)} data-open={String(open)}>
     <a className="skip" href="#content">Skip to content</a>
     <aside className="sidebar" aria-label="Main menu">

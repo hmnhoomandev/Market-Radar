@@ -33,7 +33,7 @@ export function CantonPanel({ result, filter }: { result: Metrics['cantons']; fi
   const anySelected = filter.canton.length > 0;
   const listed = cantons.filter(canton => canton.count > 0 || filter.canton.includes(canton.code));
   const mapped = cantons.map(canton => ({ ...canton, href: toggleHref(filter, 'canton', canton.code), selected: filter.canton.includes(canton.code) }));
-  return <Panel title="Where are the jobs?" source={source(result, result.base, 'Map: BFS GEOSTAT')}
+  return <Panel title="Where are the jobs?" radar="cantons" source={source(result, result.base, 'Map: BFS GEOSTAT')}
     info={['Postings per canton; darker means more jobs. Click a canton on the map or in the list to filter the page.', ...result.notes]}>
     <div className={s.mapLayout}>
       <CantonMap cantons={mapped} base={result.base} />
@@ -52,7 +52,7 @@ export function CantonPanel({ result, filter }: { result: Metrics['cantons']; fi
 export function RolesPanel({ result, filter }: { result: Metrics['roles']; filter: Filter }) {
   const { level, family, rows } = result.data;
   const occupations = level === 'occupation';
-  return <Panel title={occupations ? 'Which occupations?' : 'Which roles?'} source={source(result)}
+  return <Panel title={occupations ? 'Which occupations?' : 'Which roles?'} radar="roles" source={source(result)}
     info={[occupations ? 'ESCO occupations within the selected role family.' : 'Role families. Click one to filter the page and see its occupations.', ...result.notes]}>
     {occupations && family && <div className="crumbs">
       <Link href={explorerHref(filter, next => { next.role = []; next.occ = []; })} {...linkProps}>All role families</Link><span>›</span><span>{family.label}</span>
@@ -77,7 +77,7 @@ export function SkillsPanel({ hard, soft, filter }: { hard: Metrics['hardSkills'
     label: kind === 'hard' ? 'Skill areas' : 'Soft skills', current: filter.skillView === kind,
     href: explorerHref(filter, next => { next.skillView = kind; }),
   }))} />;
-  if (filter.skillView === 'soft') return <Panel title="Which skills?" tools={tools} source={source(soft)}
+  if (filter.skillView === 'soft') return <Panel title="Which skills?" radar="skills" tools={tools} source={source(soft)}
     info={['Soft skills: the share of jobs that name each one. Click one to filter the page.', ...soft.notes]}>
     <Bars caption="Soft skills" base={soft.base} anySelected={filter.soft.length > 0}
       rows={soft.data.rows.map(row => ({ key: row.id, label: row.label, count: row.count, share: row.share,
@@ -90,7 +90,7 @@ export function SkillsPanel({ hard, soft, filter }: { hard: Metrics['hardSkills'
     next.skill.push(parent.parentId!);
   });
   const what = level === 'category' ? 'Skill categories' : level === 'skill' ? 'Skills' : 'Tools';
-  return <Panel title="Which skills?" tools={tools} source={source(hard)}
+  return <Panel title="Which skills?" radar="skills" tools={tools} source={source(hard)}
     info={[`${what}: the share of jobs that ask for each.${level === 'tool' ? '' : ' Click one to see what it contains.'}`, ...hard.notes]}>
     {parent && <div className="crumbs">
       <Link href={explorerHref(filter, next => { next.skill = []; })} {...linkProps}>All categories</Link><span>›</span><span>{parent.label}</span>
@@ -114,7 +114,7 @@ export function TechnologiesPanel({ result, filter }: { result: Metrics['technol
     { label: 'Programming languages', current: languages, href: explorerHref(filter, next => { next.techView = 'languages'; }) },
     { label: 'Tools', current: !languages, href: explorerHref(filter, next => { next.techView = 'tools'; }) },
   ]} />;
-  return <Panel title="Which technologies?" tools={tools} source={source(result)}
+  return <Panel title="Which technologies?" radar="technologies" tools={tools} source={source(result)}
     info={[languages
       ? 'Programming languages, and SQL as the language of databases: the share of jobs that ask for each. A tool counts for its language too (Django for Python).'
       : 'Tools and products, such as Power BI, Excel, Docker or SAP S/4HANA: the share of jobs that ask for each. Methods such as Scrum or ITIL are under “Which skills?”.',
@@ -143,7 +143,7 @@ export function LanguagesPanel({ result, filter }: { result: Metrics['languages'
     `${percent(germanNotRequired.share, germanNotRequired.base)} of the jobs that name a language do not require German (${number(germanNotRequired.count)} of ${number(germanNotRequired.base)}); ${jobs(noneStated)} name none.`,
     ...result.notes,
   ];
-  return <Panel title="Which languages?" tools={tools} info={info}
+  return <Panel title="Which languages?" radar="languages" tools={tools} info={info}
     source={german ? source(result, germanJobs, 'jobs that require German') : source(result)}>
     {german
       ? <Bars caption="Minimum German level" base={germanJobs} rows={germanLevels.map(row => ({ key: row.level,
@@ -159,7 +159,7 @@ export function LanguagesPanel({ result, filter }: { result: Metrics['languages'
 
 export function EmployersPanel({ result, filter }: { result: Metrics['employers']; filter: Filter }) {
   const all = filter.employersWithAgencies;
-  return <Panel title="Who is hiring?" source={source(result)}
+  return <Panel title="Who is hiring?" radar="employers" source={source(result)}
     info={[`${percent(result.data.agencyShare, result.base)} of these jobs come through recruitment agencies. "Direct employers" leaves those jobs out of the list.`, ...result.notes]}
     tools={<Segmented label="Employers" options={[
       { label: 'Direct employers', href: explorerHref(filter, next => { next.employersWithAgencies = false; }), current: !all },
@@ -186,7 +186,7 @@ export function DemandPanel({ result, filter }: { result: Metrics['demand']; fil
     ...(earlier > 0 && months.length > 0 ? [`Created before ${monthLabel(months[0].month)}: ${jobs(earlier)}, not shown as columns.`] : []),
     ...result.notes,
   ];
-  return <Panel title="How is demand changing?" info={notes} source={source(result)}>
+  return <Panel title="How is demand changing?" radar="demand" info={notes} source={source(result)}>
     {change && <div className={s.change}>
       <strong>{number(change.period.count)}</strong>
       <div><b>new postings in {periodLabel(change.period.from, change.period.to)}</b>
@@ -216,7 +216,7 @@ export function DemandPanel({ result, filter }: { result: Metrics['demand']; fil
 
 function TrendList({ title, rows, href }: { title: string; rows: TrendRow[]; href: (id: string) => string }) {
   return <div><h3>{title}</h3>
-    {rows.length ? <ul className={s.trendList}>{rows.map(row => <li key={row.id}>
+    {rows.length ? <ul className={s.trendList}>{rows.map(row => <li key={row.id} data-radar-row={row.label}>
       <Link href={href(row.id)} {...linkProps} title={`${row.label}: ${Math.round(row.p0 * 100)}% → ${Math.round(row.p1 * 100)}% of jobs (z = ${row.z.toFixed(1)})`}>
         <span className={s.arrow} data-up={String(row.change > 0)} aria-hidden="true">{row.change > 0 ? '▲' : '▼'}</span>
         <span className={s.trendLabel}>{row.label}</span><b>{row.change > 0 ? '+' : '−'}{Math.abs(row.change * 100).toFixed(1)} pp</b>
@@ -228,7 +228,7 @@ export function TrendsPanel({ result, filter }: { result: Metrics['trends']; fil
   const { periods, roles, skills, status } = result.data;
   const message = status === 'base-too-small' ? result.notes[0] : null;
   const compared = `${periodLabel(periods.p1.from, periods.p1.to)} vs ${periodLabel(periods.p0.from, periods.p0.to)}`;
-  return <Panel id="trends" title="What is rising or falling?" source={source(result, result.base, compared)}
+  return <Panel id="trends" title="What is rising or falling?" radar="trends" source={source(result, result.base, compared)}
     info={['The change in the share of jobs between two periods, in percentage points. Listed only when the change is clear (|z| ≥ 1.96).',
       `${periodLabel(periods.p0.from, periods.p0.to)}: ${jobs(periods.n0)}. ${periodLabel(periods.p1.from, periods.p1.to)}: ${jobs(periods.n1)}.`,
       ...result.notes.filter(note => note !== message && note !== SNAPSHOT_CAVEAT), SNAPSHOT_CAVEAT]}
@@ -250,7 +250,7 @@ export function TrendsPanel({ result, filter }: { result: Metrics['trends']; fil
 export function EntryBarrierPanel({ result, filter }: { result: Metrics['entryBarrier']; filter: Filter }) {
   const { experience, education } = result.data;
   const byEducation = filter.barrierView === 'education';
-  return <Panel title="How open to beginners?" source={source(result)}
+  return <Panel title="How open to beginners?" radar="entry" source={source(result)}
     info={[byEducation ? 'The lowest education each job accepts.' : 'The minimum experience each job asks for.', 'Each view adds up to all jobs.', ...result.notes]}
     tools={<Segmented label="Barrier" options={[
       { label: 'Experience', current: !byEducation, href: explorerHref(filter, next => { next.barrierView = 'experience'; }) },

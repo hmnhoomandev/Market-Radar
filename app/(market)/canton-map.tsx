@@ -30,7 +30,7 @@ export function CantonMap({ cantons, base }: { cantons: MapCanton[]; base: numbe
             const count = canton?.count ?? 0;
             const text = `${jobsLabel(count)}${canton && canton.share !== null ? ` · ${percent(canton.share, base)}` : ''}`;
             return <a key={shape.code} href={canton?.href} className={s.canton} data-step={step(count)} data-selected={String(Boolean(canton?.selected))}
-              data-title={canton?.label ?? shape.code} data-text={text} aria-label={`${canton?.label ?? shape.code}: ${text}${canton?.selected ? ' (selected)' : ''}`}>
+              data-title={canton?.label ?? shape.code} data-text={text} data-radar-row={canton?.label ?? shape.code} aria-label={`${canton?.label ?? shape.code}: ${text}${canton?.selected ? ' (selected)' : ''}`}>
               <path d={shape.d} />
             </a>;
           })}

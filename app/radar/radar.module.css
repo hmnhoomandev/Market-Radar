@@ -168,10 +168,39 @@ a.bar:hover { background: var(--hover); }
 @keyframes listening { from { box-shadow: 0 0 0 0 rgba(180, 35, 24, .35); } to { box-shadow: 0 0 0 6px rgba(180, 35, 24, 0); } }
 @media (prefers-reduced-motion: reduce) { .inputRow .mic[data-on], .status i { animation: none; } }
 
+/* The Tour's stage (E5, E11): a page of the site in a frame, under a bar with its name. */
+.stage {
+  display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); box-shadow: var(--shadow-xs); overflow: hidden;
+}
+.stageBar { display: flex; align-items: center; gap: 10px; min-height: 51px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.stageTitle { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stageOpen { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--accent-dark); white-space: nowrap; }
+.stageFrames { position: relative; flex: 1; min-height: 0; background: var(--paper); }
+/* Pages loaded ahead keep their size, so they are ready to show. */
+.stageFrames iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--paper); }
+.stageFrames iframe[hidden] { display: block; visibility: hidden; }
+.stageWait {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 13px; color: var(--muted); background: var(--paper);
+}
+.stageWait i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1s ease-in-out infinite alternate; }
+.context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.context:empty { display: none; }
+.tell {
+  gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--card); color: var(--accent-dark); border-color: var(--accent-line); box-shadow: none;
+}
+.tell:hover { background: var(--soft); border-color: var(--accent-line); color: var(--accent-dark); }
+
 @media (max-width: 900px) {
   /* On a phone the stage goes on top and the chat below it (E5). */
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100vh - 140px); }
   .layout[data-mode='chat'] { grid-template-rows: minmax(0, 1fr); }
+  .stage { order: -1; height: 42vh; min-height: 260px; }
+  /* In Tour the page scrolls: the stage on top, then the chat at a usable height. */
+  .layout[data-mode='tour'] { height: auto; grid-template-rows: auto auto; }
+  .layout[data-mode='tour'] .chat { height: min(80vh, 680px); }
 }
 @media (max-width: 560px) {
   .bar { grid-template-columns: minmax(0, 1fr) 64px 54px 32px; }
