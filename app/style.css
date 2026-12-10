@@ -338,6 +338,19 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .bar-row { padding: 6px 8px; }
   .bar-label { grid-column: 1 / -1; white-space: normal; }
 }
+/* Printing (the brief for coaches, docs/insights-plan.md I12): only the page's content, on white, with the
+   colours of bars kept. Anything marked data-print="hide" stays on screen only. */
+@media print {
+  @page { margin: 14mm; }
+  body { background: #fff; }
+  .app, .app[data-collapsed='true'] { display: block; }
+  .sidebar, .mobile-bar, .scrim, .skip, .site-footer, .page-actions, [data-radar-launcher], [data-print='hide'] { display: none !important; }
+  main:has([data-sheet]) .page-head { display: none; }
+  .content > main { width: auto; margin: 0; padding: 0; }
+  .panel, .card { box-shadow: none; break-inside: avoid; }
+  [data-sheet], [data-sheet] * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  a { color: inherit; text-decoration: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

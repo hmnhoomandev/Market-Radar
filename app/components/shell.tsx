@@ -10,6 +10,7 @@ function navigation(staff: boolean): NavGroup[] {
     { label: 'Overview', href: '/', icon: 'overview' },
     { label: 'Builder', href: '/builder', icon: 'builder' },
     { label: 'Jobs', href: '/jobs', icon: 'jobs' },
+    { label: 'Brief', href: '/brief', icon: 'brief' },
   ] };
   if (!staff) return [market];
   const team: NavGroup = { name: 'Team', items: [{ label: 'Saved reports', href: '/reports', icon: 'bookmark' }] };

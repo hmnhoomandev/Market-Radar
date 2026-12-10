@@ -125,7 +125,7 @@ export function RadarPanel({ data }: { data: 'demo' | 'real' }) {
     <button type="button" className={s.launcher} onClick={() => setOpen(true)} hidden={open} aria-haspopup="dialog" aria-expanded={open} data-radar-launcher>
       <Icon name="radar" size={18} /><span>AI Radar</span>
     </button>
-    <section className={s.panel} role="dialog" aria-modal="false" aria-label="AI Radar" hidden={!open}>
+    <section className={s.panel} role="dialog" aria-modal="false" aria-label="AI Radar" hidden={!open} data-print="hide">
       <header className={s.head}>
         <span className={s.mark}><Icon name="radar" size={18} /></span>
         <div className={s.title}><b>AI Radar</b>
