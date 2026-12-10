@@ -27,6 +27,8 @@ export type Filter = {
   exp: ExperienceBucket[];
   edu: EducationBucket[];
   entry: boolean;
+  /** "For our learners" (docs/insights-plan.md I5): open to beginners and no German above B1. */
+  reach: boolean;
   excludeAgencies: boolean;
   excludeStale: boolean;
   /** Panel settings, not filters: M7 lists agency employers too; M9 compares periods of 3 or 6 months. */
@@ -37,17 +39,19 @@ export type Filter = {
   /** The beginners panel (M10) shows experience or education; the languages panel (M6) combinations or German levels. */
   barrierView: 'experience' | 'education';
   languageView: 'combinations' | 'german';
+  /** The technologies panel shows programming languages or tools (docs/insights-plan.md I3). */
+  techView: 'languages' | 'tools';
   /** Parameter values that were dropped because they are unknown or malformed. */
   dropped: string[];
 };
 
 /** A filter dimension a panel can ignore under the own-dimension rule (§1.3). */
-export type Dimension = 'period' | 'canton' | 'role' | 'occ' | 'skill' | 'soft' | 'lang' | 'langset' | 'company' | 'exp' | 'edu' | 'entry';
+export type Dimension = 'period' | 'canton' | 'role' | 'occ' | 'skill' | 'soft' | 'lang' | 'langset' | 'company' | 'exp' | 'edu' | 'entry' | 'reach';
 
 export const emptyFilter = (): Filter => ({
   from: null, to: null, canton: [], role: [], occ: [], skill: [], skillMatch: 'any', soft: [], lang: [], langset: [],
-  company: [], exp: [], edu: [], entry: false, excludeAgencies: false, excludeStale: false,
-  employersWithAgencies: false, trendMonths: 3, skillView: 'hard', barrierView: 'experience', languageView: 'combinations', dropped: [],
+  company: [], exp: [], edu: [], entry: false, reach: false, excludeAgencies: false, excludeStale: false,
+  employersWithAgencies: false, trendMonths: 3, skillView: 'hard', barrierView: 'experience', languageView: 'combinations', techView: 'languages', dropped: [],
 });
 
 const month = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -71,6 +75,8 @@ export async function readFilter(db: Connection, query: Query): Promise<Filter> 
     const known = allowed instanceof Set ? allowed : new Set(allowed);
     const values: T[] = [];
     for (const raw of many(query, parameter)) {
+      // An empty value comes from a select's placeholder; it means nothing, so it is not reported as dropped.
+      if (!raw.trim()) continue;
       const value = normalize(raw.trim());
       if (known.has(value)) {
         if (!values.includes(value as T)) values.push(value as T);
@@ -109,6 +115,7 @@ export async function readFilter(db: Connection, query: Query): Promise<Filter> 
   filter.exp = pick<ExperienceBucket>('exp', experienceBuckets, value => (value === '4' ? '4+' : value));
   filter.edu = pick<EducationBucket>('edu', educationBuckets);
   filter.entry = one(query, 'entry') === '1';
+  filter.reach = one(query, 'reach') === '1';
   filter.excludeAgencies = one(query, 'agencies') === 'exclude';
   filter.excludeStale = one(query, 'stale') === 'exclude';
   filter.employersWithAgencies = one(query, 'employers') === 'all';
@@ -116,6 +123,7 @@ export async function readFilter(db: Connection, query: Query): Promise<Filter> 
   filter.skillView = one(query, 'skills') === 'soft' ? 'soft' : 'hard';
   filter.barrierView = one(query, 'barrier') === 'education' ? 'education' : 'experience';
   filter.languageView = one(query, 'languages') === 'german' ? 'german' : 'combinations';
+  filter.techView = one(query, 'tech') === 'tools' ? 'tools' : 'languages';
   return filter;
 }
 
@@ -129,6 +137,7 @@ export function filterQuery(filter: Filter): Query {
   }
   if (filter.skillMatch === 'all') query.skill_match = 'all';
   if (filter.entry) query.entry = '1';
+  if (filter.reach) query.reach = '1';
   if (filter.excludeAgencies) query.agencies = 'exclude';
   if (filter.excludeStale) query.stale = 'exclude';
   if (filter.employersWithAgencies) query.employers = 'all';
@@ -136,6 +145,7 @@ export function filterQuery(filter: Filter): Query {
   if (filter.skillView === 'soft') query.skills = 'soft';
   if (filter.barrierView === 'education') query.barrier = 'education';
   if (filter.languageView === 'german') query.languages = 'german';
+  if (filter.techView === 'tools') query.tech = 'tools';
   return query;
 }
 
@@ -166,6 +176,15 @@ export const combinationKeySql = (alias = 'u') => `coalesce((SELECT string_agg(s
  */
 export const hardSkillRowsSql = `SELECT s.job_id, s.skill_id, s.requirement FROM radar_job_skills s JOIN radar_skills k ON k.id = s.skill_id
   WHERE k.kind = 'hard' AND (s.origin <> 'inferred' OR k.level IS DISTINCT FROM 'tool')`;
+
+/** German levels a learner can reach during the programme (docs/insights-plan.md I5). */
+export const REACHABLE_GERMAN = ['A1', 'A2', 'B1'] as const;
+/**
+ * "Reachable for our learners": open to beginners, and German is not stated as a requirement above B1. German
+ * stated without a level does not count as reachable, because the level cannot be told.
+ */
+export const reachableSql = (alias = 'u') => `(${alias}.is_entry_level IS TRUE AND NOT EXISTS (SELECT 1 FROM (${statedLanguagesSql}) g
+  WHERE g.job_id = ${alias}.id AND g.language = 'de' AND (g.min_level IS NULL OR g.min_level NOT IN (${REACHABLE_GERMAN.map(level => `'${level}'`).join(', ')}))))`;
 
 /** The WHERE conditions of a filter over radar_universe (alias `u`), leaving out the ignored dimensions. */
 export function filterConditions(filter: Filter, params: Params, ignore: Dimension[] = [], alias = 'u') {
@@ -200,6 +219,7 @@ export function filterConditions(filter: Filter, params: Params, ignore: Dimensi
   if (!skip.has('exp') && filter.exp.length) conditions.push(`(${experienceBucketSql(alias)}) = ANY(${list(filter.exp)})`);
   if (!skip.has('edu') && filter.edu.length) conditions.push(`${educationBucketSql(alias)} = ANY(${list(filter.edu)})`);
   if (!skip.has('entry') && filter.entry) conditions.push(`${alias}.is_entry_level IS TRUE`);
+  if (!skip.has('reach') && filter.reach) conditions.push(reachableSql(alias));
   if (filter.excludeAgencies) conditions.push(`NOT ${alias}.via_agency`);
   if (filter.excludeStale) conditions.push(`NOT ('stale' = ANY(${alias}.quality_flags))`);
   return conditions;

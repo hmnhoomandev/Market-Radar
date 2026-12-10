@@ -7,8 +7,8 @@ import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
 import { readFilter, filterQuery, type Filter } from '../../../lib/metrics/filter';
-import { clearAll, filterChips, filterHref, type Chip, type FilterChange } from '../../../lib/metrics/explorer';
-import { FilterChips, filterFlags } from '../../components/filters';
+import { clearAll, filterChips, filterHref, filterOptions, type Chip, type FilterChange, type FilterOptions } from '../../../lib/metrics/explorer';
+import { AddFilters, FilterChips, filterFlags, HiddenQuery } from '../../components/filters';
 import { SourceLine } from '../../components/source-line';
 import { PageHead } from '../../components/page-head';
 import { Panel } from '../../components/panel';
@@ -49,10 +49,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
   const href = (change: FilterChange = () => {}, changes: Partial<BuilderState> = {}) =>
     filterHref(BUILDER_PATH, filter, change, builderQuery({ ...state, ...changes }));
   const chips = await filterChips(db, filter, change => href(change));
-  const choices = {
-    canton: (await db.query<{ value: string; label: string }>('SELECT code AS value, label FROM radar_cantons ORDER BY label')).rows,
-    role: (await db.query<{ value: string; label: string }>('SELECT id AS value, label_en AS label FROM radar_role_family_catalog WHERE is_it ORDER BY sort')).rows,
-  };
+  const options = await filterOptions(db);
   const trendDimension = state.x === 'month' ? state.by : state.x;
   const [table, trend, source] = state.view === 'trend'
     ? [null, await builderTrend(db, filter, trendDimension), await metricSource(db)]
@@ -71,7 +68,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
       })}
     </nav>
     <div className={s.layout}>
-      <Controls state={state} filter={filter} chips={chips} href={href} choices={choices} />
+      <Controls state={state} filter={filter} chips={chips} href={href} options={options} />
       <div className={s.results}>
         <Panel className={s.result} title={title(state)} info={[explain(state, table, trend), ...howWeCount(state)]}
           tools={<>
@@ -146,14 +143,12 @@ function Result({ state, filter, table, trend }: { state: BuilderState; filter: 
   return table.by ? <GroupedBars table={table} filter={filter} share={share} /> : <RankedBars table={table} filter={filter} />;
 }
 
-type Choice = { value: string; label: string };
-
-function Controls({ state, filter, chips, href, choices }: {
+function Controls({ state, filter, chips, href, options: choices }: {
   state: BuilderState; filter: Filter; chips: Chip[]; href: (change?: FilterChange, changes?: Partial<BuilderState>) => string;
-  choices: { canton: Choice[]; role: Choice[] };
+  options: FilterOptions;
 }) {
-  const hidden = (keep: Query) => Object.entries(keep).flatMap(([key, value]) =>
-    [value ?? []].flat().map((item, index) => <input key={`${key}-${index}`} type="hidden" name={key} value={item} />));
+  const hidden = (keep: Query) => <HiddenQuery query={keep} />;
+  const months = [{ value: '', label: 'Any month' }, ...choices.month];
   const options = dimensionKeys.map(key => ({ value: key, label: dimensions[key].label }));
   const shareLabel = state.view === 'trend' ? 'Share of month' : 'Share of row';
   // Plain bars and the table show both jobs and shares, so "Count" only matters for a split or a trend.
@@ -185,13 +180,14 @@ function Controls({ state, filter, chips, href, choices }: {
       <span className={s.filtersTitle}>Filters
         <Info label="About the filters">The same filters as the Overview and the job list: clicks on the Overview set more of them.</Info></span>
       <FilterChips chips={chips} flags={filterFlags(filter, change => href(change))} clearHref={href(clearAll)} empty="None: every IT job counts." />
-      <div className={s.add}>
-        {(['canton', 'role'] as const).map(key => <Form key={`${key}|${filter[key].join('+')}`} action={BUILDER_PATH} scroll={false} prefetch={false}>
-          {hidden({ ...filterQuery(filter), ...builderQuery(state) })}
-          <AutoSelect name={key} label={key === 'canton' ? 'Add a canton filter' : 'Add a role family filter'} defaultValue=""
-            options={[{ value: '', label: key === 'canton' ? '+ Canton' : '+ Role family' }, ...choices[key].filter(choice => !filter[key].includes(choice.value))]} />
-        </Form>)}
-      </div>
+      <AddFilters action={BUILDER_PATH} keep={{ ...filterQuery(filter), ...builderQuery(state) }} filter={filter} options={choices}
+        keys={['canton', 'role', 'occ', 'company', 'skill', 'soft', 'lang', 'exp', 'edu']} className={s.adders} />
+      <Form key={`${filter.from}|${filter.to}`} action={BUILDER_PATH} className={s.period} scroll={false} prefetch={false}>
+        {hidden({ ...filterQuery({ ...filter, from: null, to: null }), ...builderQuery(state) })}
+        <label><span>Created from</span><AutoSelect name="from" label="Created from" defaultValue={filter.from ?? ''} options={months} /></label>
+        <label><span>until</span><AutoSelect name="to" label="Created until" defaultValue={filter.to ?? ''} options={months} /></label>
+        <noscript><button className="quiet">Apply</button></noscript>
+      </Form>
     </div>
   </aside>;
 }

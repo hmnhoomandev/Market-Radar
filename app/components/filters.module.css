@@ -79,3 +79,31 @@
   background: var(--card);
   color: var(--accent-dark);
 }
+
+/* "+ Canton", "+ Employer", ...: selects that look like the dashed "+" chips and add one value each. */
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.add form {
+  margin: 0;
+}
+.addSelect {
+  /* A select is as wide as its longest option; a fixed width keeps the row short, the open list still shows full names. */
+  width: 138px;
+  height: 30px !important;
+  padding: 0 28px 0 11px !important;
+  border: 1px dashed var(--line-strong) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+  font-weight: 500;
+  color: var(--ink-2) !important;
+  background-position: right 8px center !important;
+}
+.addSelect:hover {
+  border-color: var(--accent-line) !important;
+  color: var(--accent-dark) !important;
+}

@@ -1,7 +1,9 @@
 import { monthLabel, periodLabel } from '../format';
 import type { Connection } from '../data/db';
 import { url, type Query } from '../query';
-import { emptyFilter, filterQuery, type EducationBucket, type ExperienceBucket, type Filter } from './filter';
+import {
+  educationBuckets, emptyFilter, experienceBuckets, filterQuery, hardSkillRowsSql, monthSql, statedLanguagesSql, type EducationBucket, type ExperienceBucket, type Filter,
+} from './filter';
 
 /** Helpers for the Overview dashboard: links that change the filter, and labels for the active-filter chips. */
 
@@ -58,8 +60,8 @@ export const monthHref = (filter: Filter, month: string) => explorerHref(filter,
 
 /** Removes every filter; the Overview's panel settings stay. */
 export const clearAll: FilterChange = next => {
-  const { employersWithAgencies, trendMonths, skillView, barrierView, languageView } = next;
-  Object.assign(next, emptyFilter(), { employersWithAgencies, trendMonths, skillView, barrierView, languageView });
+  const { employersWithAgencies, trendMonths, skillView, barrierView, languageView, techView } = next;
+  Object.assign(next, emptyFilter(), { employersWithAgencies, trendMonths, skillView, barrierView, languageView, techView });
 };
 export const clearHref = (filter: Filter) => explorerHref(filter, clearAll);
 
@@ -103,4 +105,74 @@ export async function filterChips(db: Connection, filter: Filter, href: (change:
     }
   }
   return chips;
+}
+
+// Choices for the "+ Canton", "+ Employer", ... selects ------------------------------------------------------
+
+export type Choice = { value: string; label: string };
+/** Choices under a heading; `key` is the heading's own id (the role family of occupations, the category of skills). */
+export type ChoiceGroup = { key: string; label: string; options: Choice[] };
+/** The values a filter can take, with their jobs in the whole universe; values without jobs are left out. */
+export type FilterOptions = {
+  canton: Choice[]; role: Choice[]; occ: ChoiceGroup[]; company: Choice[]; skill: ChoiceGroup[];
+  soft: Choice[]; lang: Choice[]; exp: Choice[]; edu: Choice[];
+  /** Created months with jobs, newest first, for the period selects. */
+  month: Choice[];
+};
+
+const counted = (label: string, count: number) => `${label} (${count})`;
+/** Indents a choice inside its group; options cannot hold markup, so the indent is spaces and a dash. */
+const indent = (depth: number) => ' '.repeat(depth) + (depth ? '– ' : '');
+
+export async function filterOptions(db: Connection): Promise<FilterOptions> {
+  type Row = { value: string; label: string; count: number };
+  const rows = async <T extends object = Row>(sql: string) => (await db.query<T>(sql)).rows;
+  const canton = await rows(`SELECT c.code AS value, c.label, count(DISTINCT u.id)::int AS count FROM radar_cantons c
+    JOIN radar_job_locations l ON l.canton = c.code JOIN radar_universe u ON u.id = l.job_id GROUP BY c.code, c.label ORDER BY c.label`);
+  const role = await rows(`SELECT f.id AS value, f.label_en AS label, count(*)::int AS count FROM radar_universe u
+    JOIN radar_role_family_catalog f ON f.id = u.role_family_id WHERE f.is_it GROUP BY f.id, f.label_en, f.sort ORDER BY f.sort, f.label_en`);
+  const occ = await rows<Row & { family: string; family_label: string }>(`SELECT f.id AS family, f.label_en AS family_label, o.id AS value,
+      o.label_en AS label, count(*)::int AS count
+    FROM radar_universe u JOIN radar_occupations o ON o.id = u.occupation_id JOIN radar_role_family_catalog f ON f.id = u.role_family_id
+    GROUP BY f.id, f.label_en, f.sort, o.id, o.label_en ORDER BY f.sort, f.label_en, o.label_en`);
+  const company = await rows(`SELECT c.id AS value, c.name AS label, count(*)::int AS count FROM radar_universe u
+    JOIN radar_companies c ON c.id = u.company_id GROUP BY c.id, c.name ORDER BY lower(c.name), c.id`);
+  const skills = await rows<Row & { level: string; parent: string | null; category: string }>(`
+    WITH counts AS (SELECT h.skill_id, count(DISTINCT h.job_id)::int AS count FROM (${hardSkillRowsSql}) h JOIN radar_universe u ON u.id = h.job_id GROUP BY h.skill_id)
+    SELECT k.id AS value, k.label_en AS label, k.level, k.parent_id AS parent, counts.count,
+      CASE k.level WHEN 'category' THEN k.id WHEN 'skill' THEN k.parent_id ELSE (SELECT p.parent_id FROM radar_skills p WHERE p.id = k.parent_id) END AS category
+    FROM radar_skills k JOIN counts ON counts.skill_id = k.id WHERE k.kind = 'hard' ORDER BY k.label_en`);
+  const soft = await rows(`SELECT k.id AS value, k.label_en AS label, count(DISTINCT s.job_id)::int AS count FROM radar_job_skills s
+    JOIN radar_universe u ON u.id = s.job_id JOIN radar_skills k ON k.id = s.skill_id
+    WHERE k.kind = 'soft' AND s.origin <> 'inferred' GROUP BY k.id, k.label_en ORDER BY k.label_en`);
+  const lang = await rows(`SELECT g.code AS value, g.label_en AS label, count(DISTINCT s.job_id)::int AS count FROM (${statedLanguagesSql}) s
+    JOIN radar_universe u ON u.id = s.job_id JOIN radar_languages g ON g.code = s.language GROUP BY g.code, g.label_en ORDER BY count(DISTINCT s.job_id) DESC, g.label_en`);
+
+  const months = await rows<{ month: string }>(`SELECT DISTINCT ${monthSql('u')} AS month FROM radar_universe u ORDER BY 1 DESC`);
+  const families = new Map<string, ChoiceGroup>();
+  for (const row of occ) {
+    const group = families.get(row.family) ?? { key: row.family, label: row.family_label, options: [] };
+    group.options.push({ value: row.value, label: counted(row.label, row.count) });
+    families.set(row.family, group);
+  }
+  // Skills by category: the category itself, then each skill with its tools under it.
+  const categories = skills.filter(row => row.level === 'category').sort((a, b) => a.label.localeCompare(b.label));
+  const skill = categories.map(category => ({
+    key: category.value, label: category.label,
+    options: [
+      { value: category.value, label: counted(`All of ${category.label}`, category.count) },
+      ...skills.filter(row => row.level === 'skill' && row.parent === category.value).flatMap(item => [
+        { value: item.value, label: indent(0) + counted(item.label, item.count) },
+        ...skills.filter(row => row.level === 'tool' && row.parent === item.value).map(tool => ({ value: tool.value, label: indent(1) + counted(tool.label, tool.count) })),
+      ]),
+    ],
+  }));
+  const plain = (list: Row[]) => list.map(row => ({ value: row.value, label: counted(row.label, row.count) }));
+  return {
+    canton: canton.map(row => ({ value: row.value, label: `${row.label} · ${row.value} (${row.count})` })),
+    role: plain(role), occ: [...families.values()], company: plain(company), skill, soft: plain(soft), lang: plain(lang),
+    exp: experienceBuckets.map(bucket => ({ value: bucket, label: experienceLabels[bucket] })),
+    edu: educationBuckets.map(bucket => ({ value: bucket, label: educationLabels[bucket] })),
+    month: months.map(row => ({ value: row.month, label: monthLabel(row.month) })),
+  };
 }

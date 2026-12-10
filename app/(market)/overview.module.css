@@ -23,15 +23,19 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  display: grid;
   gap: 8px;
   margin: -6px -14px 0;
   padding: 8px 14px;
   background: rgba(246, 247, 249, .9);
   backdrop-filter: saturate(1.4) blur(10px);
   border-bottom: 1px solid transparent;
+}
+.filterRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .period {
   display: flex;

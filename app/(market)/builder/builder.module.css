@@ -175,15 +175,26 @@
   font-weight: 600;
   color: var(--ink-2);
 }
-.add {
+.adders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.adders select {
+  width: 100%;
+}
+.period {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-}
-.add form {
   margin: 0;
 }
-.add select {
+.period label {
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.period select {
   width: 100%;
   height: 32px;
   font-size: 12.5px;

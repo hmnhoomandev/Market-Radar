@@ -6,13 +6,13 @@ import { monthLabel, number, percent } from '../../lib/format';
 import { url, type Query } from '../../lib/query';
 import { allMetrics } from '../../lib/metrics';
 import { AutoSelect } from '../components/controls';
-import { FilterChips, SwitchChip } from '../components/filters';
+import { AddFilters, FilterChips, HiddenQuery, REACH_TITLE, SwitchChip } from '../components/filters';
 import { Icon } from '../components/icons';
 import { Info } from '../components/info';
 import { PageHead } from '../components/page-head';
 import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
-import { clearHref, explorerHref, filterChips, OVERVIEW_PATH, type Chip } from '../../lib/metrics/explorer';
+import { clearHref, explorerHref, filterChips, filterOptions, OVERVIEW_PATH, type Chip, type FilterOptions } from '../../lib/metrics/explorer';
 import {
   CantonPanel, DemandPanel, EmployersPanel, EntryBarrierPanel, LanguagesPanel, RolesPanel, SkillsPanel, TrendsPanel,
   type Metrics,
@@ -29,7 +29,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const { kind, db } = await currentDataset();
   const loaded = db && await (async () => {
     const filter = await readFilter(db, query);
-    return { filter, metrics: await allMetrics(db, filter), chips: await filterChips(db, filter) };
+    return { filter, metrics: await allMetrics(db, filter), chips: await filterChips(db, filter), options: await filterOptions(db) };
   })();
 
   return <>
@@ -42,10 +42,10 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   </>;
 }
 
-function Dashboard({ filter, metrics, chips }: { filter: Filter; metrics: Metrics; chips: Chip[] }) {
+function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metrics: Metrics; chips: Chip[]; options: FilterOptions }) {
   const empty = !metrics.postings.data.total;
   return <div className={s.root}>
-    <FilterBar filter={filter} metrics={metrics} chips={chips} />
+    <FilterBar filter={filter} metrics={metrics} chips={chips} options={options} />
     {empty ? <section className="panel"><h2>No IT jobs match these filters</h2>
       <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
       : <>
@@ -68,36 +68,43 @@ function Dashboard({ filter, metrics, chips }: { filter: Filter; metrics: Metric
   </div>;
 }
 
-/** One row above everything it scopes, kept in view while the page scrolls. The period applies as soon as it changes. */
-function FilterBar({ filter, metrics, chips }: { filter: Filter; metrics: Metrics; chips: Chip[] }) {
+/**
+ * Above everything it scopes, kept in view while the page scrolls: the selects that add a canton, a profession or
+ * an employer, the period, the on/off filters and the active filters as chips. Every change applies at once.
+ */
+function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metrics: Metrics; chips: Chip[]; options: FilterOptions }) {
   const months = metrics.demand.data.months.map(row => ({ value: row.month, label: monthLabel(row.month) }));
-  const hidden = Object.entries(filterQuery({ ...filter, from: null, to: null }))
-    .flatMap(([key, value]) => [value ?? []].flat().map((item, index) => <input key={`${key}-${index}`} type="hidden" name={key} value={item} />));
   const toggles = [
     { label: 'Open to beginners', on: filter.entry, href: explorerHref(filter, next => { next.entry = !next.entry; }), title: 'Only jobs that say they are open to beginners' },
+    { label: 'For our learners', on: filter.reach, href: explorerHref(filter, next => { next.reach = !next.reach; }), title: REACH_TITLE },
     { label: 'Direct employers', on: filter.excludeAgencies, href: explorerHref(filter, next => { next.excludeAgencies = !next.excludeAgencies; }), title: 'Leave out jobs posted through recruitment agencies' },
     { label: 'Hide stale', on: filter.excludeStale, href: explorerHref(filter, next => { next.excludeStale = !next.excludeStale; }), title: 'Leave out jobs created more than 365 days before the as-of date' },
   ];
   const total = metrics.postings.data.total;
   return <>
     <section className={s.filterBar} aria-label="Filters">
-      <Form className={s.period} action={OVERVIEW_PATH} scroll={false} prefetch={false}>
-        {hidden}
-        <label><span>From</span><AutoSelect name="from" label="Created from" defaultValue={filter.from ?? ''}
-          options={[{ value: '', label: 'Any month' }, ...months]} /></label>
-        <label><span>to</span><AutoSelect name="to" label="Created until" defaultValue={filter.to ?? ''}
-          options={[{ value: '', label: 'Any month' }, ...months]} /></label>
-        <noscript><button className="quiet">Apply</button></noscript>
-      </Form>
-      <span className={s.divider} aria-hidden="true" />
-      {toggles.map(toggle => <Link key={toggle.label} className={s.toggle} href={toggle.href} {...linkProps} data-on={String(toggle.on)}
-        title={toggle.title}><i aria-hidden="true" />{toggle.label}<span className="sr-only">{toggle.on ? ' (on)' : ' (off)'}</span></Link>)}
-      <FilterChips chips={chips} clearHref={clearHref(filter)}>
-        {filter.skill.length > 1 && <SwitchChip href={explorerHref(filter, next => { next.skillMatch = next.skillMatch === 'all' ? 'any' : 'all'; })}
-          group="Skills" label={filter.skillMatch === 'all' ? 'all of them' : 'any of them'} />}
-      </FilterChips>
-      <span className={s.selection}><b>{number(total)}</b> {total === 1 ? 'job' : 'jobs'}</span>
-      {total > 0 && <Link className="button quiet" href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show jobs<Icon name="arrow" size={15} className="go" /></Link>}
+      <div className={s.filterRow}>
+        <AddFilters action={OVERVIEW_PATH} keep={filterQuery(filter)} filter={filter} options={options} keys={['canton', 'role', 'occ', 'company']} />
+        <span className={s.divider} aria-hidden="true" />
+        <Form className={s.period} action={OVERVIEW_PATH} scroll={false} prefetch={false}>
+          <HiddenQuery query={filterQuery({ ...filter, from: null, to: null })} />
+          <label><span>From</span><AutoSelect name="from" label="Created from" defaultValue={filter.from ?? ''}
+            options={[{ value: '', label: 'Any month' }, ...months]} /></label>
+          <label><span>to</span><AutoSelect name="to" label="Created until" defaultValue={filter.to ?? ''}
+            options={[{ value: '', label: 'Any month' }, ...months]} /></label>
+          <noscript><button className="quiet">Apply</button></noscript>
+        </Form>
+        <span className={s.selection}><b>{number(total)}</b> {total === 1 ? 'job' : 'jobs'}</span>
+        {total > 0 && <Link className="button quiet" href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show jobs<Icon name="arrow" size={15} className="go" /></Link>}
+      </div>
+      <div className={s.filterRow}>
+        {toggles.map(toggle => <Link key={toggle.label} className={s.toggle} href={toggle.href} {...linkProps} data-on={String(toggle.on)}
+          title={toggle.title}><i aria-hidden="true" />{toggle.label}<span className="sr-only">{toggle.on ? ' (on)' : ' (off)'}</span></Link>)}
+        <FilterChips chips={chips} clearHref={clearHref(filter)}>
+          {filter.skill.length > 1 && <SwitchChip href={explorerHref(filter, next => { next.skillMatch = next.skillMatch === 'all' ? 'any' : 'all'; })}
+            group="Skills" label={filter.skillMatch === 'all' ? 'all of them' : 'any of them'} />}
+        </FilterChips>
+      </div>
     </section>
     {metrics.postings.notes.map(note => <p key={note} className="notice" role="status">{note}</p>)}
   </>;

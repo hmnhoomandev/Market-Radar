@@ -8,8 +8,8 @@ import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
 import { filterQuery, readFilter, type Filter } from '../../../lib/metrics/filter';
-import { clearAll, filterChips, filterHref, type FilterChange } from '../../../lib/metrics/explorer';
-import { FilterChips, filterFlags } from '../../components/filters';
+import { clearAll, filterChips, filterHref, filterOptions, type FilterChange } from '../../../lib/metrics/explorer';
+import { AddFilters, FilterChips, filterFlags } from '../../components/filters';
 import { PageHead } from '../../components/page-head';
 import { Panel } from '../../components/panel';
 import { Icon } from '../../components/icons';
@@ -35,10 +35,13 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Que
   // A filter change starts again on page 1 with nothing selected.
   const filterLink = (change: FilterChange) => filterHref(JOBS_PATH, filter, change, jobsQuery({ sort: state.sort }));
   const chips = await filterChips(db, filter, filterLink);
+  const options = await filterOptions(db);
 
   return <>
     <Head />
     <section className={s.bar} aria-label="Filters">
+      <AddFilters action={JOBS_PATH} keep={{ ...filterQuery(filter), ...jobsQuery({ sort: state.sort }) }} filter={filter} options={options}
+        keys={['canton', 'role', 'occ', 'company', 'skill']} />
       <FilterChips chips={chips} flags={filterFlags(filter, filterLink)} clearHref={filterLink(clearAll)} />
     </section>
     <div className={s.split} data-picked={String(Boolean(picked))}>
