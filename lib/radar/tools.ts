@@ -170,7 +170,7 @@ const dimensionList = dimensionKeys.map(key => `${key} (${dimensions[key].label}
 export const radarTools: ToolDefinition[] = [
   {
     name: 'find_values',
-    description: 'Finds the ids of cantons, role families, occupations, hard skills (skill areas, skills, tools and programming languages), soft skills, spoken languages or employers by name, with their number of IT jobs. Use a short keyword in English or a Swiss language ("python", "data", "zurich", "genf"). An empty text lists the largest.',
+    description: 'Looks up the ids of cantons, role families, occupations, hard skills (skill areas, skills, tools and programming languages), soft skills, spoken languages or employers by name, with their number of IT jobs. Call it before filtering by any name, and use the ids it returns. Use a short keyword in English or a Swiss language ("python", "data", "zurich", "genf"). An empty text lists the largest.',
     parameters: {
       type: 'object',
       properties: { kind: { type: 'string', enum: [...kinds] }, text: { type: 'string' } },
@@ -179,12 +179,12 @@ export const radarTools: ToolDefinition[] = [
   },
   {
     name: 'key_figures',
-    description: 'For a selection: the number of IT jobs, of employers hiring directly, and the shares of jobs open to beginners and for our learners, each with its change against the period before.',
+    description: 'The headline numbers of a selection: how many IT jobs, how many companies post their own jobs (a count of companies, not of jobs), and how many jobs are open to beginners and for our learners, each with the change between the last two periods. Use it for "how many" and "what share" questions about one selection.',
     parameters: { type: 'object', properties: { filter: filterSchema }, additionalProperties: false },
   },
   {
     name: 'count_by',
-    description: `Counts the jobs of a selection by one dimension, largest first, with each group's share of the selection. With split_by, a cross table with the share of each row and column. Dimensions: ${dimensionList}.`,
+    description: `Ranks the groups of one dimension within a selection, largest first, with each group's number of jobs and share of the selection. Use it for "which", "where", "top" and "compare" questions; to compare two groups, filter on both or use split_by (a cross table with the share of each row). Dimensions: ${dimensionList}.`,
     parameters: {
       type: 'object',
       properties: {
@@ -198,7 +198,7 @@ export const radarTools: ToolDefinition[] = [
   },
   {
     name: 'trend',
-    description: 'Jobs per created month over the last 12 complete months (or the selected period): for all jobs of the selection, or for the 4 largest groups of a dimension.',
+    description: 'How many of the postings online on the as-of date were created in each month (the last 12 complete months, or the selected period), for the selection or for the 4 largest groups of a dimension. Older postings are taken down over time, so this shows how old the current postings are, not demand: never present it as growth. For what is growing, use rising_and_falling.',
     parameters: {
       type: 'object',
       properties: { dimension: { type: 'string', enum: dimensionKeys.filter(key => key !== 'month') }, filter: filterSchema },
@@ -207,12 +207,12 @@ export const radarTools: ToolDefinition[] = [
   },
   {
     name: 'what_to_learn',
-    description: 'For the beginner jobs of a selection: the technologies (programming languages and tools) they ask for most, with how much more often than in all jobs, and the employers that hire most beginners directly.',
+    description: 'For "what should I learn" questions: the technologies (programming languages and tools) that the beginner jobs of a selection ask for most, with how much more often than in all jobs, and the employers that post the most beginner jobs directly.',
     parameters: { type: 'object', properties: { filter: filterSchema }, additionalProperties: false },
   },
   {
     name: 'rising_and_falling',
-    description: 'The skills and role families whose share of new postings rose or fell significantly between the last two periods of 3 (or 6) complete months, with the number of postings in each period.',
+    description: 'For "what is growing" questions: the skills and role families whose share of new postings rose or fell significantly between the last two periods of 3 (or 6) complete months, with the number of postings in each period. Shares are fairer than counts here, because older postings are taken down over time.',
     parameters: {
       type: 'object',
       properties: { months: { type: 'integer', enum: [3, 6] }, filter: filterSchema },
@@ -254,12 +254,12 @@ async function keyFigures(context: ToolContext, args: Record<string, unknown>): 
   };
   return {
     result: {
-      selection, it_jobs: data.jobs.total, employers_hiring_directly: data.employers.total,
+      selection, it_jobs: data.jobs.total, companies_posting_directly: data.employers.total,
       open_to_beginners: shareOf(data.entry), for_our_learners: shareOf(data.reach),
       change: {
         compared: `${periodLabel(now.from, now.to)} against ${periodLabel(before.from, before.to)}`,
         new_postings: { now: data.jobs.created.now, before: data.jobs.created.before, change_percent: points(growth) },
-        employers_posting: { now: data.employers.posting.now, before: data.employers.posting.before, change_percent: points(percentChange(data.employers.posting)) },
+        companies_posting: { now: data.employers.posting.now, before: data.employers.posting.before, change_percent: points(percentChange(data.employers.posting)) },
         open_to_beginners_share_change_points: points(pointChange(data.entry.change)),
         for_our_learners_share_change_points: points(pointChange(data.reach.change)),
       },
@@ -338,8 +338,8 @@ async function trend(context: ToolContext, args: Record<string, unknown>): Promi
   const total = data.totals.reduce((sum, count) => sum + count, 0);
   return {
     result: {
-      selection, months: data.months, all_jobs_per_month: data.totals,
-      ...(data.dimension ? { series: data.series.map(series => ({ label: series.label, jobs_per_month: series.counts })), more_groups: data.more } : {}),
+      selection, months: data.months, postings_created_per_month: data.totals,
+      ...(data.dimension ? { series: data.series.map(series => ({ label: series.label, postings_created_per_month: series.counts })), more_groups: data.more } : {}),
       caveat: SNAPSHOT_CAVEAT, ...unknown,
     },
     figures: [{

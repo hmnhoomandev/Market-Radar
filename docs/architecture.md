@@ -65,7 +65,7 @@ A chat that answers questions about the market from the same data (docs/insights
   - what to learn;
   - rising and falling.
 
-  Each tool reads `lib/metrics` with the shared filter and returns counts for the model and a figure for the panel. The model answers from those results, after at most 6 rounds of tools.
+  Each tool reads `lib/metrics` with the shared filter and returns counts for the model and a figure for the panel. The model answers from those results, after at most 6 rounds of tools. Every number of the answer must appear in a tool result (`lib/radar/check.ts`): otherwise the text is taken back and the model gets one round to correct it, and a number still not found is named in a line under the answer (docs/radar-eval.md).
 - **Model:** OpenRouter with `data_collection: deny`. The model is `RADAR_MODEL`, by default `anthropic/claude-haiku-5.5`. The route streams progress, figures and the answer as lines of JSON. The answer's text streams too (`delta`); text the model writes before it calls tools is dropped again (`reset`), and the final `answer` replaces the pieces. A streamed request is retried only until its first text.
 - **Voice** (`lib/voice/elevenlabs.ts`, `lib/radar/speech.ts`, `lib/radar/voice.ts`), when `ELEVENLABS_API_KEY` is set:
   - a spoken question is recorded in the browser (push to talk, at most 30 s) and goes to `/api/radar/transcribe`, which sends it to ElevenLabs Scribe v3 and returns the text. Guests have the same limits as for questions, counted apart, so a question asked by voice counts once;

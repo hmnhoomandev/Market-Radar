@@ -131,7 +131,7 @@ a.bar:hover { background: var(--hover); }
 .foot { font-size: 11px; color: var(--faint); }
 
 /* The voice (E8, E9, E12): the word being said, Listen / Stop under an answer, and the microphone. */
-.spoken { background: var(--soft); color: var(--accent-dark); border-radius: 3px; box-shadow: 0 0 0 2px var(--soft); }
+.spoken { background: var(--accent-line); color: var(--accent-deep); border-radius: 3px; box-shadow: 0 0 0 2px var(--accent-line); }
 .listen {
   align-self: flex-start; gap: 6px; padding: 4px 11px 4px 9px; border-radius: 999px; font-size: 12.5px;
   background: var(--card); color: var(--accent-dark); border-color: var(--accent-line); box-shadow: none;

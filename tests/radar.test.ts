@@ -291,3 +291,57 @@ test('a question never runs on: the last round asks for an answer', async contex
   assert.equal(model.requests.at(-1)?.toolChoice, 'none');
   assert.deepEqual(events.at(-1), { type: 'answer', text: 'Enough.' });
 });
+
+test('an answer with a number no tool returned gets one round to correct it, then a note', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-radar-check-'));
+  context.after(async () => {
+    await closeDatabase();
+    await rm(directory, { recursive: true, force: true });
+  });
+  process.env.LOCAL_DEMO_DATABASE_DIR = join(directory, 'demo');
+  const db = await demoDatabase();
+  await buildDemo(db, { asOf: '2026-12-09', jobs: 200 });
+  const jobsIn = (request: ConverseRequest) => toolResults(request)[0]?.it_jobs as number;
+  const ask = async (steps: Step[]) => {
+    const model = scriptedModel(steps);
+    const events: RadarEvent[] = [];
+    const done = await askRadar({ db, kind: 'demo', client: model, emit: event => events.push(event), request: { question: 'How many IT jobs?', history: [], page: '/', voice: false } });
+    return { model, events, done };
+  };
+
+  // A wrong number, then the right one.
+  const fixed = await ask([
+    () => ({ toolCalls: [call('c1', 'key_figures', {})] }),
+    () => ({ text: 'There are **987** IT jobs (demo data).' }),
+    request => ({ text: `There are **${jobsIn(request)}** IT jobs (demo data).` }),
+  ]);
+  const jobs = jobsIn(fixed.model.requests[2]);
+  assert.ok(jobs > 12 && jobs !== 987);
+  assert.deepEqual(fixed.done.check, { corrected: true, ungrounded: [] });
+  assert.deepEqual(fixed.events.at(-1), { type: 'answer', text: `There are **${jobs}** IT jobs (demo data).` });
+  const kinds = fixed.events.map(event => event.type);
+  assert.ok(kinds.lastIndexOf('reset') > kinds.indexOf('delta'), 'the unchecked text is taken back');
+  assert.ok(fixed.events.some(event => event.type === 'status' && event.text === 'Checking the numbers…'));
+  const told = fixed.model.requests[2].messages.at(-1);
+  assert.equal(told?.role, 'user');
+  assert.match(String(told?.content), /^Automatic check, not from the user: these numbers .*: 987\./);
+
+  // Still wrong after the correction: the answer says so, in its own language.
+  const noted = await ask([
+    () => ({ toolCalls: [call('c1', 'key_figures', {})] }),
+    () => ({ text: 'Es gibt **987** IT-Stellen (Demodaten).' }),
+  ]);
+  assert.deepEqual(noted.done.check, { corrected: true, ungrounded: ['987'] });
+  assert.match(noted.done.answer, /^Es gibt \*\*987\*\* IT-Stellen \(Demodaten\)\.\n\nPrüfung: Die Zahl 987 wurde in den Daten nicht gefunden\./);
+  assert.equal(noted.model.requests.length, 3, 'one correction round only');
+
+  // Words in another writing system are corrected the same way; grounded numbers and small words pass.
+  const stray = await ask([
+    () => ({ toolCalls: [call('c1', 'key_figures', {})] }),
+    request => ({ text: `Для新人: **${jobsIn(request)}** IT-вакансий, top 5 (демо-данные).` }),
+    request => ({ text: `Для новичков: **${jobsIn(request)}** IT-вакансий (демо-данные).` }),
+  ]);
+  assert.equal(stray.done.check?.corrected, true);
+  assert.match(String(stray.model.requests[2].messages.at(-1)?.content), /another writing system: 新人/);
+  assert.doesNotMatch(stray.done.answer, /新/);
+});

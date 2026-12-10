@@ -66,6 +66,8 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 | `docs/restructure-plan.md` | The plan behind this branch, its decisions and steps |
 | `docs/redesign-plan.md` | The redesign: review findings, design decisions, steps and the later phases |
 | `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, the AI Radar chat, then Human's features (saved reports, the brief, People & policy) |
+| `docs/radar-plan.md` | AI Radar on its own page: modes, voice, answer quality, Tour and Grains |
+| `docs/radar-eval.md` | How AI Radar's answers are checked (`npm run radar-eval`), the results, and the model choice |
 | `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 
 ## Checks and deployment
