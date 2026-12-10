@@ -122,7 +122,7 @@ export function RadarPanel({ data }: { data: 'demo' | 'real' }) {
   const followed = () => { if (window.matchMedia('(max-width: 900px)').matches) setOpen(false); };
 
   return <>
-    <button type="button" className={s.launcher} onClick={() => setOpen(true)} hidden={open} aria-haspopup="dialog" aria-expanded={open}>
+    <button type="button" className={s.launcher} onClick={() => setOpen(true)} hidden={open} aria-haspopup="dialog" aria-expanded={open} data-radar-launcher>
       <Icon name="radar" size={18} /><span>AI Radar</span>
     </button>
     <section className={s.panel} role="dialog" aria-modal="false" aria-label="AI Radar" hidden={!open}>

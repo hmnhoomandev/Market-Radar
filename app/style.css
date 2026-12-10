@@ -112,6 +112,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
   width: min(var(--content), calc(100% - 64px)); margin: 0 auto; border-top: 1px solid var(--line);
   display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--faint); padding: 14px 0 22px; font-size: 12px;
 }
+/* Room below the footer, so the AI Radar button never hides its end. */
+.app:has(> [data-radar-launcher]) .site-footer { padding-bottom: 76px; }
 
 .sidebar {
   position: sticky; top: 0; height: 100vh; background: var(--card); border-right: 1px solid var(--line);

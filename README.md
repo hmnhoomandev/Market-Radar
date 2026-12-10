@@ -13,6 +13,7 @@ This branch (`feature/restructure`) rebuilds the app around one data model. What
 | `/jobs` | everyone | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from and the text with its quotes marked |
 | `/quality` | staff | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
+| AI Radar | everyone | A chat behind a button on every page: questions in any language, answered from the same data, with the charts behind each answer. It appears when `OPENROUTER_API_KEY` is set |
 | `/settings` | everyone | Account, the data you see and the menu |
 | `/signin` | everyone | Staff sign-in |
 
@@ -23,7 +24,7 @@ Use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env.local` and s
 - `LOCAL_DATABASE=1` for the embedded PostgreSQL (PGlite) under `.market-radar/`, which Git ignores;
 - `EDITOR_PASSWORD` for the local editor sign-in (leave the email empty);
 - `SESSION_SECRET`, a random value of at least 32 characters, for example from `openssl rand -hex 32`;
-- `OPENROUTER_API_KEY` only if you run the AI steps. It stays in `.env.local` and is never committed.
+- `OPENROUTER_API_KEY` for the AI steps and for AI Radar. It stays in `.env.local` and is never committed. `RADAR_MODEL`, `RADAR_HOURLY_LIMIT` and `RADAR_DAILY_LIMIT` tune AI Radar (`.env.example`).
 
 Then run `npm run dev` and open http://localhost:3000.
 

@@ -1,12 +1,12 @@
 # Market Radar: demo script
 
-About 12 minutes, on a local copy. The story: the same pages work for everyone; guests see invented data, staff see the real x28 sample, and every number opens the postings behind it.
+About 14 minutes, on a local copy. The story: the same pages work for everyone; guests see invented data, staff see the real x28 sample, and every number opens the postings behind it.
 
 Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) and from the x28 test sample (357 postings, as of 1 Dec 2026).
 
 ## Before the demo
 
-- `.env.local` has `LOCAL_DATABASE=1`, an `EDITOR_PASSWORD` and a `SESSION_SECRET`. The AI key is not needed: the demo uses stored answers.
+- `.env.local` has `LOCAL_DATABASE=1`, an `EDITOR_PASSWORD` and a `SESSION_SECRET`. The pages use stored AI answers; only AI Radar needs `OPENROUTER_API_KEY` (without it, its button does not appear).
 - Stop any other `next dev` or pipeline command: the local database serves one process at a time.
 - Run `npm run dev`. Open http://localhost:3000 in a private window (the guest) and in a normal window where you sign in at `/signin` with the editor password and an empty e-mail (staff).
 - Optional: `npm run demo` rebuilds the demo data to the same 900 postings.
@@ -27,28 +27,36 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 - **Skill profile of each role**: a radar chart of skill areas for up to four role families. **Where are the jobs for our learners?**: the same map, for the 103 jobs our learners can reach.
 - **CSV** and **Copy link**: the link holds the whole question, so it can be shared.
 
-## 3. One posting, and where each value comes from (2 min)
+## 3. Ask AI Radar (2 min)
+
+- As the guest, click **AI Radar** at the bottom right, then the example **What should a beginner learn to get a data job?** The panel says what it is looking at, then answers: SQL in 74% of 46 beginner data jobs, Python 54%, Power BI 35% (the wording varies; the numbers come from the data).
+- Under the answer are the figures it used, each with its selection, source and base, and **Open in Builder** / **Show jobs** to check them.
+- Follow up in another language: **А в Цюрихе?** It keeps the question and answers in Russian for Zürich, with counts instead of shares because the base is small.
+- Ask **How much does a junior developer earn?**: there are no salaries in the data, and it says so instead of guessing.
+- Say clearly: a question costs about $0.002 and takes 3–7 seconds; guests get answers from the demo data, staff from the real data.
+
+## 4. One posting, and where each value comes from (2 min)
 
 - In **Jobs**, the selected posting stays beside the list while it scrolls. Each value carries one small origin label (**AI**, **x28**, **x28 + AI**, **Rule**); hover it for the words in the posting that back it, or switch on **Show quotes** to see them all. A dot marks required skills and languages; hover one for its quote.
 - **Also counted under … broader skills** (ⓘ) names the broader skills a tool implies (Docker → Containers & orchestration), which is why a job counts in a category.
 - **Read the text ↓** opens the posting text with the quotes marked; hover a mark for the value it backs. x28 gives tag phrases rather than quotes, so on real postings about half of the x28 values find their words in the text.
 
-## 4. Staff see the real market (2 min)
+## 5. Staff see the real market (2 min)
 
 - Switch to the signed-in window: the badge turns green, **Real data · x28 sample · 286 jobs**, as of 1 Dec 2026. The pages and charts are the same.
 - Open a posting: staff also get **Open original ↗**. Look for a value where x28 and the AI disagree: its label carries an amber dot, and the tip says what x28 said and that the AI's reading is used.
 - Say clearly: the x28 file is a test sample (200 junior-filtered and 157 general postings), so its shares describe the sample, not the Swiss market.
 
-## 5. How far to trust it (2 min)
+## 6. How far to trust it (2 min)
 
 - **Quality** opens with five numbers: 357 loaded, 286 counted (the ⓘ: 62 not IT, 9 duplicates), 81% of x28 tag uses mapped to ESCO or our catalogue, AI right on 90% of 120 checked values (x28: 67% on the 3 fields it gives), 173 open issues. Each section below opens on a click.
 - Say clearly: Claude did the spot check on the user's behalf, so these accuracy figures are a first reading, not an independent check.
 - Open **Open issues** → **Latest issues**: each links to its posting, including jobs the AI moved out of IT, which show why they are not counted.
 - **Check postings** leads to the spot check, where people label 20 postings to measure the AI and x28.
 
-## 6. Next (1 min)
+## 7. Next (1 min)
 
-- Next on this data model (`docs/insights-plan.md`): the AI Radar chat, then saved reports, a brief for coaches and the people and policy context (BFS, SEM). Parked: e-mail digests and file intake with OCR and transcription.
+- Next on this data model (`docs/insights-plan.md`): saved reports, a brief for coaches and the people and policy context (BFS, SEM), then voice for AI Radar. Parked: e-mail digests and file intake with OCR and transcription.
 - The new data source becomes a second adapter in `lib/sources/`, beside x28 and the demo.
 - Open questions for x28: history, seniority for all postings, and the licence terms for AI processing and display (`docs/mvp-plan.md` §12).
 - Open questions for Human are in `docs/changes-from-main.md`.
