@@ -62,7 +62,7 @@ Later on 2026-12-10 the user added phase C to the same run: an AI Radar chat in 
 | Step | What | Status |
 |---|---|---|
 | C1 | **This part of the plan** (I14–I21). | ✅ |
-| C2 | **The engine:**<br>• tool calls in the OpenRouter client;<br>• the tools over `lib/metrics`: find values, key figures, counts with an optional split, trend, what to learn;<br>• the loop of model and tools, the limits (I18), and the route `app/api/radar/route.ts`, which streams progress, figures and the answer;<br>• tests with a fake model: tools, filter checks, limits, no posting text in any request. | |
+| C2 | **The engine** (`lib/radar`):<br>• tool calls in the OpenRouter client;<br>• six tools over `lib/metrics`: find values, key figures, counts with an optional split, trend, what to learn, rising and falling;<br>• the loop of model and tools, the limits (I18), and the route `app/api/radar/route.ts`, which streams progress, figures and the answer;<br>• tests with a fake model: tools, filter checks, limits, no posting text or title in any request.<br>First real questions on the demo data, in English, German and Russian: 2.5–6 s and about $0.002 each. Two fixes came from them: employers are counted without agencies, and the answer keeps the language of the question although the tools answer in English. | ✅ |
 | C3 | **The panel (I19):**<br>• the button and the panel on every page;<br>• messages, figures with "Open in Builder" and "Show jobs", example questions;<br>• the filter of the current page;<br>• desktop and phone. | |
 | C4 | **Checks with the real model:** a few questions as guest and as staff; screenshots; docs (architecture, README, demo, `.env.example`). | |
 

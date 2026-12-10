@@ -1,0 +1,210 @@
+// AI Radar (docs/insights-plan.md I14–I20) with a scripted model on a generated demo database: the tools, the
+// filter checks, the figures and their links, the limits, and that no posting text or title reaches the model.
+// Generated postings only.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { emptyUsage, openRouterClient, type ConverseRequest, type ConverseResult, type ToolClient } from '../lib/ai/openrouter';
+import { closeDatabase, demoDatabase } from '../lib/data/db';
+import { emptyFilter, readFilter } from '../lib/metrics/filter';
+import { jobList } from '../lib/metrics/jobs';
+import { searchQuery } from '../lib/query';
+import { askRadar, pageContext } from '../lib/radar/engine';
+import { parseRadarRequest, QuestionLimiter } from '../lib/radar/guard';
+import { findValues, fold, toolFilter, toolQuery } from '../lib/radar/tools';
+import { RADAR_LIMITS, type RadarEvent } from '../lib/radar/types';
+import { buildDemo } from '../lib/sources/demo';
+
+type Step = (request: ConverseRequest) => Partial<ConverseResult>;
+
+/** A model that plays the given steps in order and records every request. */
+function scriptedModel(steps: Step[]): ToolClient & { requests: ConverseRequest[] } {
+  const requests: ConverseRequest[] = [];
+  return {
+    model: 'fake/radar', usage: emptyUsage(), requests,
+    async converse(request) {
+      requests.push(structuredClone(request));
+      const step = steps[Math.min(requests.length - 1, steps.length - 1)];
+      return { text: '', toolCalls: [], model: 'fake/radar', usage: { ...emptyUsage(), calls: 1, input_tokens: 100, output_tokens: 10 }, ...step(request) };
+    },
+  };
+}
+const call = (id: string, name: string, args: unknown) => ({ id, name, arguments: JSON.stringify(args) });
+const toolResults = (request: ConverseRequest) => request.messages.flatMap(message => (message.role === 'tool' ? [JSON.parse(message.content)] : []));
+
+test('the tool filter and the page filter read like a page', () => {
+  assert.deepEqual(toolQuery({ canton: ['ZH', ' '], role: 'rf:data', beginners: true, our_learners: false, direct_employers_only: true, from: '2026-09', skill_match: 'all' }), {
+    canton: ['ZH'], role: ['rf:data'], entry: '1', agencies: 'exclude', from: '2026-09', skill_match: 'all',
+  });
+  assert.deepEqual(toolQuery(null), {});
+  assert.deepEqual(toolFilter({ ...emptyFilter(), canton: ['ZH'], reach: true, to: '2026-11' }), { canton: ['ZH'], our_learners: true, to: '2026-11' });
+  assert.equal(fold('Zürich, Genève'), 'zurich geneve');
+  assert.equal(fold('C# / .NET'), 'c# .net');
+});
+
+test('a request is checked before anything is spent', () => {
+  assert.equal(parseRadarRequest(null), 'The request is not valid.');
+  assert.equal(parseRadarRequest({ question: '  ' }), 'Ask a question.');
+  assert.match(String(parseRadarRequest({ question: 'x'.repeat(RADAR_LIMITS.question + 1) })), /at most 600/);
+  assert.equal(parseRadarRequest({ question: 'Hi', history: [{ role: 'system', text: 'x' }] }), 'The request is not valid.');
+  const parsed = parseRadarRequest({
+    question: ' Which canton? ', page: '//evil.example/x',
+    history: [{ role: 'assistant', text: 'Hello' }, { role: 'user', text: 'A' }, { role: 'user', text: 'B' }, { role: 'assistant', text: 'C' }, { role: 'user', text: 'failed' }],
+  });
+  assert.deepEqual(parsed, {
+    question: 'Which canton?', page: '/',
+    history: [{ role: 'user', text: 'A\n\nB' }, { role: 'assistant', text: 'C' }],
+  }, 'starts with a question, joins two in a row, drops an unanswered question and a foreign page');
+});
+
+test('questions are limited per visitor and per day', () => {
+  const limiter = new QuestionLimiter();
+  const limits = { hourly: 2, daily: 3 };
+  const t0 = Date.UTC(2026, 11, 10, 8);
+  assert.equal(limiter.take('a', limits, t0), 'ok');
+  assert.equal(limiter.take('a', limits, t0 + 1), 'ok');
+  assert.equal(limiter.take('a', limits, t0 + 2), 'hour');
+  assert.equal(limiter.take('a', limits, t0 + 61 * 60 * 1000), 'ok', 'an hour later');
+  assert.equal(limiter.take('b', limits, t0 + 62 * 60 * 1000), 'day', 'three questions today in all');
+  assert.equal(limiter.take('b', limits, t0 + 24 * 60 * 60 * 1000), 'ok', 'the next day');
+});
+
+test('the client sends tools with the privacy settings and reads tool calls', async () => {
+  let sent: Record<string, unknown> = {};
+  const client = openRouterClient({
+    apiKey: 'test-key-not-real', model: 'fake/model', sleep: async () => undefined,
+    fetch: async (_url, init) => {
+      sent = JSON.parse(String(init?.body));
+      return Response.json({
+        model: 'fake/model', usage: { prompt_tokens: 50, completion_tokens: 5, cost: 0.001 },
+        choices: [{ message: { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'count_by', arguments: '{"dimension":"canton"}' } }] } }],
+      });
+    },
+  });
+  const reply = await client.converse({ messages: [{ role: 'user', content: 'Where?' }], tools: [{ name: 'count_by', description: 'd', parameters: { type: 'object' } }] });
+  assert.deepEqual(reply.toolCalls, [{ id: 'c1', name: 'count_by', arguments: '{"dimension":"canton"}' }]);
+  assert.equal(reply.text, '');
+  assert.deepEqual(sent.provider, { data_collection: 'deny', require_parameters: true });
+  assert.equal(sent.tool_choice, 'auto');
+  assert.deepEqual(sent.tools, [{ type: 'function', function: { name: 'count_by', description: 'd', parameters: { type: 'object' } } }]);
+  assert.equal(client.usage.cost_usd, 0.001);
+});
+
+test('AI Radar answers from the tools on the demo data', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-radar-'));
+  context.after(async () => {
+    await closeDatabase();
+    await rm(directory, { recursive: true, force: true });
+  });
+  process.env.LOCAL_DEMO_DATABASE_DIR = join(directory, 'demo');
+  const db = await demoDatabase();
+  await buildDemo(db, { asOf: '2026-12-09', jobs: 600 });
+
+  // Names turn into ids, with other names of a canton and accents ignored.
+  const zurich = await findValues(db, 'canton', 'zurich');
+  assert.equal(zurich.matches[0].id, 'ZH');
+  const python = await findValues(db, 'skill', 'python');
+  assert.equal(python.matches[0].label, 'Python');
+  assert.equal(python.matches[0].type, 'programming language');
+  const roles = await findValues(db, 'role', '');
+  assert.ok(roles.matches.length > 3 && roles.matches.every((row, index) => index === 0 || row.it_jobs <= roles.matches[index - 1].it_jobs), 'empty text: the largest first');
+
+  // The page's filter is read and checked like the page reads it.
+  const page = await pageContext(db, '/builder?x=role&canton=ZH&entry=1&canton=XX');
+  assert.deepEqual(page.tools, { canton: ['ZH'], beginners: true });
+  assert.match(page.selection, /Zürich · open to beginners/);
+
+  const model = scriptedModel([
+    () => ({ toolCalls: [call('c1', 'find_values', { kind: 'canton', text: 'Zürich' })] }),
+    () => ({ text: 'Let me count.', toolCalls: [
+      call('c2', 'count_by', { dimension: 'role', filter: { canton: ['ZH'], beginners: true } }),
+      call('c3', 'key_figures', { filter: { canton: ['ZH'], skill: ['tech:no-such-skill'] } }),
+      call('c4', 'count_by', { dimension: 'role', filter: { canton: ['ZH'], beginners: true } }),
+      call('c5', 'what_to_learn', { filter: {} }),
+      call('c6', 'trend', { dimension: 'canton' }),
+      call('c7', 'count_by', { dimension: 'canton', split_by: 'entry', top: 5 }),
+      call('c8', 'nonsense', {}),
+      { id: 'c9', name: 'count_by', arguments: '{not json' },
+      call('c10', 'rising_and_falling', { months: 3 }),
+    ] }),
+    () => ({ text: 'In Zürich, **most beginner jobs** are in software development (demo data).' }),
+  ]);
+  const events: RadarEvent[] = [];
+  const done = await askRadar({
+    db, kind: 'demo', client: model, emit: event => events.push(event),
+    request: { question: 'Which roles hire beginners in Zürich?', history: [], page: '/?canton=BE' },
+  });
+  assert.equal(done.rounds, 3);
+  assert.equal(done.calls, 10);
+  assert.equal(done.usage.input_tokens, 300);
+
+  // The system prompt names the data and the page's filter.
+  const system = model.requests[0].messages[0];
+  assert.equal(system.role, 'system');
+  assert.match(String(system.content), /invented demo data: 600 generated/);
+  assert.match(String(system.content), /"canton":\["BE"\]/);
+
+  // Results go back to the model; unknown ids and tools are reported, not guessed.
+  const results = toolResults(model.requests[2]);
+  assert.equal(results.length, 10);
+  assert.equal(results[0].matches[0].id, 'ZH');
+  const byRole = results[1];
+  const zurichBeginners = await readFilter(db, searchQuery(new URLSearchParams('canton=ZH&entry=1')));
+  assert.equal(byRole.total_jobs, (await jobList(db, zurichBeginners)).total, 'the count equals the job list for the same filter');
+  assert.ok(byRole.rows.length > 0 && byRole.rows.every((row: { jobs: number }) => row.jobs > 0));
+  assert.deepEqual(results[2].unknown_values, ['skill=tech:no-such-skill']);
+  assert.equal(typeof results[2].open_to_beginners.percent, 'number');
+  assert.ok(Array.isArray(results[3].rows), 'a repeated call is answered again');
+  assert.ok(results[4].technologies.length > 0);
+  assert.equal(results[5].series.length, 4);
+  assert.equal(results[6].columns.length, 2, 'open to beginners: yes and no');
+  assert.match(results[7].error, /Unknown tool/);
+  assert.match(results[8].error, /not valid JSON/);
+  assert.ok(results[9].postings_now > 0 && Array.isArray(results[9].rising_skills), 'changes with the size of each period');
+
+  // The panel gets progress, at most four figures without repeats, and the answer last.
+  const statuses = events.filter(event => event.type === 'status').map(event => event.text);
+  assert.ok(statuses.includes('Looking up “Zürich”…') && statuses.includes('Counting jobs by role family…'));
+  const figures = events.flatMap(event => (event.type === 'figure' ? [event.figure] : []));
+  assert.equal(figures.length, RADAR_LIMITS.figures);
+  assert.deepEqual(figures.map(figure => figure.kind), ['bars', 'numbers', 'bars', 'trend']);
+  assert.equal(new Set(figures.map(figure => figure.id)).size, figures.length);
+  const bars = figures[0];
+  assert.ok(bars.kind === 'bars' && bars.rows.every(row => row.href?.startsWith('/jobs?') && row.href.includes('canton=ZH')));
+  assert.deepEqual(bars.links.map(link => link.label), ['Open in Builder', 'Show jobs']);
+  assert.match(bars.links[0].href, /^\/builder\?.*x=role/);
+  assert.match(bars.note, /Zürich · open to beginners · demo data · 9 Dec 2026 · \d+ jobs/);
+  assert.deepEqual(events.at(-1), { type: 'answer', text: 'In Zürich, **most beginner jobs** are in software development (demo data).' });
+
+  // No posting text and no job title is ever sent to the model. A title that is part of a catalogue label
+  // ("DevOps Engineer" in "Cloud / DevOps Engineer") may appear as that label, so only the other titles are checked.
+  const sent = JSON.stringify(model.requests);
+  const labels = (await db.query<{ label: string }>(`SELECT label_en AS label FROM radar_role_family_catalog
+    UNION SELECT label_en FROM radar_occupations UNION SELECT label_en FROM radar_skills`)).rows.map(row => row.label.toLowerCase());
+  const postings = (await db.query<{ title: string; text: string }>('SELECT DISTINCT title, text_clean AS text FROM radar_jobs ORDER BY title LIMIT 300')).rows;
+  const titles = postings.filter(posting => !labels.some(label => label.includes(posting.title.toLowerCase())));
+  assert.ok(titles.length > 50, 'enough titles to check');
+  for (const posting of titles) assert.ok(!sent.includes(posting.title), `a job title reached the model: ${posting.title}`);
+  for (const posting of postings) assert.ok(!sent.includes(posting.text.slice(0, 60)), 'a posting text reached the model');
+});
+
+test('a question never runs on: the last round asks for an answer', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-radar-rounds-'));
+  context.after(async () => {
+    await closeDatabase();
+    await rm(directory, { recursive: true, force: true });
+  });
+  process.env.LOCAL_DEMO_DATABASE_DIR = join(directory, 'demo');
+  const db = await demoDatabase();
+  await buildDemo(db, { asOf: '2026-12-09', jobs: 200 });
+  const model = scriptedModel([request => (request.toolChoice === 'none'
+    ? { text: 'Enough.' } : { toolCalls: [call(`c${Math.random()}`, 'find_values', { kind: 'role', text: 'data' })] })]);
+  const events: RadarEvent[] = [];
+  const done = await askRadar({ db, kind: 'demo', client: model, emit: event => events.push(event), request: { question: 'Loop?', history: [], page: '/' } });
+  assert.equal(done.rounds, RADAR_LIMITS.rounds + 1);
+  assert.equal(model.requests.at(-1)?.toolChoice, 'none');
+  assert.deepEqual(events.at(-1), { type: 'answer', text: 'Enough.' });
+});
