@@ -1,67 +1,88 @@
-/* The Builder (mockup "builder"). Page-scoped; shared tokens live in app/style.css. */
+/* The Builder (docs/redesign-plan.md step 4). Page-scoped; shared tokens and the panel, bar and segmented styles live in app/style.css. */
 
+/* Quick questions: chips, white until chosen. */
 .quick {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 .quick > span {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .14em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--faint);
-  margin-inline-end: 4px;
+  margin-inline-end: 2px;
 }
 .quick a {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 6px 13px;
-  font-size: 13px;
   background: var(--card);
+  box-shadow: var(--shadow-xs);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color .15s, background .15s, color .15s;
 }
 .quick a:hover {
-  border-color: var(--accent);
+  border-color: var(--line-strong);
+  background: var(--card-2);
+  color: var(--ink);
 }
 .quick a[aria-current='true'] {
   background: var(--soft);
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   color: var(--accent-dark);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .layout {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
 .results {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
 }
-.card,
-.controls {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: clamp(15px, 2vw, 22px);
-  min-width: 0;
+.results > :global(.panel) {
+  margin: 0;
+}
+.result :global(.panel-head) h2 {
+  font-size: 18px;
+  letter-spacing: -.018em;
+}
+/* The result panel is wide: cap the label column so the bars get the room. */
+.result :global(.bar-head),
+.result :global(.bar-row) {
+  grid-template-columns: minmax(140px, 290px) minmax(56px, 1fr) 42px 44px 16px;
+}
+.results :global(.table-scroll) {
+  margin-top: 0;
 }
 
-/* Controls. */
+/* Controls: one card, numbered steps in neutral grey, the current choice tinted. */
 .controls {
   position: sticky;
   top: 16px;
   display: grid;
-  gap: 16px;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 .form {
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 .step {
   display: grid;
@@ -70,93 +91,89 @@
 .step > span {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   font-size: 13px;
-  font-weight: 650;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 .step > span i {
   display: grid;
   place-items: center;
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
+  background: var(--card-2);
+  color: var(--muted);
   font-style: normal;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 650;
 }
 .step small {
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 400;
   color: var(--faint);
 }
-.step select,
-.add select {
+.step select {
   width: 100%;
-  padding: 8px 10px;
-  font-size: 14px;
+  height: 36px;
+  font-size: 13.5px;
 }
 .views {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 2px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  overflow: hidden;
+  background: var(--card-2);
 }
 .views a {
   display: grid;
   justify-items: center;
   gap: 3px;
-  padding: 9px 2px 8px;
-  font-size: 12px;
+  padding: 8px 2px 7px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
   color: var(--muted);
+  transition: background .15s, color .15s, box-shadow .15s;
 }
-.views a + a,
-.segment a + a {
-  border-inline-start: 1px solid var(--line);
+.views a svg {
+  color: var(--faint);
 }
-.views a span {
-  font-size: 16px;
-  line-height: 1;
+.views a:hover {
+  color: var(--ink);
 }
-.views a:hover,
-.segment a:hover {
-  background: #f3ede4;
+.views a[aria-current='true'] {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .1), 0 0 0 1px var(--line);
 }
-.views a[aria-current='true'],
-.segment a[aria-current='true'] {
-  background: var(--soft);
-  color: var(--accent-dark);
-  font-weight: 650;
+.views a[aria-current='true'] svg {
+  color: var(--accent);
 }
-.segment {
+.wide {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
 }
-.segment a {
-  padding: 8px 6px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--muted);
+.wide a {
+  justify-content: center;
 }
 .filters {
   display: grid;
-  gap: 9px;
+  gap: 10px;
   border-top: 1px solid var(--line-soft);
-  padding-top: 14px;
+  padding-top: 16px;
 }
 .filtersTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
-  font-weight: 650;
-  color: var(--muted);
-}
-.hint {
-  font-size: 12.5px;
-  color: var(--faint);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 .add {
   display: grid;
@@ -167,86 +184,65 @@
   margin: 0;
 }
 .add select {
-  padding: 6px 8px;
-  font-size: 13px;
-}
-
-/* Result cards. */
-.cardHead {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: start;
-  gap: 8px 16px;
-  margin-bottom: 16px;
-}
-.cardHead h2 {
-  font-size: 20px;
-  letter-spacing: -.03em;
-  line-height: 1.2;
-}
-.cardHead p {
-  margin-top: 3px;
-  font-size: 13px;
-  color: var(--muted);
-  max-width: 64ch;
-}
-.actions {
-  display: flex;
-  gap: 8px;
-}
-.actions :is(a, button) {
-  padding: 7px 12px;
-  font-size: 13px;
-}
-.foot {
-  margin-top: 16px;
-  border-top: 1px solid #ebe4da;
-  padding-top: 10px;
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.foot b {
-  color: var(--ink);
-  font-weight: 650;
-}
-.empty {
-  color: var(--muted);
-  font-size: 14px;
-  padding: 18px 0;
+  width: 100%;
+  height: 32px;
+  font-size: 12.5px;
 }
 .more {
   margin-top: 8px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--faint);
 }
 
-/* Bars. */
-.bars,
+/* Grouped bars: one row per group, a thin bar per split value in the series colours. */
 .groups {
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: 13px;
 }
-.barRow {
+.groups > li {
   display: grid;
-  grid-template-columns: minmax(120px, 34%) minmax(40px, 1fr) 4.2em;
+  grid-template-columns: minmax(140px, 290px) minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.groups > li:last-child {
+  border-bottom: 0;
+}
+.groupLabel {
+  display: grid;
+  align-content: center;
+  overflow: hidden;
+  font-weight: 500;
+}
+.groupLabel small {
+  color: var(--faint);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.groupBars {
+  display: grid;
+  gap: 1px;
+}
+.groupBar {
+  display: grid;
+  grid-template-columns: minmax(40px, 1fr) 4.2em;
   align-items: center;
   gap: 10px;
-  padding: 4px 6px;
+  min-height: 19px;
+  padding: 0 8px;
+  line-height: 19px;
   border-radius: 6px;
+  transition: background .12s;
 }
-a.barRow:hover,
-a.groupBar:hover {
-  background: var(--paper);
+a.groupBar:hover,
+a.groupBar:focus-visible {
+  background: var(--hover);
 }
-.barLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+a.groupBar:hover .track i {
+  filter: brightness(.88);
 }
 .track {
   display: flex;
@@ -254,53 +250,15 @@ a.groupBar:hover {
 }
 .track i {
   display: block;
-  height: 14px;
-  min-width: 2px;
+  height: 11px;
   border-radius: 0 4px 4px 0;
-  background: var(--accent);
+  transition: filter .12s;
 }
-.track i[data-other='true'] {
-  background: #b3aaa1;
-}
-.barRow b,
 .groupBar b {
   text-align: end;
+  font-size: 12.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
-}
-.groups > li {
-  display: grid;
-  grid-template-columns: minmax(120px, 30%) minmax(0, 1fr);
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid #ebe4da;
-}
-.groupLabel {
-  display: grid;
-  align-content: center;
-  overflow: hidden;
-}
-.groupLabel small {
-  color: var(--faint);
-  font-size: 11.5px;
-}
-.groupBars {
-  display: grid;
-  gap: 2px;
-}
-.groupBar {
-  display: grid;
-  grid-template-columns: minmax(40px, 1fr) 4.2em;
-  align-items: center;
-  gap: 10px;
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-.groupBar .track i {
-  height: 10px;
-}
-.groupBar b {
-  font-size: 12px;
 }
 .legend {
   display: flex;
@@ -310,15 +268,16 @@ a.groupBar:hover {
   padding: 0;
   list-style: none;
   font-size: 12.5px;
+  color: var(--ink-2);
 }
 .legend li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 .legend i {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 3px;
 }
 .legend i[data-line='true'] {
@@ -327,8 +286,8 @@ a.groupBar:hover {
   border-radius: 2px;
 }
 
-/* Heat map. */
-/* Scrolls sideways only on small screens: on wide ones the tooltip must be free to rise above the first row. */
+/* Heat map: the canton map's ramp, so "darker = more" reads the same on both pages. */
+/* Scrolls sideways only on small screens: on wide ones the tip must be free to rise above the first row. */
 .heatScroll {
   overflow: visible;
 }
@@ -338,57 +297,74 @@ a.groupBar:hover {
   font-size: 12.5px;
   min-width: 100%;
 }
+.heat th,
+.heat td {
+  border: 0;
+}
 .heat th {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
 }
 .heat thead th {
   font-size: 11.5px;
   text-align: center;
-  max-width: 92px;
+  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 0 2px 4px;
+  padding: 0 2px 5px;
+  vertical-align: bottom;
 }
 .heat tbody th {
   text-align: start;
-  padding-inline-end: 10px;
+  padding: 0 12px 0 0;
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
+  vertical-align: middle;
   color: var(--ink);
-  font-weight: 500;
 }
 .heat td {
   padding: 0;
-  min-width: 52px;
+  min-width: 54px;
 }
-.cell {
+.cell,
+.cell:hover {
   position: relative;
   display: block;
-  text-decoration: none;
+  text-decoration: none !important;
 }
 .cell > span[data-step] {
   display: grid;
   place-items: center;
-  height: 32px;
-  border-radius: 5px;
-  font-weight: 650;
+  height: 34px;
+  border-radius: 6px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #211f21;
+  color: var(--ink);
+  transition: opacity .15s, transform .15s, box-shadow .15s;
 }
-/* The canton map's ramp (Overview), so "darker = more" reads the same on both pages. */
-.cell > span[data-step='0'], .scale i[data-step='0'] { background: #ebe4da; color: var(--muted); font-weight: 500; }
-.cell > span[data-step='1'], .scale i[data-step='1'] { background: #e59aac; }
-.cell > span[data-step='2'], .scale i[data-step='2'] { background: #d4708a; }
-.cell > span[data-step='3'], .scale i[data-step='3'] { background: #bd4865; color: #fff; }
-.cell > span[data-step='4'], .scale i[data-step='4'] { background: #a52442; color: #fff; }
-.cell > span[data-step='5'], .scale i[data-step='5'] { background: #78172f; color: #fff; }
-a.cell:hover > span[data-step],
-a.cell:focus-visible > span[data-step] {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
+.cell > span[data-step='0'], .scale i[data-step='0'] { background: var(--map-0); color: var(--faint); font-weight: 400; }
+.cell > span[data-step='1'], .scale i[data-step='1'] { background: var(--map-1); }
+.cell > span[data-step='2'], .scale i[data-step='2'] { background: var(--map-2); }
+.cell > span[data-step='3'], .scale i[data-step='3'] { background: var(--map-3); color: #fff; }
+.cell > span[data-step='4'], .scale i[data-step='4'] { background: var(--map-4); color: #fff; }
+.cell > span[data-step='5'], .scale i[data-step='5'] { background: var(--map-5); color: #fff; }
+/* Hovering a cell lifts it and fades the others, as on the canton map. */
+.heat:has(a.cell:hover) .cell:not(:hover) > span[data-step] {
+  opacity: .5;
+}
+.heat a.cell:hover > span[data-step],
+.heat a.cell:focus-visible > span[data-step] {
+  opacity: 1;
+  transform: scale(1.06);
+  box-shadow: var(--shadow-md);
+}
+.heat a.cell:focus-visible {
+  outline: none;
+}
+.heat a.cell:focus-visible > span[data-step] {
+  box-shadow: var(--shadow-md), var(--focus-ring);
 }
 .tip {
   display: none;
@@ -399,44 +375,60 @@ a.cell:focus-visible > span[data-step] {
   transform: translateX(-50%);
   width: max-content;
   max-width: 260px;
-  padding: 8px 11px;
-  border-radius: 8px;
-  background: var(--dark);
-  color: #fff;
-  font-size: 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 400;
   line-height: 1.45;
   text-align: start;
   pointer-events: none;
 }
 .tip b {
   display: block;
-  font-weight: 650;
+  color: var(--ink);
+  font-weight: 600;
 }
 .tip em {
   display: block;
+  margin-top: 2px;
   font-style: normal;
-  color: #f4b6c4;
-  text-decoration: underline;
+  color: var(--accent);
+  font-weight: 500;
 }
 .cell:hover .tip,
 .cell:focus-visible .tip {
   display: block;
+  animation: tip-in .14s ease-out;
 }
 .scale {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 10px;
-  font-size: 11px;
-  color: var(--muted);
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.scale b {
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-inline-end: 4px;
 }
 .scale i {
-  width: 18px;
+  width: 16px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: 3px;
+}
+.ramp {
+  display: inline-flex;
+  gap: 2px;
+  margin-inline-start: 6px;
 }
 
-/* Trend. */
+/* Trend: lines, a guide and a tip per month on hover. */
 .trend {
   margin: 0;
 }
@@ -447,27 +439,107 @@ a.cell:focus-visible > span[data-step] {
   overflow: visible;
 }
 .grid {
-  stroke: #ebe4da;
+  stroke: var(--line-soft);
   stroke-width: 1;
 }
 .axis {
-  stroke: #cfc5b9;
+  stroke: var(--line-strong);
   stroke-width: 1;
 }
 .tick {
-  fill: var(--muted);
+  fill: var(--faint);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .endLabel {
-  fill: var(--ink);
+  fill: var(--ink-2);
   font-size: 12px;
 }
+.guide {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.col .guide,
+.col circle,
+.colTip {
+  opacity: 0;
+  transition: opacity .12s;
+}
+.col:hover .guide,
+.col:hover circle,
+.col:hover .colTip {
+  opacity: 1;
+}
+.colTip {
+  pointer-events: none;
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+.colTip > rect {
+  fill: var(--card);
+  stroke: var(--line);
+  filter: drop-shadow(0 8px 14px rgba(16, 24, 40, .14));
+}
+.colTipTitle {
+  fill: var(--ink);
+  font-weight: 650;
+}
+.colTipValue {
+  fill: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 
-/* Table. */
+/* Table: the whole row opens its jobs; the arrow shows on hover. */
 .table {
   width: 100%;
   font-size: 13px;
+}
+.table tbody tr {
+  position: relative;
+  transition: background .12s;
+}
+.table tbody tr[data-link='true']:hover,
+.table tbody tr[data-link='true']:focus-within {
+  background: var(--hover);
+}
+.table td,
+.table th {
+  vertical-align: middle;
+}
+.rowLink {
+  color: inherit !important;
+}
+.rowLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.rowLink:hover {
+  text-decoration: none !important;
+}
+.rowLink:focus-visible {
+  outline: none;
+}
+.table tbody tr:has(.rowLink:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.go {
+  width: 28px;
+  color: var(--accent);
+}
+.go svg {
+  display: block;
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity .12s, transform .12s;
+}
+.table tbody tr:hover .go svg,
+.table tbody tr:focus-within .go svg {
+  opacity: 1;
+  transform: none;
 }
 .num {
   text-align: end;
@@ -489,10 +561,15 @@ a.cell:focus-visible > span[data-step] {
   }
 }
 @media (max-width: 560px) {
-  .barRow {
-    grid-template-columns: minmax(90px, 42%) minmax(30px, 1fr) 3.6em;
-  }
   .groups > li {
     grid-template-columns: 1fr;
+  }
+  .heat tbody th {
+    max-width: 128px;
+    padding-inline-end: 6px;
+  }
+  .result :global(.bar-head),
+  .result :global(.bar-row) {
+    grid-template-columns: minmax(0, 1fr) 40px 40px;
   }
 }

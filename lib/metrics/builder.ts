@@ -3,6 +3,7 @@
 // (cantons, skills, languages) it counts in each, so groups can add up to more than the total.
 
 import { csv } from '../csv';
+import { monthLabel } from '../format';
 import type { Connection } from '../data/db';
 import { one, type Query } from '../query';
 import { addMonths, metricSource, OTHER_PROFESSIONAL } from './index';
@@ -73,7 +74,6 @@ const fixedLabels: Partial<Record<DimensionKey, Record<string, string>>> = {
   entry: { yes: 'Open to beginners', no: 'Not for beginners', unknown: 'Not stated' },
   agency: { direct: 'Direct employer', agency: 'Recruitment agency' },
 };
-const monthName = (month: string) => new Intl.DateTimeFormat('en-CH', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
 
 export type Group = { key: string; label: string; other: boolean; sort: number | null; jobs: number };
 export type Cell = { x: string; y: string; count: number };
@@ -90,7 +90,7 @@ export type BuilderTable = {
 
 async function labelsFor(db: Connection, dimension: DimensionKey, groups: Group[]) {
   if (fixedLabels[dimension]) for (const group of groups) group.label = fixedLabels[dimension]![group.key] ?? group.key;
-  if (dimension === 'month') for (const group of groups) group.label = monthName(group.key);
+  if (dimension === 'month') for (const group of groups) group.label = monthLabel(group.key);
   if (dimension === 'langset') {
     const names = new Map((await db.query<{ code: string; label: string }>('SELECT code, label_en AS label FROM radar_languages')).rows.map(row => [row.code, row.label]));
     for (const group of groups) group.label = group.key === 'none' ? 'No required language stated' : group.key.split('+').map(code => names.get(code) ?? code).join(' + ');

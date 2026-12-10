@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Icon } from './icons';
 
 /** A select that applies its form as soon as it changes; the form's Apply button stays for keyboards and no-JS. */
 export function AutoSelect({ name, defaultValue, options, label }: {
@@ -18,5 +19,5 @@ export function CopyLink() {
     await navigator.clipboard.writeText(window.location.href);
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
-  }}>{copied ? 'Link copied' : 'Copy link'}</button>;
+  }}><Icon name="link" size={15} />{copied ? 'Link copied' : 'Copy link'}</button>;
 }

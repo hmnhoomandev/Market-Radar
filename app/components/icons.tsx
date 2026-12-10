@@ -15,6 +15,10 @@ const paths = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  bars: 'M4 6h16M4 12h11M4 18h6',
+  heat: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
+  trend: 'M3 17l5-5 4 3 8-8M15 7h5v5',
+  table: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 10v9',
 } as const;
 
 export type IconName = keyof typeof paths;
