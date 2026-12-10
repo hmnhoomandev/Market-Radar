@@ -35,5 +35,13 @@ jobs:
           curl --fail --silent 'http://127.0.0.1:3010/' -o /tmp/radar-ci.html
           grep -q 'Swiss IT job market' /tmp/radar-ci.html
           grep -q 'Demo data' /tmp/radar-ci.html
-          curl --fail --silent 'http://127.0.0.1:3010/signin' -o /tmp/radar-signin.html
-          grep -q 'Sign in' /tmp/radar-signin.html
+          if grep -q 'href="/signin"' /tmp/radar-ci.html; then
+            echo 'The public demo must not show a sign-in link.'
+            exit 1
+          fi
+          curl --fail --silent 'http://127.0.0.1:3010/policy' -o /tmp/radar-policy.html
+          grep -q 'Population statistics' /tmp/radar-policy.html
+          curl --fail --silent 'http://127.0.0.1:3010/quality' -o /tmp/radar-quality.html
+          grep -q 'Demo dataset checks' /tmp/radar-quality.html
+          curl --fail --silent 'http://127.0.0.1:3010/reports' -o /tmp/radar-reports.html
+          grep -q 'Your reports' /tmp/radar-reports.html
