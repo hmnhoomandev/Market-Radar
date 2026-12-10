@@ -53,9 +53,9 @@ Two staff pages keep the team's own records in the real database; guests never s
 
 ## AI Radar
 
-A chat that answers questions about the market from the same data (docs/insights-plan.md, phase C):
+A chat that answers questions about the market from the same data (docs/insights-plan.md, phase C; its own page and voice: docs/radar-plan.md):
 
-- **The panel** (`app/components/radar.tsx`) opens from a button on every page. It sends the question, the last 8 turns and the address of the page, and shows what comes back as it arrives.
+- **The page** (`app/radar/`) has the chat, a mode menu and the settings (kept in the browser). The button on every page (`app/components/radar-launcher.tsx`) opens it with `?from=<that page>`; the page's filter is what "here" means, shown as a chip the user can remove. It sends the question, the last 8 turns and that address, and shows what comes back as it arrives.
 - **The route** (`app/api/radar/route.ts`) checks the request and, for guests, the limits (20 questions per visitor per hour, 300 per day for all guests; counted in memory; signed-in staff have no limit). It picks the data from the session like every page, so guests get the demo data.
 - **The loop** (`lib/radar/engine.ts`) gives the model six tools (`lib/radar/tools.ts`):
   - find values by name;
@@ -66,7 +66,7 @@ A chat that answers questions about the market from the same data (docs/insights
   - rising and falling.
 
   Each tool reads `lib/metrics` with the shared filter and returns counts for the model and a figure for the panel. The model answers from those results, after at most 6 rounds of tools.
-- **Model:** OpenRouter with `data_collection: deny`. The model is `RADAR_MODEL`, by default `anthropic/claude-haiku-5.5`. The route streams progress, figures and the answer as lines of JSON.
+- **Model:** OpenRouter with `data_collection: deny`. The model is `RADAR_MODEL`, by default `anthropic/claude-haiku-5.5`. The route streams progress, figures and the answer as lines of JSON. The answer's text streams too (`delta`); text the model writes before it calls tools is dropped again (`reset`), and the final `answer` replaces the pieces. A streamed request is retried only until its first text.
 
 ## Code layout
 
@@ -76,6 +76,7 @@ app/
   (data)/       quality/, review/, reports/, policy/: staff pages
   components/   sidebar shell, page head, panel, ranked bars, ⓘ tips, filter chips, data badge, source line, small client controls
   style.css     design tokens and the shared parts; each page adds its own module CSS
+  radar/        the AI Radar page: the chat and the figures of an answer
   api/radar/    the AI Radar route
   signin/, settings/
 lib/

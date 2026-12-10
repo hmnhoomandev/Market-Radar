@@ -16,7 +16,7 @@ This branch (`feature/restructure`) rebuilds the app around one data model. What
 | `/policy` | everyone | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
 | `/quality` | everyone | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
-| AI Radar | everyone | A chat behind a button on every page: questions in any language, answered from the same data, with the charts behind each answer. It appears when `OPENROUTER_API_KEY` is set |
+| `/radar` | everyone | AI Radar: questions in any language, answered from the same data, with the charts behind each answer. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set |
 | `/settings` | everyone | Account, the data you see and the menu |
 | `/signin` | staff environments | Staff sign-in when configured |
 

@@ -112,8 +112,15 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
   width: min(var(--content), calc(100% - 64px)); margin: 0 auto; border-top: 1px solid var(--line);
   display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--faint); padding: 14px 0 22px; font-size: 12px;
 }
-/* Room below the footer, so the AI Radar button never hides its end. */
+/* The AI Radar button (docs/radar-plan.md E1), and room below the footer so it never hides its end. */
+.radar-launcher {
+  position: fixed; right: 24px; bottom: 24px; z-index: 30; gap: 8px; padding: 10px 17px 10px 14px; border-radius: 999px;
+  font-size: 13.5px; box-shadow: var(--shadow-lg); color: #fff;
+}
+.radar-launcher:hover { color: #fff; }
 .app:has(> [data-radar-launcher]) .site-footer { padding-bottom: 76px; }
+/* The AI Radar page uses the window's width for the chat and its stage. */
+.content > main.radar-page { width: min(1500px, calc(100% - 48px)); padding-bottom: 18px; }
 
 .sidebar {
   position: sticky; top: 0; height: 100vh; background: var(--card); border-right: 1px solid var(--line);
@@ -337,6 +344,8 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .bar-head > :first-child, .bar-head > :nth-child(5), .bar-row > :nth-child(5) { display: none; }
   .bar-row { padding: 6px 8px; }
   .bar-label { grid-column: 1 / -1; white-space: normal; }
+  .radar-launcher { right: 14px; bottom: 14px; }
+  .content > main.radar-page { width: calc(100% - 20px); }
 }
 /* Printing (the brief for coaches, docs/insights-plan.md I12): only the page's content, on white, with the
    colours of bars kept. Anything marked data-print="hide" stays on screen only. */

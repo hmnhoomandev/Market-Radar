@@ -1,28 +1,42 @@
-/* The AI Radar button and panel (docs/insights-plan.md I19): a side panel on wide screens, the whole screen on phones. */
+/* The AI Radar page (docs/radar-plan.md E5): the chat on the left, the stage on the right; in Chat mode the chat alone,
+   centred. The chat fills the window's height, and only its messages scroll. */
 
-.launcher {
-  position: fixed; right: 24px; bottom: 24px; z-index: 30; gap: 8px; padding: 10px 17px 10px 14px; border-radius: 999px;
-  font-size: 13.5px; box-shadow: var(--shadow-lg);
+.layout {
+  display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 18px;
+  height: calc(100vh - 150px); min-height: 480px;
+}
+.layout[data-mode='chat'] { grid-template-columns: minmax(0, 780px); justify-content: center; }
+
+.chat {
+  display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--card); box-shadow: var(--shadow-xs); overflow: hidden;
 }
 
-.panel {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 45; width: min(440px, 100vw); display: flex; flex-direction: column;
-  background: var(--card); border-left: 1px solid var(--line); box-shadow: var(--shadow-lg);
+.toolbar { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 12px; border-bottom: 1px solid var(--line); }
+.toolbar :global(.icon-button):disabled { opacity: .4; }
+.modes { flex: 1; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line-soft); max-width: max-content; }
+.modes button {
+  padding: 5px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); box-shadow: none; font-weight: 600;
 }
+.modes button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.modes button[aria-pressed='true'] { background: var(--card); color: var(--accent-dark); box-shadow: var(--shadow-xs); }
+.modes button:disabled { opacity: .45; }
+.toolbar > .menuBox { margin-left: auto; }
 
-.head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 12px 16px; border-bottom: 1px solid var(--line); }
-.mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--soft); color: var(--accent); flex: none; }
-.title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
-.title b { font-size: 15px; }
-.data { font-size: 11.5px; font-weight: 500; }
-.data[data-kind='demo'] { color: var(--demo-ink); }
-.data[data-kind='real'] { color: var(--real-ink); }
-.head :global(.icon-button):disabled { opacity: .4; }
+.menuBox { position: relative; }
+.menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: 250px; display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-lg);
+}
+.menu label { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start; font-size: 13px; font-weight: 600; cursor: pointer; }
+.menu label:has(input:disabled) { cursor: default; color: var(--muted); }
+.menu input { margin: 2px 0 0; }
+.menu small { grid-column: 2; font-size: 11.5px; font-weight: 400; color: var(--faint); }
+.menuNote { padding-top: 8px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--faint); }
 
-.messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: var(--paper); }
+.messages { flex: 1; min-height: 0; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; background: var(--paper); }
 
-.welcome { display: flex; flex-direction: column; gap: 10px; color: var(--ink-2); }
-.hint { color: var(--faint); font-size: 12.5px; }
+.welcome { display: flex; flex-direction: column; gap: 10px; color: var(--ink-2); max-width: 560px; }
 .examples { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .example {
   justify-content: flex-start; padding: 8px 12px; text-align: left; white-space: normal; font-weight: 500;
@@ -46,7 +60,7 @@
 .text li + li { margin-top: 3px; }
 
 /* A figure: the tool result the answer was built from. */
-.figure { margin: 0; padding: 12px 12px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-xs); }
+.figure { margin: 0; padding: 12px 12px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-xs); max-width: 560px; }
 .figure figcaption { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
 .figure figcaption b { font-size: 13px; }
 .figure figcaption span { font-size: 11.5px; color: var(--faint); }
@@ -54,7 +68,7 @@
 .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
 .bar {
   display: grid; grid-template-columns: minmax(0, 1fr) 88px 58px 34px; align-items: center; gap: 8px; padding: 4px 6px;
-  border-radius: 6px; font-size: 12.5px;
+  border-radius: 6px; font-size: 12.5px; color: inherit;
 }
 a.bar:hover { background: var(--hover); }
 .barLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -102,15 +116,26 @@ a.bar:hover { background: var(--hover); }
 .links a { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--accent); }
 .links a:hover { color: var(--accent-dark); }
 
-.ask { display: flex; gap: 8px; padding: 12px 14px 6px; border-top: 1px solid var(--line); }
-.ask textarea { flex: 1; resize: none; min-height: 44px; max-height: 120px; font-size: 13.5px; }
-.ask button { align-self: flex-end; width: 40px; height: 40px; padding: 0; }
-.foot { padding: 0 16px 12px; font-size: 11px; color: var(--faint); }
-
-@media (max-width: 560px) {
-  .launcher { right: 14px; bottom: 14px; }
-  .bar { grid-template-columns: minmax(0, 1fr) 64px 54px 32px; }
+.ask { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 10px; border-top: 1px solid var(--line); }
+.here {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 4px 3px 10px; border-radius: 999px;
+  background: var(--soft); color: var(--accent-dark); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-@media print {
-  .launcher, .panel { display: none !important; }
+.here button {
+  width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; box-shadow: none; flex: none;
+}
+.here button:hover { background: var(--hover); }
+.inputRow { display: flex; gap: 8px; }
+.inputRow textarea { flex: 1; resize: none; min-height: 44px; max-height: 120px; font-size: 13.5px; }
+.inputRow button { align-self: flex-end; width: 40px; height: 40px; padding: 0; }
+.foot { font-size: 11px; color: var(--faint); }
+
+@media (max-width: 900px) {
+  /* On a phone the stage goes on top and the chat below it (E5). */
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100vh - 140px); }
+  .layout[data-mode='chat'] { grid-template-rows: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .bar { grid-template-columns: minmax(0, 1fr) 64px 54px 32px; }
+  .messages { padding: 14px; }
 }

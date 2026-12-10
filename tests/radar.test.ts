@@ -13,7 +13,7 @@ import { emptyFilter, readFilter } from '../lib/metrics/filter';
 import { jobList } from '../lib/metrics/jobs';
 import { searchQuery } from '../lib/query';
 import { askRadar, pageContext } from '../lib/radar/engine';
-import { admitQuestion, parseRadarRequest, QuestionLimiter } from '../lib/radar/guard';
+import { admitQuestion, parseRadarRequest, QuestionLimiter, safePage } from '../lib/radar/guard';
 import { findValues, fold, toolFilter, toolQuery } from '../lib/radar/tools';
 import { RADAR_LIMITS, type RadarEvent } from '../lib/radar/types';
 import { buildDemo } from '../lib/sources/demo';
@@ -26,9 +26,13 @@ function scriptedModel(steps: Step[]): ToolClient & { requests: ConverseRequest[
   return {
     model: 'fake/radar', usage: emptyUsage(), requests,
     async converse(request) {
-      requests.push(structuredClone(request));
+      const { onText, ...sent } = request;
+      requests.push(structuredClone(sent));
       const step = steps[Math.min(requests.length - 1, steps.length - 1)];
-      return { text: '', toolCalls: [], model: 'fake/radar', usage: { ...emptyUsage(), calls: 1, input_tokens: 100, output_tokens: 10 }, ...step(request) };
+      const reply = { text: '', toolCalls: [], model: 'fake/radar', usage: { ...emptyUsage(), calls: 1, input_tokens: 100, output_tokens: 10 }, ...step(request) };
+      // The text streams in two pieces, as a model's would.
+      if (onText && reply.text) { const half = Math.ceil(reply.text.length / 2); onText(reply.text.slice(0, half)); onText(reply.text.slice(half)); }
+      return reply;
     },
   };
 }
@@ -58,6 +62,9 @@ test('a request is checked before anything is spent', () => {
     question: 'Which canton?', page: '/',
     history: [{ role: 'user', text: 'A\n\nB' }, { role: 'assistant', text: 'C' }],
   }, 'starts with a question, joins two in a row, drops an unanswered question and a foreign page');
+  // The page AI Radar came from (?from=) is only ever a path on this site.
+  assert.equal(safePage('/builder?canton=ZH'), '/builder?canton=ZH');
+  for (const page of ['https://evil.example/', '//evil.example', '/\\evil.example', 'javascript:alert(1)', 42]) assert.equal(safePage(page), '/');
 });
 
 test('questions are limited per visitor and per day', () => {
@@ -103,6 +110,62 @@ test('the client sends tools with the privacy settings and reads tool calls', as
   assert.equal(sent.tool_choice, 'auto');
   assert.deepEqual(sent.tools, [{ type: 'function', function: { name: 'count_by', description: 'd', parameters: { type: 'object' } } }]);
   assert.equal(client.usage.cost_usd, 0.001);
+});
+
+/** A response that streams the given server-sent events, split at awkward places as a network would. */
+function eventStream(events: unknown[]): Response {
+  const text = [': OPENROUTER PROCESSING', '', ...events.flatMap(event => [`data: ${JSON.stringify(event)}`, '']), 'data: [DONE]', ''].join('\n');
+  const bytes = new TextEncoder().encode(text);
+  return new Response(new ReadableStream({
+    start(controller) {
+      for (let at = 0; at < bytes.length; at += 37) controller.enqueue(bytes.slice(at, at + 37));
+      controller.close();
+    },
+  }), { headers: { 'Content-Type': 'text/event-stream' } });
+}
+
+test('a streamed answer arrives in pieces, and tool calls are put together from theirs', async () => {
+  let sent: Record<string, unknown> = {};
+  const replies = [
+    eventStream([
+      { model: 'fake/model', choices: [{ delta: { content: 'Grüezi ' } }] },
+      { choices: [{ delta: { content: 'Zürich' } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name: 'count_', arguments: '{"dimen' } }] } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 0, function: { name: 'by', arguments: 'sion":"role"}' } }] } }] },
+      { choices: [{ delta: { tool_calls: [{ index: 1, id: 'c2', function: { name: 'trend', arguments: '{}' } }] } }] },
+      { choices: [], usage: { prompt_tokens: 40, completion_tokens: 8, cost: 0.002 } },
+    ]),
+    new Response('{"error":"busy"}', { status: 503 }),
+    eventStream([{ choices: [{ delta: { content: 'Again' } }] }]),
+  ];
+  const client = openRouterClient({
+    apiKey: 'test-key-not-real', model: 'fake/model', sleep: async () => undefined,
+    fetch: async (_url, init) => { sent = JSON.parse(String(init?.body)); return replies.shift()!; },
+  });
+  const pieces: string[] = [];
+  const reply = await client.converse({ messages: [{ role: 'user', content: 'Where?' }], tools: [], onText: text => pieces.push(text) });
+  assert.equal(sent.stream, true);
+  assert.deepEqual(sent.provider, { data_collection: 'deny', require_parameters: true });
+  assert.deepEqual(pieces, ['Grüezi ', 'Zürich']);
+  assert.equal(reply.text, 'Grüezi Zürich');
+  assert.deepEqual(reply.toolCalls, [{ id: 'c1', name: 'count_by', arguments: '{"dimension":"role"}' }, { id: 'c2', name: 'trend', arguments: '{}' }]);
+  assert.equal(client.usage.cost_usd, 0.002);
+
+  // An error before the first text is retried; the retry streams as usual.
+  const again: string[] = [];
+  const retried = await client.converse({ messages: [{ role: 'user', content: 'Again?' }], tools: [], onText: text => again.push(text) });
+  assert.deepEqual(again, ['Again']);
+  assert.equal(retried.text, 'Again');
+});
+
+test('a stream that breaks after its first text is not retried, so no text is shown twice', async () => {
+  let calls = 0;
+  const client = openRouterClient({
+    apiKey: 'test-key-not-real', model: 'fake/model', sleep: async () => undefined,
+    fetch: async () => { calls++; return eventStream([{ choices: [{ delta: { content: 'Half an ans' } }] }, { error: { message: 'provider went away' } }]); },
+  });
+  await assert.rejects(client.converse({ messages: [{ role: 'user', content: 'Where?' }], tools: [], onText: () => undefined }), /provider went away/);
+  assert.equal(calls, 1);
 });
 
 test('AI Radar answers from the tools on the demo data', async context => {
@@ -190,6 +253,14 @@ test('AI Radar answers from the tools on the demo data', async context => {
   assert.match(bars.links[0].href, /^\/builder\?.*x=role/);
   assert.match(bars.note, /Zürich · open to beginners · demo data · 9 Dec 2026 · \d+ jobs/);
   assert.deepEqual(events.at(-1), { type: 'answer', text: 'In Zürich, **most beginner jobs** are in software development (demo data).' });
+
+  // The text streams; what the model wrote before calling tools is dropped again, and the answer's pieces add up to it.
+  const kinds = events.map(event => event.type);
+  const reset = kinds.indexOf('reset');
+  assert.equal(kinds.filter(kind => kind === 'reset').length, 1, 'only the round with text before its tool calls is reset');
+  assert.equal(events.slice(0, reset).flatMap(event => (event.type === 'delta' ? [event.text] : [])).join(''), 'Let me count.');
+  const lastDeltas = events.slice(reset + 1).flatMap(event => (event.type === 'delta' ? [event.text] : []));
+  assert.equal(lastDeltas.join(''), 'In Zürich, **most beginner jobs** are in software development (demo data).');
 
   // No posting text and no job title is ever sent to the model. A title that is part of a catalogue label
   // ("DevOps Engineer" in "Cloud / DevOps Engineer") may appear as that label, so only the other titles are checked.

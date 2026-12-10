@@ -70,8 +70,12 @@ export function parseRadarRequest(body: unknown): RadarRequest | string {
     if ((role !== 'user' && role !== 'assistant') || typeof text !== 'string') return 'The request is not valid.';
     if (text.trim()) turns.push({ role, text: text.trim().slice(0, RADAR_LIMITS.turn) });
   }
-  const path = typeof page === 'string' && page.startsWith('/') && !page.startsWith('//') ? page.slice(0, RADAR_LIMITS.page) : '/';
-  return { question: question.trim(), history: conversation(turns.slice(-RADAR_LIMITS.history)), page: path };
+  return { question: question.trim(), history: conversation(turns.slice(-RADAR_LIMITS.history)), page: safePage(page) };
+}
+
+/** A path of this site (never another site's address), or the Overview. */
+export function safePage(page: unknown) {
+  return typeof page === 'string' && page.startsWith('/') && !page.startsWith('//') && !page.startsWith('/\\') ? page.slice(0, RADAR_LIMITS.page) : '/';
 }
 
 /** The turns as the model expects them: starting with a question, alternating, two in a row joined. */

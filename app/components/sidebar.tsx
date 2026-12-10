@@ -9,15 +9,15 @@ import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { signOutAction } from '../signin/actions';
 import { Icon, type IconName } from './icons';
-import { RadarPanel } from './radar';
+import { RadarLauncher } from './radar-launcher';
 
 export type NavItem = { label: string; href: string; icon: IconName };
 export type NavGroup = { name: string; items: NavItem[] };
 
 export function AppFrame({ groups, who, signInAvailable, collapsed: initial, radar, children }: {
   groups: NavGroup[]; who: string | null; signInAvailable: boolean; collapsed: boolean;
-  /** Which data AI Radar answers from, or null when it is not set up. */
-  radar: 'demo' | 'real' | null;
+  /** Whether AI Radar is set up, so its button shows. */
+  radar: boolean;
   children: ReactNode;
 }) {
   const path = usePathname();
@@ -72,6 +72,6 @@ export function AppFrame({ groups, who, signInAvailable, collapsed: initial, rad
       {children}
       <footer className="site-footer"><span>Powercoders Market Radar</span><span>Swiss IT job market intelligence</span></footer>
     </div>
-    {radar && <RadarPanel data={radar} />}
+    {radar && <RadarLauncher />}
   </div>;
 }

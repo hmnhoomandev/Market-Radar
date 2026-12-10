@@ -24,9 +24,14 @@ export type Figure = FigureBase & (
 /** A figure before the loop numbers it (Omit kept per kind of figure). */
 export type FigureDraft = Figure extends infer F ? F extends Figure ? Omit<F, 'id'> : never : never;
 
-/** What the server streams, one JSON object per line. */
+/**
+ * What the server streams, one JSON object per line. `delta` is a piece of the answer as the model writes it;
+ * `reset` drops the pieces shown so far (the model went on to call tools); `answer` is the final text.
+ */
 export type RadarEvent =
   | { type: 'status'; text: string }
+  | { type: 'delta'; text: string }
+  | { type: 'reset' }
   | { type: 'figure'; figure: Figure }
   | { type: 'answer'; text: string }
   | { type: 'error'; text: string };
@@ -37,3 +42,5 @@ export type RadarRequest = { question: string; history: RadarTurn[]; page: strin
 /** I18: the size of a question, how much of the conversation the model sees, and the rounds of tool calls. */
 export const RADAR_LIMITS = { question: 600, history: 8, turn: 4000, page: 2000, rounds: 6, figures: 4 } as const;
 export const RADAR_PATH = '/api/radar';
+/** AI Radar's own page (docs/radar-plan.md E1). */
+export const RADAR_PAGE = '/radar';

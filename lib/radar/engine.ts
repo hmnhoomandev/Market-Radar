@@ -73,12 +73,16 @@ export async function askRadar({ db, kind, client, request, emit }: RadarOptions
   for (let round = 0; ; round++) {
     // The last round asks for an answer without more tools, so a question never runs on and on.
     const last = round >= RADAR_LIMITS.rounds;
-    const reply = await client.converse({ messages, tools: radarTools, toolChoice: last ? 'none' : 'auto', maxTokens: 1500 });
+    // The answer streams; text written before a tool call is dropped again (docs/radar-plan.md E14).
+    let streamed = false;
+    const onText = (text: string) => { streamed = true; emit({ type: 'delta', text }); };
+    const reply = await client.converse({ messages, tools: radarTools, toolChoice: last ? 'none' : 'auto', maxTokens: 1500, onText });
     addUsage(usage, reply.usage);
     if (!reply.toolCalls.length || last) {
       emit({ type: 'answer', text: reply.text.trim() || 'I could not put an answer together. Please ask in other words.' });
       return { usage, rounds: round + 1, calls, model: reply.model };
     }
+    if (streamed) emit({ type: 'reset' });
     messages.push({
       role: 'assistant', content: reply.text || null,
       tool_calls: reply.toolCalls.map(call => ({ id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments } })),
