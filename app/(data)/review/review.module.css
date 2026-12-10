@@ -23,4 +23,6 @@
 .quote { color: var(--muted); font-size: 12px; }
 .choice { display: flex; gap: 10px; flex-wrap: wrap; }
 .wrong { white-space: nowrap; }
-.done { color: var(--accent); font-weight: 600; }
+.done { color: var(--up); font-weight: 600; }
+.title { color: var(--ink) !important; font-weight: 500; }
+.title:hover { color: var(--accent) !important; text-decoration: underline; text-underline-offset: 3px; }

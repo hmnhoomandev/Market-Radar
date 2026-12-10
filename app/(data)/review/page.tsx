@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PageHead } from '../../components/page-head';
+import { Panel } from '../../components/panel';
 import { staffSession } from '../../../lib/auth/session';
 import { database, databaseEnabled } from '../../../lib/data/db';
 import { one, type Query } from '../../../lib/query';
@@ -25,11 +26,12 @@ export default async function Review({ searchParams }: { searchParams: Promise<Q
   return <><PageHead title="Spot check" info={<>Check what the AI and x28 say about {SAMPLE_SIZE} postings against the text (about 30–40 minutes).
     The result is the accuracy per field on Data quality.</>}><Link className="button quiet" href="/quality">Data quality</Link></PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
-    {one(query, 'saved') && <p className="notice" role="status">Saved. {data?.sample.entries.length ? `${done} of ${data.sample.entries.length} postings checked.` : ''}</p>}
-    {one(query, 'done') && <p className="notice" role="status">All postings in the sample are checked. Run <code>npm run evaluate</code> or open /quality for the accuracy.</p>}
-    {!session && <section className="panel"><h2>Staff access</h2><p>This page is for signed-in staff.</p><Link className="text-link" href="/signin">Sign in</Link></section>}
-    {session && !data && <section className="panel"><h2>Storage unavailable</h2><p>Configure PostgreSQL or enable the local development database.</p></section>}
-    {data && !data.sample.model && <section className="panel"><h2>Nothing to check yet</h2><p>No AI answers are applied. Run <code>npm run pipeline -- enrich x28</code> first.</p></section>}
+    {one(query, 'saved') && <p className="notice" role="status" data-tone="ok">Saved. {data?.sample.entries.length ? `${done} of ${data.sample.entries.length} postings checked.` : ''}</p>}
+    {one(query, 'done') && <p className="notice" role="status" data-tone="ok">All postings in the sample are checked. Run <code>npm run evaluate</code> or open /quality for the accuracy.</p>}
+    {!session && <Panel title="Staff access"><p className="empty">This page is for signed-in staff.</p>
+      <p className="button-row"><Link className="button" href="/signin">Sign in</Link></p></Panel>}
+    {session && !data && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
+    {data && !data.sample.model && <Panel title="Nothing to check yet"><p className="empty">No AI answers are applied. Run <code>npm run pipeline -- enrich x28</code> first.</p></Panel>}
     {data && data.posting && <PostingForm posting={data.posting} families={data.families} education={data.education} canSave={session?.role === 'editor'} />}
     {data && jobId && !data.posting && <p className="notice" role="alert">Unknown posting {jobId}.</p>}
     {data && data.sample.model && <section className="panel"><h2>Sample ({done} of {data.sample.entries.length} checked by you)</h2>
@@ -37,7 +39,7 @@ export default async function Review({ searchParams }: { searchParams: Promise<Q
         Postings someone has checked stay in the sample. AI answers: {data.sample.model}.</p>
       <div className="table-scroll"><table><thead><tr><th>#</th><th>Posting</th><th>Company</th><th>Language</th><th>Why in the sample</th><th>Checked</th></tr></thead><tbody>
         {data.sample.entries.map((entry, index) => <tr key={entry.job_id}><td>{index + 1}</td>
-          <td><Link className="text-link" href={`/review?job=${encodeURIComponent(entry.job_id)}`}>{entry.title}</Link></td><td>{entry.company}</td>
+          <td><Link className={styles.title} href={`/review?job=${encodeURIComponent(entry.job_id)}`}>{entry.title}</Link></td><td>{entry.company}</td>
           <td>{entry.posting_language ?? '—'}</td><td>{entry.stratum}</td><td>{entry.reviewed ? <span className={styles.done}>✓</span> : ''}</td></tr>)}
       </tbody></table></div>
     </section>}

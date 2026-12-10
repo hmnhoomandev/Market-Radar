@@ -11,7 +11,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<Q
   return <main id="content">
     <PageHead title="Sign in" />
     <section className="panel form-card">
-      <p>Powercoders staff see the real Swiss IT market from the x28 sample. Everyone else sees invented demo data.</p>
+      <p className="form-lead">Powercoders staff see the real Swiss IT market from the x28 sample. Everyone else sees invented demo data, no sign-in needed.</p>
       {failed && <p className="notice" role="alert">Sign-in failed. Check the email and password.</p>}
       {editorEnabled()
         ? <form action={signInAction}>

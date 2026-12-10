@@ -244,12 +244,26 @@ button.more { margin: 6px 0 0 8px; padding: 4px 0; border: 0; background: none; 
 button.more:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
 .empty { color: var(--faint); font-size: 13px; }
 .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.state { max-width: 560px; margin: 8vh auto 0; }
+
+/* Loading: placeholders in the shape of a page. */
+.skeleton { display: grid; gap: 16px; }
+.skeleton i { display: block; border-radius: var(--radius); background: linear-gradient(90deg, #e9ecf0 0%, #f3f4f7 50%, #e9ecf0 100%) 0 0 / 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+.skeleton .skeleton-title { width: 260px; height: 30px; border-radius: var(--radius-sm); margin-bottom: 6px; }
+.skeleton-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.skeleton .skeleton-card { height: 98px; }
+.skeleton .skeleton-panel { height: 300px; }
+.skeleton-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@keyframes shimmer { to { background-position: -200% 0; } }
 
 /* ---------- Shared elements (Data quality, Spot check, Settings) ---------- */
+/* Notices: neutral for information, red for errors, green for a confirmation. */
 .notice {
-  display: flex; gap: 10px; margin-bottom: 16px; padding: 9px 13px; border: 1px solid var(--accent-line); border-radius: var(--radius-sm);
-  background: var(--soft); color: var(--accent-deep); font-size: 13px;
+  display: flex; gap: 10px; margin-bottom: 16px; padding: 9px 13px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--card-2); color: var(--ink-2); font-size: 13px;
 }
+.notice[role='alert'] { border-color: var(--accent-line); background: var(--soft); color: var(--accent-deep); }
+.notice[data-tone='ok'] { border-color: var(--real-line); background: var(--real-bg); color: var(--real-ink); }
 .footnote { font-size: 12px; color: var(--faint); }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
 .metric {
@@ -275,7 +289,10 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .form-card form { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
 .form-card label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
 .form-card label small { font-weight: 400; color: var(--faint); }
-.form-card button { align-self: flex-start; }
+.form-card button { align-self: stretch; height: 38px; }
+.form-card input:not([type=checkbox]):not([type=radio]) { height: 38px; font-size: 13.5px; }
+.form-lead { font-size: 13px; color: var(--muted); }
+.settings-note { margin-top: 12px; }
 .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .settings .panel { margin: 0; }
 .facts { display: grid; grid-template-columns: 140px 1fr; margin: 12px 0 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
@@ -310,6 +327,8 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .panel { padding: 16px; }
 }
 @media (max-width: 560px) {
+  .skeleton-row { grid-template-columns: 1fr 1fr; }
+  .skeleton-pair { grid-template-columns: 1fr; }
   .metrics, .settings { grid-template-columns: 1fr; }
   /* On a phone the label takes its own line, so names are not cut short; bar, share and count sit below it. */
   .bar-head, .bar-row { grid-template-columns: minmax(0, 1fr) 40px 40px; column-gap: 10px; row-gap: 3px; }

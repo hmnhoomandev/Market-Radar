@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import { PageHead } from '../../components/page-head';
+import { Panel } from '../../components/panel';
+import { Info } from '../../components/info';
+import { Icon } from '../../components/icons';
 import type { ReactNode } from 'react';
 import s from './quality.module.css';
 import { staffRole } from '../../../lib/auth/session';
@@ -34,16 +37,17 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const radar = data?.status.versions.find(version => version.source === 'radar');
   const escoRunning = data?.runs.some(run => run.kind === 'sync' && run.source === 'esco' && run.status === 'running' && !run.abandoned);
 
-  return <><PageHead title="Data quality" info="What came in, what counts, and how far to trust it. The summary first; open a section for its details.">
+  return <><PageHead title="Data quality" info="What came in, what counts, and how far to trust it: the summary first, then a section per step to open for its details. Shares from the x28 test sample describe the sample, not the Swiss market.">
     {role && <Link className="button" href="/review">Check postings</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
-    {done === 'catalogues' && <p className="notice" role="status">Catalogues loaded from config/.</p>}
-    {done === 'esco-started' && <p className="notice" role="status">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
-    {!role && <section className="panel"><h2>Staff access</h2><p>This page is for signed-in staff.</p><Link className="text-link" href="/signin">Sign in</Link></section>}
-    {role && !data && <section className="panel"><h2>Storage unavailable</h2><p>Configure PostgreSQL or enable the local development database.</p></section>}
+    {done === 'catalogues' && <p className="notice" role="status" data-tone="ok">Catalogues loaded from config/.</p>}
+    {done === 'esco-started' && <p className="notice" role="status" data-tone="ok">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
+    {!role && <Panel title="Staff access"><p className="empty">This page is for signed-in staff.</p>
+      <p className="button-row"><Link className="button" href="/signin">Sign in</Link></p></Panel>}
+    {role && !data && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
     {data && counts && <>
-      {data.jobs.jobs > 0 ? <Summary {...data} /> : <section className="panel"><h2>No postings yet</h2>
-        <p>Load the x28 sample first: <code>npm run pipeline -- ingest x28 vendor-data/x28/&lt;file&gt;.json</code>, with the web server stopped.</p></section>}
+      {data.jobs.jobs > 0 ? <Summary {...data} /> : <Panel title="No postings yet">
+        <p className="empty">Load the x28 sample first: <code>npm run pipeline -- ingest x28 vendor-data/x28/&lt;file&gt;.json</code>, with the web server stopped.</p></Panel>}
       <h2 className={s.sections}>Details</h2>
       <X28Panel jobs={data.jobs} ingest={data.runs.find(run => run.kind === 'ingest' && run.source === 'x28' && run.status === 'ok')} />
       {data.jobs.jobs > 0 && <TagMappingPanel coverage={data.tags} run={data.runs.find(run => run.kind === 'map' && run.source === 'x28' && run.status === 'ok')} />}
@@ -315,9 +319,19 @@ function pooled(evaluation: Evaluation, source: 'ai' | 'x28') {
 /** A section with its title and a one-line status; the details open on demand. */
 function Fold({ title, note, open, children }: { title: string; note: string; open?: boolean; children: ReactNode }) {
   return <details className={`panel ${s.fold}`} open={open}>
-    <summary><h2>{title}</h2><span>{note}</span></summary>
+    <summary><Icon name="chevron" size={16} className={s.chevron} /><h2>{title}</h2><span>{note}</span></summary>
     <div className={s.body}>{children}</div>
   </details>;
+}
+
+/** One summary figure: a label with its ⓘ, the number and one short line (the Overview's key figures, redesign step 6). */
+function Figure({ label, value, sub, info, link }: { label: string; value: string; sub: ReactNode; info: ReactNode; link?: ReactNode }) {
+  return <div className={s.card}>
+    <span className={s.cardLabel}>{label}<Info label={`About “${label}”`}>{info}</Info></span>
+    <strong>{value}</strong>
+    <small>{sub}</small>
+    {link}
+  </div>;
 }
 
 /** The five numbers first (docs/restructure-plan.md, /quality): loaded, kept, mapped, AI accuracy, open issues. */
@@ -328,20 +342,20 @@ function Summary({ jobs, tags, evaluation, issues }: { jobs: JobSummary; tags: T
   const total = issues.byKind.reduce((sum, row) => sum + row.count, 0);
   return <>
     <section className={s.summary} aria-label="Summary">
-      <div className={s.card}><span>Loaded</span><strong>{number(jobs.jobs)}</strong>
-        <small>x28 test postings, as of {dayLabel(jobs.as_of)}</small></div>
-      <div className={s.card}><span>Counted</span><strong>{number(jobs.universe)}</strong>
-        <small>{share(jobs.universe, jobs.jobs)} are IT jobs we count: {number(jobs.excluded.non_it)} not IT · {number(jobs.excluded.duplicate)} duplicates · {number(jobs.excluded.deleted)} removed</small></div>
-      <div className={s.card}><span>Mapped</span><strong>{tagShare(tags)}</strong>
-        <small>of x28 tag uses map to ESCO or our catalogue · {number(tags.jobs_with_occupation)} of {number(tags.jobs)} jobs have an occupation</small></div>
-      <div className={s.card}><span>AI accuracy</span><strong>{evaluation.reviewed_jobs ? share(ai.right, ai.judged) : '—'}</strong>
-        <small>{evaluation.reviewed_jobs
-          ? <>of {number(ai.judged)} values right on {number(evaluation.reviewed_jobs)} checked postings · x28 {share(x28.right, x28.judged)} on the {x28.fields} fields it gives</>
-          : 'not measured yet: check 20 postings by hand'}</small>
-        <Link href="/review">{evaluation.reviewed_jobs ? 'Check more postings' : 'Start the spot check'}</Link></div>
-      <div className={s.card}><span>Open issues</span><strong>{number(total)}</strong>
-        <small>{number(open('conflict'))} x28 and AI disagree (the AI wins) · {number(open('unmapped_tag'))} tags without a concept · {number(open('consistency'))} contradictions · {number(open('invalid_ai'))} failed checks</small></div>
+      <Figure label="Loaded" value={number(jobs.jobs)} sub={`as of ${dayLabel(jobs.as_of)}`}
+        info={<>x28 test postings, as of {dayLabel(jobs.as_of)}. The sample mixes 200 junior-filtered and 157 general postings, so its shares describe the sample, not the Swiss market.</>} />
+      <Figure label="Counted" value={number(jobs.universe)} sub={`${share(jobs.universe, jobs.jobs)} of loaded`}
+        info={<>IT jobs we count: {number(jobs.excluded.non_it)} not IT · {number(jobs.excluded.duplicate)} duplicates · {number(jobs.excluded.deleted)} removed at the source.</>} />
+      <Figure label="Mapped" value={tagShare(tags)} sub={`${number(tags.jobs_with_occupation)} of ${number(tags.jobs)} jobs with an occupation`}
+        info="Share of x28 tag uses that map to ESCO or our catalogue." />
+      <Figure label="AI accuracy" value={evaluation.reviewed_jobs ? share(ai.right, ai.judged) : '—'}
+        sub={evaluation.reviewed_jobs ? `on ${number(evaluation.reviewed_jobs)} checked postings · x28 ${share(x28.right, x28.judged)}` : 'not measured yet'}
+        info={evaluation.reviewed_jobs
+          ? <>{number(ai.right)} of {number(ai.judged)} values right on {number(evaluation.reviewed_jobs)} postings checked by hand; x28 {share(x28.right, x28.judged)} on the {x28.fields} fields it gives.</>
+          : 'Check 20 postings by hand to measure how often the AI and x28 are right.'}
+        link={<Link className={s.cardLink} href="/review">{evaluation.reviewed_jobs ? 'Check more postings' : 'Start the spot check'}<Icon name="arrow" size={14} className="go" /></Link>} />
+      <Figure label="Open issues" value={number(total)} sub={`${number(open('conflict'))} x28 and AI disagree`}
+        info={<>{number(open('conflict'))} x28 and the AI disagree (the AI wins) · {number(open('unmapped_tag'))} tags without a concept · {number(open('consistency'))} contradictions · {number(open('invalid_ai'))} failed checks.</>} />
     </section>
-    <p className={s.lead}>Shares from the x28 test sample describe the sample, not the Swiss market: it mixes 200 junior-filtered and 157 general postings.</p>
   </>;
 }
