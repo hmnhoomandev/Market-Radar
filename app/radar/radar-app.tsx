@@ -8,6 +8,7 @@
 // in memory only.
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { shownDraft, type ScriptStep } from '../../lib/radar/script';
 import { speechPlan } from '../../lib/radar/speech';
 import { RADAR_LIMITS, RADAR_PATH, RECORDING_SECONDS, TRANSCRIBE_PATH, type Figure, type RadarEvent } from '../../lib/radar/types';
 import { VOICES, voiceByKey, voiceSample } from '../../lib/voice/voices';
@@ -20,10 +21,13 @@ export type Here = { page: string; label: string };
 export type Mode = 'tour' | 'grains' | 'chat';
 /** `voice`: the key of the picked voice; null is the server's default. */
 type Settings = { mode: Mode; speak: boolean; highlight: boolean; voice: string | null };
-/** `voice`: the spoken answer is being made, ready to play, or not there (`note` says why). */
+/**
+ * `voice`: the spoken answer is being made, ready to play, or not there (`note` says why). `script`: the steps of a
+ * shown answer (Tour and Grains); `followUps`: questions to ask next.
+ */
 type Message = {
   id: number; role: 'user' | 'assistant'; text: string; draft: string; figures: Figure[]; status: string | null; error: boolean;
-  voice: 'waiting' | 'ready' | 'none' | null; note: string | null;
+  voice: 'waiting' | 'ready' | 'none' | null; note: string | null; script: ScriptStep[] | null; followUps: string[];
 };
 type Stored = { data: string; messages: Message[] };
 type Speech = { audio: string; words: [number, number][] };
@@ -91,7 +95,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     try {
       const stored = JSON.parse(sessionStorage.getItem(STORE) ?? 'null') as Stored | null;
       if (stored?.data === data && Array.isArray(stored.messages)) {
-        const kept = stored.messages.filter(message => !message.status).map(message => ({ ...message, draft: '', voice: null, note: null }));
+        const kept = stored.messages.filter(message => !message.status).map(message => ({ ...message, draft: '', voice: null, note: null, script: message.script ?? null, followUps: message.followUps ?? [] }));
         setMessages(kept);
         nextId.current = Math.max(0, ...kept.map(message => message.id)) + 1;
       }
@@ -217,7 +221,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     if (speak) openAudio();
     const history = messages.filter(message => !message.error && !message.status && message.text)
       .map(message => ({ role: message.role, text: message.text })).slice(-RADAR_LIMITS.history);
-    const blank = { draft: '', error: false, voice: null, note: null } as const;
+    const blank = { draft: '', error: false, voice: null, note: null, script: null, followUps: [] };
     const asked: Message = { ...blank, id: nextId.current++, role: 'user', text, figures: [], status: null };
     const answer: Message = { ...blank, id: nextId.current++, role: 'assistant', text: '', figures: [], status: 'Reading the question…' };
     setMessages(current => [...current, asked, answer]);
@@ -229,7 +233,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     try {
       const response = await fetch(RADAR_PATH, {
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text, history, page: here && useHere ? here.page : '/', voice: speak, speaker: settings.voice }),
+        body: JSON.stringify({ question: text, history, page: here && useHere ? here.page : '/', voice: speak, speaker: settings.voice, mode: settings.mode }),
       });
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null) as { error?: string } | null;
@@ -251,6 +255,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
           else if (event.type === 'delta') update(answer.id, message => ({ ...message, draft: message.draft + event.text, status: null }));
           else if (event.type === 'reset') update(answer.id, message => ({ ...message, draft: '' }));
           else if (event.type === 'figure') update(answer.id, message => ({ ...message, figures: [...message.figures, event.figure] }));
+          else if (event.type === 'script') update(answer.id, message => ({ ...message, script: event.steps }));
+          else if (event.type === 'followUps') update(answer.id, message => ({ ...message, followUps: event.questions }));
           else if (event.type === 'answer') {
             answered = true;
             update(answer.id, message => ({ ...message, text: event.text, draft: '', status: null, voice: speak ? 'waiting' : null }));
@@ -269,8 +275,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     } catch (error) {
       if ((error as Error).name !== 'AbortError') fail('AI Radar could not be reached. Check the connection and try again.');
       // Stopped: what was written so far stays; the voice is not made.
-      else update(answer.id, message => (message.text || message.draft
-        ? { ...message, text: message.text || message.draft, draft: '', status: null, voice: null, note: 'Stopped.' }
+      else update(answer.id, message => (message.text || shownDraft(message.draft)
+        ? { ...message, text: message.text || shownDraft(message.draft), draft: '', status: null, voice: null, note: 'Stopped.' }
         : { ...message, text: 'Stopped.', status: null, error: true, voice: null }));
     } finally {
       setBusy(false);
@@ -388,12 +394,16 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
           ? <p key={message.id} className={s.question}>{message.text}</p>
           : <div key={message.id} className={s.answer} data-error={message.error || undefined}>
             {message.status && <p className={s.status}><i aria-hidden="true" />{message.status}</p>}
-            {(message.text || message.draft) && <RichText text={message.text || message.draft} mark={mark(message)} />}
+            {(message.text || shownDraft(message.draft)) && <RichText text={message.text || shownDraft(message.draft)} mark={mark(message)} />}
             {message.voice === 'waiting' && <p className={s.status}><i aria-hidden="true" />Preparing the voice…</p>}
             {message.voice === 'ready' && <button type="button" className={s.listen} onClick={() => (playing === message.id ? stopVoice() : void play(message.id))}
               aria-pressed={playing === message.id}><Icon name={playing === message.id ? 'stop' : 'speaker'} size={14} />{playing === message.id ? 'Stop' : 'Listen'}</button>}
             {message.note && <p className={s.note}>{message.note}</p>}
             {message.figures.map(figure => <FigureCard key={figure.id} figure={figure} onFollow={noop} />)}
+            {message.id === messages.at(-1)?.id && !busy && message.followUps.length > 0 && <div className={s.followUps} role="group" aria-label="Ask next">
+              {message.followUps.map(question => <button type="button" key={question} className={s.followUp} onClick={() => void ask(question)}>
+                <Icon name="arrow" size={12} />{question}</button>)}
+            </div>}
           </div>)}
         <div ref={end} />
       </div>

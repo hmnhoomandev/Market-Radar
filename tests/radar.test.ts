@@ -59,12 +59,15 @@ test('a request is checked before anything is spent', () => {
     history: [{ role: 'assistant', text: 'Hello' }, { role: 'user', text: 'A' }, { role: 'user', text: 'B' }, { role: 'assistant', text: 'C' }, { role: 'user', text: 'failed' }],
   });
   assert.deepEqual(parsed, {
-    question: 'Which canton?', page: '/', voice: false, speaker: null,
+    question: 'Which canton?', page: '/', voice: false, speaker: null, mode: 'chat',
     history: [{ role: 'user', text: 'A\n\nB' }, { role: 'assistant', text: 'C' }],
   }, 'starts with a question, joins two in a row, drops an unanswered question and a foreign page');
   // The page AI Radar came from (?from=) is only ever a path on this site.
   assert.equal(safePage('/builder?canton=ZH'), '/builder?canton=ZH');
   for (const page of ['https://evil.example/', '//evil.example', '/\\evil.example', 'javascript:alert(1)', 42]) assert.equal(safePage(page), '/');
+  // The mode is one of the three; anything else is Chat.
+  const mode = (value: unknown) => (parseRadarRequest({ question: 'Hi', mode: value }) as { mode: string }).mode;
+  assert.deepEqual(['tour', 'grains', 'chat', 'TOUR', 'present', undefined].map(mode), ['tour', 'grains', 'chat', 'chat', 'chat', 'chat']);
 });
 
 test('questions are limited per visitor and per day', () => {
@@ -344,4 +347,101 @@ test('an answer with a number no tool returned gets one round to correct it, the
   assert.equal(stray.done.check?.corrected, true);
   assert.match(String(stray.model.requests[2].messages.at(-1)?.content), /another writing system: 新人/);
   assert.doesNotMatch(stray.done.answer, /新/);
+});
+
+test('Chat answers end with follow-up questions, split off before the number check', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-radar-follow-'));
+  context.after(async () => {
+    await closeDatabase();
+    await rm(directory, { recursive: true, force: true });
+  });
+  process.env.LOCAL_DEMO_DATABASE_DIR = join(directory, 'demo');
+  const db = await demoDatabase();
+  await buildDemo(db, { asOf: '2026-12-09', jobs: 200 });
+  const model = scriptedModel([
+    () => ({ toolCalls: [call('c1', 'key_figures', {})] }),
+    request => ({ text: `There are **${toolResults(request)[0].it_jobs}** IT jobs (demo data).\n>> What about the 987 newest jobs? | Who hires beginners?` }),
+  ]);
+  const events: RadarEvent[] = [];
+  const done = await askRadar({ db, kind: 'demo', client: model, emit: event => events.push(event), request: { question: 'How many IT jobs?', history: [], page: '/', voice: false } });
+  assert.match(String(model.requests[0].messages[0].content), /starts with ">>"/);
+  assert.ok(!model.requests[0].tools?.some(tool => tool.name === 'present'), 'Chat has no present tool');
+  assert.deepEqual(done.check, { corrected: false, ungrounded: [] });
+  assert.doesNotMatch(done.answer, />>/);
+  assert.deepEqual(events.slice(-2), [
+    { type: 'answer', text: done.answer },
+    { type: 'followUps', questions: ['What about the 987 newest jobs?', 'Who hires beginners?'] },
+  ]);
+});
+
+test('Tour and Grains answer with a checked script: one retry, then plain text', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-radar-script-'));
+  context.after(async () => {
+    await closeDatabase();
+    await rm(directory, { recursive: true, force: true });
+  });
+  process.env.LOCAL_DEMO_DATABASE_DIR = join(directory, 'demo');
+  const db = await demoDatabase();
+  await buildDemo(db, { asOf: '2026-12-09', jobs: 200 });
+  const jobsIn = (request: ConverseRequest) => toolResults(request)[0]?.it_jobs as number;
+  const ask = async (steps: Step[], mode: 'tour' | 'grains' = 'tour') => {
+    const model = scriptedModel(steps);
+    const events: RadarEvent[] = [];
+    const done = await askRadar({ db, kind: 'demo', client: model, emit: event => events.push(event), request: { question: 'How many IT jobs?', history: [], page: '/', voice: false, mode } });
+    return { model, events, done };
+  };
+  const present = (id: string, script: unknown) => ({ toolCalls: [call(id, 'present', script)] });
+
+  // A wrong number and a figure that does not exist, then a script that passes; its slips are left out.
+  const shown = await ask([
+    () => ({ toolCalls: [call('c1', 'key_figures', {})] }),
+    () => present('p1', { steps: [{ say: 'There are **987** IT jobs.', figure: 'figure-9' }], follow_ups: [] }),
+    request => present('p2', {
+      steps: [
+        { say: `There are **${jobsIn(request)}** IT jobs in the demo data.`, figure: 'figure-1', cues: [{ word: 'IT jobs', row: 'IT jobs' }, { word: 'salary', row: 'IT jobs' }] },
+        { say: 'Many of them are open to beginners.', figure: 'figure-1', cues: [{ word: 'beginners', row: 'No such row' }] },
+      ],
+      follow_ups: ['Which canton has the most?', 'which canton has the most?', 'x'.repeat(200), 'Who hires beginners?'],
+    }),
+  ]);
+  const first = shown.model.requests[1];
+  assert.ok(first.tools?.some(tool => tool.name === 'present'), 'Tour has the present tool');
+  assert.match(String(first.messages[0].content), /Give the answer with the present tool/);
+  assert.equal(toolResults(first)[0].figure, 'figure-1', 'the model learns the id of each figure');
+  const retry = toolResults(shown.model.requests[2]).at(-1).error;
+  assert.equal(shown.model.requests[2].messages.at(-1)?.role, 'tool');
+  assert.match(retry, /step 1: 987 does not appear in any tool result\. step 1: there is no figure "figure-9"; use one of figure-1\. Call present again/);
+  const jobs = jobsIn(shown.model.requests[2]);
+  const script = shown.events.find(event => event.type === 'script');
+  assert.deepEqual(script, { type: 'script', steps: [
+    { say: `There are **${jobs}** IT jobs in the demo data.`, figure: 'figure-1', cues: [{ word: 'IT jobs', row: 'IT jobs' }] },
+    { say: 'Many of them are open to beginners.', figure: 'figure-1', cues: [{ word: 'beginners', row: null }] },
+  ] });
+  assert.deepEqual(shown.events.slice(-2), [
+    { type: 'answer', text: `There are **${jobs}** IT jobs in the demo data.\nMany of them are open to beginners.` },
+    { type: 'followUps', questions: ['Which canton has the most?', 'Who hires beginners?'] },
+  ]);
+  assert.deepEqual(shown.done.script, { steps: 2, tries: 2, dropped: ['step 1: cue "salary" is not in its sentence', 'step 2: row "No such row" is not in figure-1'] });
+
+  // Two failed scripts: the answer is written as text, with tools off, and checked as text.
+  const written = await ask([
+    () => ({ toolCalls: [call('c1', 'key_figures', {})] }),
+    () => present('p1', { steps: [{ say: 'There are 987 IT jobs.' }] }),
+    () => present('p2', { steps: [{ say: '' }] }),
+    request => (request.toolChoice === 'none' ? { text: `There are **${jobsIn(request)}** IT jobs (demo data).` } : present('p3', {})),
+  ], 'grains');
+  assert.equal(written.model.requests.length, 4);
+  assert.equal(written.model.requests[3].toolChoice, 'none');
+  assert.match(toolResults(written.model.requests[3]).at(-1).error, /step 1: "say" is empty\. Write the answer as plain text instead/);
+  assert.ok(!written.events.some(event => event.type === 'script'));
+  assert.deepEqual(written.events.at(-1), { type: 'answer', text: `There are **${jobsIn(written.model.requests[3])}** IT jobs (demo data).` });
+
+  // present called together with data tools is sent back, and the data tools still run.
+  const early = await ask([
+    () => ({ toolCalls: [call('c1', 'key_figures', {}), call('p1', 'present', { steps: [{ say: 'Soon.' }] })] }),
+    request => present('p2', { steps: [{ say: `There are ${jobsIn(request)} IT jobs.`, figure: 'figure-1' }], follow_ups: [] }),
+  ]);
+  assert.match(toolResults(early.model.requests[1])[1].error, /Call present alone/);
+  assert.equal(early.done.script?.steps, 1);
+  assert.ok(!early.events.some(event => event.type === 'followUps'), 'no follow-ups, no event');
 });

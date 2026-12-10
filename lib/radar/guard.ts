@@ -3,7 +3,7 @@
 
 import { DEFAULT_MODEL } from '../ai/openrouter';
 import { voiceByKey } from '../voice/voices';
-import { RADAR_LIMITS, type RadarRequest, type RadarTurn } from './types';
+import { RADAR_LIMITS, RADAR_MODES, type RadarRequest, type RadarTurn } from './types';
 
 /** The panel and the route exist only with an OpenRouter key (V8). */
 export const radarEnabled = () => Boolean(process.env.OPENROUTER_API_KEY?.trim());
@@ -92,7 +92,7 @@ export const visitorOf = (request: Request) => `guest:${request.headers.get('x-f
  */
 export function parseRadarRequest(body: unknown): RadarRequest | string {
   if (!body || typeof body !== 'object') return 'The request is not valid.';
-  const { question, history, page, voice, speaker } = body as Record<string, unknown>;
+  const { question, history, page, voice, speaker, mode } = body as Record<string, unknown>;
   if (typeof question !== 'string' || !question.trim()) return 'Ask a question.';
   if (question.trim().length > RADAR_LIMITS.question) return `A question can have at most ${RADAR_LIMITS.question} characters.`;
   if (history !== undefined && !Array.isArray(history)) return 'The request is not valid.';
@@ -102,7 +102,8 @@ export function parseRadarRequest(body: unknown): RadarRequest | string {
     if ((role !== 'user' && role !== 'assistant') || typeof text !== 'string') return 'The request is not valid.';
     if (text.trim()) turns.push({ role, text: text.trim().slice(0, RADAR_LIMITS.turn) });
   }
-  return { question: question.trim(), history: conversation(turns.slice(-RADAR_LIMITS.history)), page: safePage(page), voice: voice === true, speaker: voiceByKey(speaker)?.key ?? null };
+  return { question: question.trim(), history: conversation(turns.slice(-RADAR_LIMITS.history)), page: safePage(page), voice: voice === true, speaker: voiceByKey(speaker)?.key ?? null,
+    mode: RADAR_MODES.find(item => item === mode) ?? 'chat' };
 }
 
 /** A path of this site (never another site's address), or the Overview. */
