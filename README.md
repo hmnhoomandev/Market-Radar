@@ -8,9 +8,9 @@ This branch (`feature/restructure`) rebuilds the app around one data model. What
 
 | Page | Who | What it shows |
 | --- | --- | --- |
-| `/` Overview | everyone | Key figures, a canton map and panels that filter each other; the filter lives in the URL |
-| `/builder` | everyone | Your own question: one or two dimensions as bars, heat map, trend or table; every group opens its jobs |
-| `/jobs` | everyone | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from |
+| `/` Overview | everyone | Key figures with their change, insight cards for the team, a canton map and panels that filter each other; the filter lives in the URL |
+| `/builder` | everyone | Your own question: one or two dimensions as bars, stacked bars, heat map, profile, map, trend or table; every group opens its jobs |
+| `/jobs` | everyone | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from and the text with its quotes marked |
 | `/quality` | staff | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
 | `/settings` | everyone | Account, the data you see and the menu |
@@ -60,7 +60,7 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 | `docs/metrics.md` | Exact definitions of the dashboard metrics |
 | `docs/restructure-plan.md` | The plan behind this branch, its decisions and steps |
 | `docs/redesign-plan.md` | The redesign: review findings, design decisions, steps and the later phases |
-| `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, then Human's features |
+| `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, the AI Radar chat, then Human's features |
 | `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 
 ## Checks and deployment

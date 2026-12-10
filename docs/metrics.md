@@ -34,6 +34,7 @@ One `Filter` object is parsed from URL parameters with Human's `one` and `many` 
 | `exp` | `0-1`, `2-3`, `4+`, `unknown` | its experience bucket (M10) is listed |
 | `edu` | `none`, `vocational`, `tertiary`, `unknown` | its education bucket (M10) is listed |
 | `entry` | `1` | its resolved entry-level value is true |
+| `reach` | `1` | "For our learners" (insights-plan I5): it is open to beginners, and it states no German requirement at an unknown level or above B1 |
 | `agencies` | `exclude` | it was not posted through an agency |
 | `stale` | `exclude` | it does not carry the `stale` flag |
 
@@ -209,6 +210,37 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 - Data: `{ experience: { bucket, count, share }[], education: { bucket, count, share }[] }`.
 - Click: a bar toggles `exp` or `edu`.
 - Test cases: "EFZ oder Studium" counts as `vocational`, the minimum accepted; "2–5 Jahre" counts as `2-3`; a job that says nothing about experience counts as `unknown`, not `0-1`.
+
+## 2a. Key figures, insight cards and technologies (`lib/metrics/insights.ts`)
+
+Added after the redesign (docs/insights-plan.md I1–I7). The same filter and universe apply.
+
+### Key figures
+
+- **IT jobs**: |J|. **Employers**: distinct companies of J that post directly, since agencies post for clients that stay unnamed.
+- **Open to beginners**: the share of J whose entry-level value is true. **For our learners**: the share of J that meets `reach`. Both ignore their own switch (the own-dimension rule), so the share stays visible when it is on.
+- **Change**: the last 3 complete months before the as-of date against the 3 months before them. When a period is selected, it is compared with the period of the same length just before it.
+  - Counts change in percent, and only when the earlier count is at least 10. They stay grey: older months hold only postings still online, so recent months always look stronger.
+  - Shares change in percentage points, and only when both bases are at least 10. They are green or red.
+
+### What to learn
+
+- The base is the beginner jobs of the selection (with `reach`, the jobs for our learners).
+- Every concrete technology counts: a programming language (with SQL) or a tool, but not a method such as Scrum. Technologies the filter already asks for, and the skills above them, are left out, so a click on Python asks what to learn next to it.
+- The top 3 by beginner jobs; each with its share there and the ratio to its share in all jobs of the selection ("1.4× as often").
+- Fewer than 10 beginner jobs: the card says there are too few.
+
+### Who hires beginners
+
+The direct employers with the most beginner jobs in the selection. The `company` filter is ignored, so a selected employer still shows its place.
+
+### Which technologies?
+
+Programming languages (with SQL) or tools (without methods) by jobs, with the share of J and the number that require them. The `skill` filter is ignored, as in M4. The top 15 languages or 30 tools are listed.
+
+### Builder
+
+The Builder counts by one dimension, or by two as a cross table, under the whole filter (no own-dimension rule). "Share of row" divides a cell by all jobs of its row; "share of column" by all jobs of its column, also those with no value of the other dimension. A job with several values (cantons, skills, languages) counts once in each.
 
 ## 3. Quality measures (`/quality`)
 

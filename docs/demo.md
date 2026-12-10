@@ -14,21 +14,24 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 ## 1. The guest sees demo data (3 min)
 
 - The badge at the top right: **Demo data**, with a link to sign in; hover it for what that means. Every market page has it.
-- **Overview**: five key figures, the canton map, then panels titled as questions. Explanations sit behind the ⓘ by each title; under each chart there is only its source line.
-- Hover a canton for its jobs and share, then click **ZH**: the whole page filters (274 jobs) and the other cantons fade. Switch on **Open to beginners**. Each filter appears as a chip; ✕ removes it.
+- **Overview**: four key figures with their change against the three months before: 900 IT jobs, 36 employers hiring directly, 28% open to beginners (256 jobs), 11% for our learners (103 jobs: open to beginners and no German above B1). Changes in counts stay grey (the ⓘ says why); changes in shares are green or red.
+- Three cards answer the team's questions: **What to learn** (SQL, in 27% of 256 beginner jobs), **Rising skill** (Machine learning & AI, +6.6 points) and **Who hires beginners** (Lavaux Numérique SA, 15 of 164). **Compare** opens the same question in the Builder.
+- Then the canton map and panels titled as questions, among them **Which technologies?** with programming languages and tools. Explanations sit behind the ⓘ by each title; under each chart there is only its source line.
+- Hover a canton for its jobs and share, then click **ZH**: the whole page filters (274 jobs) and the other cantons fade. Switch on **Open to beginners**, or pick a role family from **+ Role family**. Each filter appears as a chip; ✕ removes it.
 - **Show jobs →** opens the same selection as a list.
 
 ## 2. From a number to the postings (3 min)
 
 - **Builder** → quick question **Which roles, in which canton?**: a heat map in the map's colours. Hover **Software Developer × Zürich** (40 jobs, 30% of the role family's jobs) and click it: the job list shows exactly 40 jobs.
 - **How does demand per role change?**: the 4 largest role families per month. Hover a month for every line's value; the table below holds the same numbers, and each of its rows opens its jobs.
+- **Skill profile of each role**: a radar chart of skill areas for up to four role families. **Where are the jobs for our learners?**: the same map, for the 103 jobs our learners can reach.
 - **CSV** and **Copy link**: the link holds the whole question, so it can be shared.
 
 ## 3. One posting, and where each value comes from (2 min)
 
 - In **Jobs**, the selected posting stays beside the list while it scrolls. Each value carries one small origin label (**AI**, **x28**, **x28 + AI**, **Rule**); hover it for the words in the posting that back it, or switch on **Show quotes** to see them all. A dot marks required skills and languages; hover one for its quote.
 - **Also counted under … broader skills** (ⓘ) names the broader skills a tool implies (Docker → Containers & orchestration), which is why a job counts in a category.
-- The posting text itself is never shown, only these quotes.
+- **Read the text ↓** opens the posting text with the quotes marked; hover a mark for the value it backs. x28 gives tag phrases rather than quotes, so on real postings about half of the x28 values find their words in the text.
 
 ## 4. Staff see the real market (2 min)
 
@@ -45,7 +48,7 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 
 ## 6. Next (1 min)
 
-- Parked, to come back on this data model: e-mail digests, people and policy (BFS, SEM), file intake with OCR and transcription, saved reports.
+- Next on this data model (`docs/insights-plan.md`): the AI Radar chat, then saved reports, a brief for coaches and the people and policy context (BFS, SEM). Parked: e-mail digests and file intake with OCR and transcription.
 - The new data source becomes a second adapter in `lib/sources/`, beside x28 and the demo.
 - Open questions for x28: history, seniority for all postings, and the licence terms for AI processing and display (`docs/mvp-plan.md` §12).
 - Open questions for Human are in `docs/changes-from-main.md`.
