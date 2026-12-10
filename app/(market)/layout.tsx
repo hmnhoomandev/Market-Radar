@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-import { DataBanner } from '../components/data-banner';
 
-/** Market pages show which data they use above their content. */
+/** Market pages: each one says which data it shows in its own head (components/page-head.tsx). */
 export default function MarketLayout({ children }: { children: ReactNode }) {
-  return <><DataBanner /><main id="content">{children}</main></>;
+  return <main id="content">{children}</main>;
 }

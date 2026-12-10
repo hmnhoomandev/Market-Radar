@@ -9,6 +9,7 @@ import { url, type Query } from '../../../lib/query';
 import { filterQuery, readFilter, type Filter } from '../../../lib/metrics/filter';
 import { clearAll, filterChips, filterHref, type Chip, type FilterChange } from '../../../lib/metrics/explorer';
 import { FilterChips, filterFlags } from '../../components/filters';
+import { PageHead } from '../../components/page-head';
 import { JOBS_PATH, jobDetail, jobList, jobPath, jobsQuery, readJobsState, type JobList, type JobRow, type JobsState } from '../../../lib/metrics/jobs';
 
 /** Jobs: the postings that match the filter, 25 per page, with the selected one beside the list (mockup "jobs"). */
@@ -52,8 +53,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Que
 }
 
 function Head() {
-  return <div className="page-head"><div><h1>Jobs<span>.</span></h1>
-    <p>The postings behind every number. Filters come with you from the Overview and the Builder.</p></div></div>;
+  return <PageHead title="Jobs" data />;
 }
 
 function FilterRow({ filter, chips, state, filterLink }: { filter: Filter; chips: Chip[]; state: JobsState; filterLink: (change: FilterChange) => string }) {

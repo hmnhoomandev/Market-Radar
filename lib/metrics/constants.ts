@@ -18,5 +18,5 @@ export const TREND_ROWS = 5;
 export const TREND_MONTHS = [3, 6] as const;
 
 /** How the panel footers name a source (radar_pipeline_runs.source of the latest ingest). */
-export const SOURCE_LABELS: Readonly<Record<string, string>> = { x28: 'x28 test sample', demo: 'demo data (invented postings)' };
+export const SOURCE_LABELS: Readonly<Record<string, string>> = { x28: 'x28 test sample', demo: 'demo data' };
 export const SOURCE_LABEL = SOURCE_LABELS.x28;

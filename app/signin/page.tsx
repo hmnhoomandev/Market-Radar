@@ -2,15 +2,16 @@ import { redirect } from 'next/navigation';
 import { editorEnabled, localSignInEnabled, staffSession } from '../../lib/auth/session';
 import { one, type Query } from '../../lib/query';
 import { signInAction } from './actions';
+import { PageHead } from '../components/page-head';
 
 export default async function SignIn({ searchParams }: { searchParams: Promise<Query> }) {
   if (await staffSession()) redirect('/');
   const failed = one(await searchParams, 'error') !== '';
   const local = localSignInEnabled();
   return <main id="content">
-    <div className="page-head"><div><h1>Sign in<span>.</span></h1>
-      <p>Powercoders staff see the real Swiss IT market from the x28 sample. Everyone else sees invented demo data.</p></div></div>
+    <PageHead title="Sign in" />
     <section className="panel form-card">
+      <p>Powercoders staff see the real Swiss IT market from the x28 sample. Everyone else sees invented demo data.</p>
       {failed && <p className="notice" role="alert">Sign-in failed. Check the email and password.</p>}
       {editorEnabled()
         ? <form action={signInAction}>

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PageHead } from '../../components/page-head';
 import type { ReactNode } from 'react';
 import s from './quality.module.css';
 import { staffRole } from '../../../lib/auth/session';
@@ -33,9 +34,8 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const radar = data?.status.versions.find(version => version.source === 'radar');
   const escoRunning = data?.runs.some(run => run.kind === 'sync' && run.source === 'esco' && run.status === 'running' && !run.abandoned);
 
-  return <><div className="page-head"><div><h1>Data quality<span>.</span></h1>
-    <p>What came in, what counts, and how far to trust it. The summary first; open a section for its details.</p></div>
-    {role && <div className="head-aside"><Link className="button" href="/review">Check postings</Link></div>}</div>
+  return <><PageHead title="Data quality" info="What came in, what counts, and how far to trust it. The summary first; open a section for its details.">
+    {role && <Link className="button" href="/review">Check postings</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
     {done === 'catalogues' && <p className="notice" role="status">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}

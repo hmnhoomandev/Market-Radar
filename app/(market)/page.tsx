@@ -5,6 +5,7 @@ import { monthLabel, number, percent } from '../../lib/format';
 import { url, type Query } from '../../lib/query';
 import { allMetrics } from '../../lib/metrics';
 import { FilterChips, SwitchChip } from '../components/filters';
+import { PageHead } from '../components/page-head';
 import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
 import { clearHref, explorerHref, filterChips, OVERVIEW_PATH, type Chip } from '../../lib/metrics/explorer';
@@ -25,9 +26,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   })();
 
   return <>
-    <div className="page-head"><div><h1>Swiss IT job market<span>.</span></h1>
-      <p>Where IT jobs are, which roles and skills employers ask for, and how open they are to beginners.
-        Click any bar, canton or month to filter the whole page.</p></div></div>
+    <PageHead title="Swiss IT job market" data />
     {!loaded && <section className="panel"><h2>{kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}</h2>
       <p>{kind === 'demo'
         ? <>The demo data could not be opened on this server. <Link className="text-link" href="/signin">Sign in</Link> to see the real market.</>

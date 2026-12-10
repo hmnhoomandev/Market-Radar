@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import s from '../jobs.module.css';
 import { JobDetailView } from '../detail';
+import { DataBadge } from '../../../components/data-badge';
 import { currentDataset } from '../../../../lib/data/dataset';
 import { url, type Query } from '../../../../lib/query';
 import { JOBS_PATH, jobDetail } from '../../../../lib/metrics/jobs';
@@ -16,7 +17,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   if (!job) notFound();
   const { job: _selected, ...list } = query;
   return <div className={s.page}>
-    <Link className={s.crumb} href={url(JOBS_PATH, list)} prefetch={false}>← Jobs</Link>
+    <div className="page-head"><Link className={s.crumb} href={url(JOBS_PATH, list)} prefetch={false}>← Jobs</Link>
+      <div className="page-actions"><DataBadge /></div></div>
     <JobDetailView job={job} staff={Boolean(staff)} demo={kind === 'demo'} />
   </div>;
 }

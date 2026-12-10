@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PageHead } from '../../components/page-head';
 import { staffSession } from '../../../lib/auth/session';
 import { database, databaseEnabled } from '../../../lib/data/db';
 import { one, type Query } from '../../../lib/query';
@@ -21,8 +22,8 @@ export default async function Review({ searchParams }: { searchParams: Promise<Q
   })) : null;
   const done = data?.sample.entries.filter(entry => entry.reviewed).length ?? 0;
 
-  return <><div className="page-head"><div><h1>Spot check<span>.</span></h1>
-    <p>Check what the AI and x28 say about {SAMPLE_SIZE} postings against the text (about 30–40 minutes). The result is the accuracy per field on <Link className="text-link" href="/quality">Data quality</Link>.</p></div></div>
+  return <><PageHead title="Spot check" info={<>Check what the AI and x28 say about {SAMPLE_SIZE} postings against the text (about 30–40 minutes).
+    The result is the accuracy per field on Data quality.</>}><Link className="button quiet" href="/quality">Data quality</Link></PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
     {one(query, 'saved') && <p className="notice" role="status">Saved. {data?.sample.entries.length ? `${done} of ${data.sample.entries.length} postings checked.` : ''}</p>}
     {one(query, 'done') && <p className="notice" role="status">All postings in the sample are checked. Run <code>npm run evaluate</code> or open /quality for the accuracy.</p>}

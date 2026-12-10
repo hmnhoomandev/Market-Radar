@@ -2,12 +2,13 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { datasetSummary, currentDataset } from '../../lib/data/dataset';
 import { dayLabel, number } from '../../lib/format';
+import { PageHead } from '../components/page-head';
 
 export default async function Settings() {
   const [{ staff }, summary, store] = await Promise.all([currentDataset(), datasetSummary(), cookies()]);
   const collapsed = store.get('radar_sidebar')?.value === 'collapsed';
   return <main id="content">
-    <div className="page-head"><div><h1>Settings<span>.</span></h1><p>Your account, the data you see and how the menu behaves.</p></div></div>
+    <PageHead title="Settings" />
     <div className="settings">
       <section className="panel"><h2>Account</h2>
         <dl className="facts">

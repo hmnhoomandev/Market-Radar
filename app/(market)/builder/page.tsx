@@ -9,6 +9,7 @@ import { readFilter, filterQuery, type Filter } from '../../../lib/metrics/filte
 import { clearAll, filterChips, filterHref, type Chip, type FilterChange } from '../../../lib/metrics/explorer';
 import { FilterChips, filterFlags } from '../../components/filters';
 import { SourceLine } from '../../components/source-line';
+import { PageHead } from '../../components/page-head';
 import {
   BUILDER_PATH, builderQuery, builderTable, builderTrend, dimensionKeys, dimensions, readBuilderState, TREND_SERIES,
   type BuilderState, type BuilderTable, type BuilderTrend, type BuilderView,
@@ -94,8 +95,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
 }
 
 function Head() {
-  return <div className="page-head"><div><h1>Builder<span>.</span></h1>
-    <p>Ask your own question: choose what to compare and how to show it. Every number opens the jobs behind it.</p></div></div>;
+  return <PageHead title="Builder" data />;
 }
 
 function title(state: BuilderState) {
