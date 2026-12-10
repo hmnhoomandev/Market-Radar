@@ -5,7 +5,7 @@ import { Info } from '../../components/info';
 import { Icon } from '../../components/icons';
 import type { ReactNode } from 'react';
 import s from './quality.module.css';
-import { staffRole } from '../../../lib/auth/session';
+import { currentDataset } from '../../../lib/data/dataset';
 import { database, databaseEnabled } from '../../../lib/data/db';
 import { one, type Query } from '../../../lib/query';
 import { dayLabel, number } from '../../../lib/format';
@@ -27,7 +27,22 @@ const progress = (stats: Record<string, unknown>) => {
 
 export default async function Quality({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const role = await staffRole();
+  const { staff, db, kind } = await currentDataset();
+  if (kind === 'demo') {
+    const [jobs, gaps] = db ? await Promise.all([jobSummary(db), postingGaps(db)]) : [null, null];
+    return <>
+      <PageHead title="Data quality" data info="Coverage and missing values in the synthetic postings shown in this demo." />
+      <Panel title="Demo dataset checks">
+        {jobs && gaps ? <div className="metrics">
+          <div className="metric"><span>Postings loaded</span><strong>{number(jobs.jobs)}</strong></div>
+          <div className="metric"><span>IT postings counted</span><strong>{number(jobs.universe)}</strong></div>
+          <div className="metric"><span>Beginner eligibility unstated</span><strong>{number(gaps.entryUnclear)}</strong><small>Of {number(gaps.jobs)} counted postings</small></div>
+          <div className="metric"><span>Language requirement unstated</span><strong>{number(gaps.noLanguage)}</strong><small>Of {number(gaps.jobs)} counted postings</small></div>
+        </div> : <p>The demo dataset is temporarily unavailable.</p>}
+      </Panel>
+    </>;
+  }
+  const role = staff?.role;
   const error = one(query, 'error');
   const done = one(query, 'done');
   const data = role && databaseEnabled()
@@ -43,8 +58,6 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
     {error && <p className="notice" role="alert">{error}</p>}
     {done === 'catalogues' && <p className="notice" role="status" data-tone="ok">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status" data-tone="ok">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
-    {!role && <Panel title="Staff access"><p className="empty">This page is for signed-in staff.</p>
-      <p className="button-row"><Link className="button" href="/signin">Sign in</Link></p></Panel>}
     {role && !data && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
     {data && counts && <>
       {data.jobs.jobs > 0 ? <Summary {...data} /> : <Panel title="No postings yet">

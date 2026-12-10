@@ -6,7 +6,6 @@ export default function PostingNotFound() {
   return <Panel title="Posting not found">
     <p className="empty">There is no posting with this address in the data you can see. Real postings open only for signed-in staff;
       guests see the invented demo postings.</p>
-    <p className="button-row"><Link className="button quiet" href="/jobs">All jobs</Link>
-      <Link className="button" href="/signin">Sign in</Link></p>
+    <p className="button-row"><Link className="button quiet" href="/jobs">All jobs</Link></p>
   </Panel>;
 }

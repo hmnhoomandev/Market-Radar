@@ -5,6 +5,8 @@
 !lib/**
 !db/
 !db/**
+!config/
+!config/*.csv
 !public/
 !public/**
 !scripts/

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { PageHead } from '../../components/page-head';
 import { Panel } from '../../components/panel';
 import { Icon } from '../../components/icons';
@@ -6,13 +5,13 @@ import { staffSession } from '../../../lib/auth/session';
 import { database, databaseEnabled } from '../../../lib/data/db';
 import { dayLabel, number } from '../../../lib/format';
 import { one, type Query } from '../../../lib/query';
-import { listContext, missingStarters, SUPPRESS_BELOW, SUPPRESSED, type ContextRecord, type ContextRow } from '../../../lib/context';
+import { listContext, missingStarters, STARTERS, SUPPRESS_BELOW, SUPPRESSED, type ContextRecord, type ContextRow } from '../../../lib/context';
 import { addStartersAction, archiveContextAction, publishContextAction } from './actions';
 import { RecordForm } from './record-form';
 import s from './policy.module.css';
 
 const INFO = 'Official population statistics and rule changes that shape who comes to Powercoders, next to the job market. '
-  + 'Every record links to its official Swiss federal source (admin.ch or ch.ch). Editors add a record, check it against the source and publish it; everyone signed in reads it here.';
+  + 'Every record links to its official Swiss federal source (admin.ch or ch.ch).';
 const done: Record<string, string> = {
   saved: 'Saved. The record waits in “Editorial review” until an editor publishes it.',
   published: 'Published. Everyone signed in now sees the record.',
@@ -25,6 +24,19 @@ export default async function Policy({ searchParams }: { searchParams: Promise<Q
   const session = await staffSession();
   const editor = session?.role === 'editor';
   const rows = session && databaseEnabled() ? await listContext(await database(), editor) : null;
+  if (!session) return <>
+    <PageHead title="People & policy" info={INFO} />
+    <div className={s.columns}>
+      <Panel title="Population statistics">
+        {STARTERS.filter(item => item.category === 'statistic').map(item =>
+          <RecordCard key={item.id} record={item.draft} category={item.category} />)}
+      </Panel>
+      <Panel title="Rule changes">
+        {STARTERS.filter(item => item.category === 'regulation').map(item =>
+          <RecordCard key={item.id} record={item.draft} category={item.category} />)}
+      </Panel>
+    </div>
+  </>;
   const error = one(query, 'error');
   const result = one(query, 'done');
   const status = done[result] ?? (result.startsWith('starters-')
@@ -38,17 +50,15 @@ export default async function Policy({ searchParams }: { searchParams: Promise<Q
     <PageHead title="People & policy" info={INFO} />
     {error && <p className="notice" role="alert">{error}</p>}
     {status && <p className="notice" role="status" data-tone="ok">{status}</p>}
-    {!session && <Panel title="Staff access"><p className="empty">People & policy is for signed-in Powercoders staff.</p>
-      <p className="button-row"><Link className="button" href="/signin">Sign in</Link></p></Panel>}
     {session && !rows && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
     {rows && <>
       <div className={s.columns}>
         <Panel title="Population statistics" info="Published counts about the people Powercoders works with, each from an official source.">
-          {statistics.length ? <ul className={s.cards}>{statistics.map(row => <li key={row.id}><RecordCard row={row} record={row.published!} /></li>)}</ul>
+          {statistics.length ? <ul className={s.cards}>{statistics.map(row => <li key={row.id}><RecordCard row={row} record={row.published!} category={row.category} /></li>)}</ul>
             : <p className="empty">No population statistic is published yet.{editor ? ' Add one below, or start from the SEM drafts.' : ''}</p>}
         </Panel>
         <Panel title="Rule changes" info="Decisions and rules that change who can work or train in Switzerland, each from an official source.">
-          {rules.length ? <ul className={s.cards}>{rules.map(row => <li key={row.id}><RecordCard row={row} record={row.published!} /></li>)}</ul>
+          {rules.length ? <ul className={s.cards}>{rules.map(row => <li key={row.id}><RecordCard row={row} record={row.published!} category={row.category} /></li>)}</ul>
             : <p className="empty">No rule change is published yet.{editor ? ' Add one below, or start from the SEM drafts.' : ''}</p>}
         </Panel>
       </div>
@@ -65,16 +75,16 @@ function Value({ record }: { record: ContextRecord }) {
   return <span className={s.value}><strong>{number(Number(record.value))}</strong> {record.unit}</span>;
 }
 
-function RecordCard({ row, record }: { row: ContextRow; record: ContextRecord }) {
+function RecordCard({ row, record, category }: { row?: ContextRow; record: ContextRecord; category: ContextRow['category'] }) {
   return <article className={s.card}>
-    {row.category === 'statistic' && <Value record={record} />}
+    {category === 'statistic' && <Value record={record} />}
     <h3>{record.title}</h3>
-    {row.category === 'statistic' && <p className={s.population}>{record.population}</p>}
+    {category === 'statistic' && <p className={s.population}>{record.population}</p>}
     <p className={s.when}>{record.geography} · {record.period}</p>
     <p>{record.explanation}</p>
     <footer>
       <a className="text-link" href={record.reference} target="_blank" rel="noreferrer">Official source: {host(record.reference)}<Icon name="arrow" size={13} className="go" /></a>
-      {row.published_at && <span>Checked by {row.reviewer ?? 'an editor'} · {dayLabel(row.published_at)}</span>}
+      {row?.published_at && <span>Checked by {row.reviewer ?? 'an editor'} · {dayLabel(row.published_at)}</span>}
     </footer>
   </article>;
 }

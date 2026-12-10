@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { editorEnabled } from '../../lib/auth/session';
 import { datasetSummary } from '../../lib/data/dataset';
 import { dayLabel, number } from '../../lib/format';
 
@@ -15,9 +16,8 @@ export async function DataBadge() {
       not the whole Swiss market. The link shows how the data was cleaned.</span>
   </div>;
   return <div className="data-badge" data-kind="demo" role="note" tabIndex={0}>
-    <span className="dot" aria-hidden="true" /><b>Demo data</b><span className="sep" aria-hidden="true" />
-    <Link href="/signin">Sign in for real data</Link>
-    <span className="tip">Invented postings{jobs !== null && <> ({number(jobs)}, as of {dayLabel(asOf)})</>} that show how the radar works.
-      Powercoders staff who sign in see the real Swiss IT market.</span>
+    <span className="dot" aria-hidden="true" /><b>Demo data</b>
+    {editorEnabled() && <><span className="sep" aria-hidden="true" /><Link href="/signin">Sign in for real data</Link></>}
+    <span className="tip">Invented postings{jobs !== null && <> ({number(jobs)}, as of {dayLabel(asOf)})</>} that show how the radar works.</span>
   </div>;
 }

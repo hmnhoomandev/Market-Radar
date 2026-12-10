@@ -1,6 +1,6 @@
 // Saved reports (docs/insights-plan.md I10): a named address of the Overview or the Builder, so the team can
 // come back to a question. Every signed-in staff member sees them all; the author or an editor renames or
-// deletes one. They live in the real database only, because guests cannot save.
+// deletes one. This module manages team reports. Demo reports live in the visitor’s browser.
 
 import type { StaffRole } from './auth/staff';
 import type { Connection } from './data/db';

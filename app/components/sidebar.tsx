@@ -14,8 +14,8 @@ import { RadarPanel } from './radar';
 export type NavItem = { label: string; href: string; icon: IconName };
 export type NavGroup = { name: string; items: NavItem[] };
 
-export function AppFrame({ groups, who, collapsed: initial, radar, children }: {
-  groups: NavGroup[]; who: string | null; collapsed: boolean;
+export function AppFrame({ groups, who, signInAvailable, collapsed: initial, radar, children }: {
+  groups: NavGroup[]; who: string | null; signInAvailable: boolean; collapsed: boolean;
   /** Which data AI Radar answers from, or null when it is not set up. */
   radar: 'demo' | 'real' | null;
   children: ReactNode;
@@ -58,7 +58,7 @@ export function AppFrame({ groups, who, collapsed: initial, radar, children }: {
         {who
           ? <form action={signOutAction}><button className="nav-link" title={collapsed ? 'Sign out' : undefined}>
             <Icon name="signout" /><span className="nav-label">Sign out</span></button></form>
-          : link({ label: 'Sign in', href: '/signin', icon: 'signin' })}
+          : signInAvailable && link({ label: 'Sign in', href: '/signin', icon: 'signin' })}
         {who && <span className="who" title={who}>{who}</span>}
       </div>
     </aside>

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PageHead } from '../../components/page-head';
+import { BrowserReports } from '../../components/browser-reports';
 import { Panel } from '../../components/panel';
 import { Icon } from '../../components/icons';
 import { staffSession } from '../../../lib/auth/session';
@@ -18,6 +19,10 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const query = await searchParams;
   const session = await staffSession();
   const reports = session && databaseEnabled() ? await listReports(await database()) : null;
+  if (!session) return <>
+    <PageHead title="Saved reports" info="Save views from Overview and Builder for later." />
+    <Panel title="Your reports"><BrowserReports /></Panel>
+  </>;
   const error = one(query, 'error');
   const status = done[one(query, 'done')];
 
@@ -25,8 +30,6 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     <PageHead title="Saved reports" info="Questions the team saved from the Overview or the Builder. A report keeps the address, so it opens with today's data. Everyone signed in sees every report; the author or an editor can rename or delete it." />
     {error && <p className="notice" role="alert">{error}</p>}
     {status && <p className="notice" role="status" data-tone="ok">{status}</p>}
-    {!session && <Panel title="Staff access"><p className="empty">Saved reports are for signed-in staff.</p>
-      <p className="button-row"><Link className="button" href="/signin">Sign in</Link></p></Panel>}
     {session && !reports && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
     {reports && !reports.length && <Panel title="No saved reports yet">
       <p className="empty">Open the Overview or the Builder, choose filters, and use <b>Save</b> at the top right. The report appears here for the whole team.</p>

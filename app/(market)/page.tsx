@@ -32,15 +32,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     const filter = await readFilter(db, query);
     return { filter, metrics: await overviewMetrics(db, filter), chips: await filterChips(db, filter), options: await filterOptions(db) };
   })();
-  // Staff can save the view for the team (docs/insights-plan.md I10).
-  const save = staff && db && loaded
+  const save = db && loaded
     ? { path: url(OVERVIEW_PATH, filterQuery(loaded.filter)), suggested: `Overview · ${await selectionLabel(db, loaded.filter)}` } : null;
 
   return <>
-    <PageHead title="Swiss IT job market" data>{save && <SaveReport {...save} />}</PageHead>
+    <PageHead title="Swiss IT job market" data>{save && <SaveReport {...save} team={Boolean(staff)} />}</PageHead>
     {!loaded && <section className="panel"><h2>{kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}</h2>
       <p>{kind === 'demo'
-        ? <>The demo data could not be opened on this server. <Link className="text-link" href="/signin">Sign in</Link> to see the real market.</>
+        ? 'The demo data could not be opened. Refresh the page to try again.'
         : 'Configure PostgreSQL or enable the local development database (see the README).'}</p></section>}
     {loaded && <Dashboard {...loaded} />}
   </>;

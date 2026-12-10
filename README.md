@@ -12,13 +12,13 @@ This branch (`feature/restructure`) rebuilds the app around one data model. What
 | `/builder` | everyone | Your own question: one or two dimensions as bars, stacked bars, heat map, profile, map, trend or table; every group opens its jobs |
 | `/jobs` | everyone | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from and the text with its quotes marked |
 | `/brief` | everyone | The brief for coaches: one month of a selection on one sheet, to print or copy as text |
-| `/reports` | staff | Saved reports: Overview and Builder views the team saved, with rename and delete |
-| `/policy` | staff | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
-| `/quality` | staff | A five-number summary, then how the data is built and how far to trust it |
+| `/reports` | everyone | Saved Overview and Builder views. Demo reports stay in the visitor’s browser. Staff reports are shared with the team. |
+| `/policy` | everyone | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
+| `/quality` | everyone | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
 | AI Radar | everyone | A chat behind a button on every page: questions in any language, answered from the same data, with the charts behind each answer. It appears when `OPENROUTER_API_KEY` is set |
 | `/settings` | everyone | Account, the data you see and the menu |
-| `/signin` | everyone | Staff sign-in |
+| `/signin` | staff environments | Staff sign-in when configured |
 
 ## Local startup
 

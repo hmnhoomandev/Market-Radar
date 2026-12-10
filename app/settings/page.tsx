@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { editorEnabled } from '../../lib/auth/session';
 import { cookies } from 'next/headers';
 import { datasetSummary, currentDataset } from '../../lib/data/dataset';
 import { dayLabel, number } from '../../lib/format';
@@ -11,15 +12,15 @@ export default async function Settings() {
   return <main id="content">
     <PageHead title="Settings" />
     <div className="settings">
-      <Panel title="Account">
+      {editorEnabled() && <Panel title="Account">
         <dl className="facts">
           <dt>Signed in</dt><dd>{staff ? (staff.id === 'local' ? 'Local editor' : 'Staff account') : 'No, you are a guest'}</dd>
           <dt>Role</dt><dd>{staff ? (staff.role === 'editor' ? 'Editor: can run reference syncs and save spot checks' : 'Viewer') : '—'}</dd>
         </dl>
         {staff ? <p className="empty settings-note">Sign out from the bottom of the menu.</p>
           : <p className="button-row"><Link className="button" href="/signin">Sign in</Link></p>}
-      </Panel>
-      <Panel title="Data you see" info="Only signing in switches between demo and real data, so a guest never sees the real market.">
+      </Panel>}
+      <Panel title="Data you see">
         <dl className="facts">
           <dt>Dataset</dt><dd>{summary.kind === 'real' ? 'Real: the x28 sample of Swiss job postings' : 'Demo: invented postings for guests'}</dd>
           <dt>IT postings</dt><dd>{summary.jobs === null ? 'not available' : number(summary.jobs)}</dd>
