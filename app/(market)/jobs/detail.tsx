@@ -1,9 +1,13 @@
 // One posting with the origin of every value (docs/restructure-plan.md, /jobs/[id]): shown beside the job list
 // and on the posting's own page. The posting text itself is never shown, only the quotes that back each value.
+// Each value carries one small origin label; its quote shows on hover, or for every value with "Show quotes"
+// (docs/redesign-plan.md step 5).
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import s from './jobs.module.css';
+import { Info } from '../../components/info';
+import { Icon } from '../../components/icons';
 import { url } from '../../../lib/query';
 import { JOBS_PATH, type FieldRow, type JobDetail, type JobField, type Origin } from '../../../lib/metrics/jobs';
 import { dayLabel } from '../../../lib/format';
@@ -13,17 +17,17 @@ const fieldLabels: Record<JobField, string> = {
   experience_min_years: 'Minimum experience', education_level: 'Minimum education', remote: 'Remote work', posting_language: 'Posting language',
 };
 const originLabels: Record<Origin, { label: string; title: string }> = {
-  x28: { label: 'x28', title: 'From the x28 tags of the posting' },
-  ai: { label: 'AI', title: 'Read from the posting text by the AI; its quote was checked against the text' },
-  manual: { label: 'Staff', title: 'Set by staff after checking the posting' },
-  rule: { label: 'Rule', title: 'Set by a fixed rule from the other values' },
-  inferred: { label: 'Implied', title: 'Implied by a more specific skill' },
+  x28: { label: 'x28', title: 'From the x28 tags of the posting.' },
+  ai: { label: 'AI', title: 'Read from the posting text by the AI; its quote was checked against the text.' },
+  manual: { label: 'Staff', title: 'Set by staff after checking the posting.' },
+  rule: { label: 'Rule', title: 'Set by a fixed rule from the other values.' },
+  inferred: { label: 'Implied', title: 'Implied by a more specific skill.' },
   none: { label: '', title: '' },
 };
 const agencyReasons: Record<string, { origin: Origin; title: string }> = {
-  x28_flag: { origin: 'x28', title: 'x28 marks the employer as a recruitment agency' },
-  agency_list: { origin: 'rule', title: 'The employer is on the list of recruitment agencies' },
-  phrase: { origin: 'rule', title: 'The posting text says it is posted on behalf of a client' },
+  x28_flag: { origin: 'x28', title: 'x28 marks the employer as a recruitment agency.' },
+  agency_list: { origin: 'rule', title: 'The employer is on the list of recruitment agencies.' },
+  phrase: { origin: 'rule', title: 'The posting text says it is posted on behalf of a client.' },
 };
 const excludedNotes = {
   not_it: 'Not counted in the figures: this posting is not an IT job.',
@@ -37,24 +41,61 @@ const flagNotes: Record<string, string> = {
   language_unknown: 'The language of the posting could not be told.',
 };
 
-function Badge({ origin, agree }: { origin: Origin; agree?: boolean }) {
+/** What x28 said, when the value used differs from it. */
+function x28Note(row: FieldRow) {
+  if (!row.x28) return null;
+  return row.status === 'refined' ? `x28 says “${row.x28}”; the AI’s more specific reading is used.`
+    : row.status === 'conflict' ? `x28 says “${row.x28}”; the AI’s reading is used (it reads the whole text).`
+      : `x28 says “${row.x28}”.`;
+}
+
+/** The small label that says where a value comes from; hovering or focusing it shows the quote and the details. */
+function OriginLabel({ origin, agree, quote, note, title }: { origin: Origin; agree?: boolean; quote?: string | null; note?: string | null; title?: string }) {
   if (origin === 'none') return null;
-  if (agree) return <span className={s.src} data-origin="agree" title="x28 and the AI give the same value">x28 + AI agree</span>;
-  return <span className={s.src} data-origin={origin} title={originLabels[origin].title}>{originLabels[origin].label}</span>;
+  const label = agree ? 'x28 + AI' : originLabels[origin].label;
+  const about = title ?? (agree ? 'x28 and the AI give the same value.' : originLabels[origin].title);
+  return <span className={s.origin} data-origin={agree ? 'agree' : origin} data-differs={String(Boolean(note))} tabIndex={0}
+    aria-label={`${label}. ${quote ? `“${quote}”. ` : ''}${about}${note ? ` ${note}` : ''}`}>
+    {label}
+    <span className={s.originTip} role="tooltip" aria-hidden="true">
+      {quote && <q>{quote}</q>}
+      <span>{about}</span>
+      {note && <span className={s.differs}>{note}</span>}
+    </span>
+  </span>;
+}
+
+/** The quote and x28's differing value, written out under the value once "Show quotes" is on. */
+function Unfolded({ quote, note }: { quote?: string | null; note?: string | null }) {
+  if (!quote && !note) return null;
+  return <span className={s.unfolded} aria-hidden="true">
+    {quote && <q className={s.quote}>{quote}</q>}
+    {note && <span className={s.note}>{note}</span>}
+  </span>;
 }
 
 function Field({ row }: { row: FieldRow }) {
+  const note = x28Note(row);
   return <>
     <dt>{fieldLabels[row.field]}</dt>
     <dd>
       {row.value === null ? <span className={s.unknown}>Not stated</span> : <b>{row.value}</b>}
-      <Badge origin={row.origin} agree={row.status === 'agree' && (row.origin === 'x28' || row.origin === 'ai')} />
-      {row.quote && <q className={s.quote}>{row.quote}</q>}
-      {row.x28 && <span className={s.note}>{row.status === 'refined' ? `x28 says “${row.x28}”; the AI’s more specific reading is used.`
-        : row.status === 'conflict' ? `x28 says “${row.x28}”; the AI’s reading is used (it reads the whole text).`
-          : `x28 says “${row.x28}”.`}</span>}
+      <OriginLabel origin={row.origin} agree={row.status === 'agree' && (row.origin === 'x28' || row.origin === 'ai')} quote={row.quote} note={note} />
+      <Unfolded quote={row.quote} note={note} />
     </dd>
   </>;
+}
+
+/** A skill or language as a chip; required ones carry a dot, and the quote shows on hover. */
+function Chip({ label, required, quote, detail }: { label: string; required: boolean; quote: string | null; detail: string }) {
+  return <li className={s.chip} data-required={String(required)} tabIndex={quote ? 0 : undefined}
+    aria-label={`${label}${required ? ', required' : ''}${quote ? `: “${quote}”` : ''}`}>
+    {required && <i aria-hidden="true" />}{label}
+    <span className={s.chipTip} role="tooltip" aria-hidden="true">
+      {quote && <q>{quote}</q>}
+      <span>{detail}</span>
+    </span>
+  </li>;
 }
 
 /** The posting; `listHref` is the list it was opened from, for the way back on small screens. */
@@ -64,15 +105,24 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
   const fields = new Map(job.fields.map(row => [row.field, row]));
   const shown = (field: JobField) => fields.get(field)!;
   const agency = job.agencyReason ? agencyReasons[job.agencyReason] : null;
+  const remote = shown('remote');
   const facts: ReactNode[] = [];
   if (job.excluded === 'not_it') facts.push(<Field key="is_it" row={shown('is_it')} />);
   for (const field of ['role_family', 'occupation', 'entry_level', 'experience_min_years', 'education_level'] as const) facts.push(<Field key={field} row={shown(field)} />);
   return <article className={s.detail} aria-label="Posting">
     {listHref && <Link className={s.back} href={listHref} scroll={false} prefetch={false}>← Back to {total === undefined ? 'the list' : `all ${total} jobs`}</Link>}
-    <div className={s.detailHead}>
+    <header className={s.detailHead}>
       <h2>{job.title}</h2>
-      {pageHref && <Link href={pageHref} prefetch={false}>Open as a page</Link>}
-    </div>
+      <Info label="How to read this posting">
+        <p>Each value has a label that says where it comes from: x28’s tags, the AI’s reading of the posting text, staff, or a fixed rule.</p>
+        <p>Hover a label or a skill for the words in the posting behind it; “Show quotes” writes them all out. A dot marks what is required.</p>
+        {demo && <p>Demo posting: invented, like its quotes.</p>}
+      </Info>
+      <div className={s.detailTools}>
+        <label className={s.quoteSwitch}><input type="checkbox" /><span aria-hidden="true" />Show quotes</label>
+        {pageHref && <Link className="button quiet" href={pageHref} prefetch={false} title="Open as a page"><Icon name="link" size={15} />Page</Link>}
+      </div>
+    </header>
     <p className={s.who}>
       <Link href={url(JOBS_PATH, { company: job.company.id })} prefetch={false}>{job.company.name}</Link>
       {job.cantons.length > 0 && <> · {job.cantons.map(canton => canton.label).join(', ')}</>}
@@ -80,41 +130,40 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
       {staff && job.url && <> · <a href={job.url} target="_blank" rel="noopener noreferrer">Open original ↗</a></>}
     </p>
     {job.excluded && <p className={`notice ${s.excluded}`} role="note">{excludedNotes[job.excluded]}</p>}
+    {job.flags.some(flag => flagNotes[flag]) && <ul className={s.flags}>
+      {job.flags.filter(flag => flagNotes[flag]).map(flag => <li key={flag} data-flag={flag}>{flagNotes[flag]}</li>)}
+    </ul>}
     <dl className={s.facts}>
       {facts}
       <dt>Workload · remote</dt>
-      <dd>{job.workload ?? <span className={s.unknown}>Workload not stated</span>} · {shown('remote').value
-        ? <>{shown('remote').value}<Badge origin={shown('remote').origin} /></> : <span className={s.unknown}>remote not stated</span>}
-        {shown('remote').quote && <q className={s.quote}>{shown('remote').quote}</q>}</dd>
+      <dd>{job.workload ?? <span className={s.unknown}>Workload not stated</span>} · {remote.value
+        ? <>{remote.value}<OriginLabel origin={remote.origin} quote={remote.quote} /></> : <span className={s.unknown}>remote not stated</span>}
+        <Unfolded quote={remote.quote} /></dd>
       <dt>Employer</dt>
       <dd>{job.viaAgency ? 'Recruitment agency' : 'Direct employer'}
-        {agency && <span className={s.src} data-origin={agency.origin} title={agency.title}>{originLabels[agency.origin].label}</span>}</dd>
+        {agency && <OriginLabel origin={agency.origin} title={agency.title} />}</dd>
       <Field row={shown('posting_language')} />
     </dl>
-    {job.flags.filter(flag => flagNotes[flag]).map(flag => <p key={flag} className={s.note}>{flagNotes[flag]}</p>)}
 
     <h3>Hard skills</h3>
-    {job.hardSkills.length ? <ul className={s.skills}>
-      {job.hardSkills.map(skill => <li key={skill.id} className={s.skill} data-required={String(skill.requirement === 'required')}
-        title={[skill.quote && `“${skill.quote}”`, `${requirementText(skill.requirement)} · from ${skill.origins.map(origin => originLabels[origin].label).join(' + ')}`].filter(Boolean).join('\n')}>
-        {skill.label}</li>)}
+    {job.hardSkills.length ? <ul className={s.chips}>
+      {job.hardSkills.map(skill => <Chip key={skill.id} label={skill.label} required={skill.requirement === 'required'} quote={skill.quote}
+        detail={`${requirementText(skill.requirement)} · from ${skill.origins.map(origin => originLabels[origin].label).join(' + ')}`} />)}
     </ul> : <p className={s.unknown}>None named.</p>}
-    {job.implied.length > 0 && <p className={s.implied}>Also counted under: {job.implied.map(skill => skill.label).join(', ')} (implied by the skills above).</p>}
+    {job.implied.length > 0 && <p className={s.implied}>Also counted under {job.implied.length} broader {job.implied.length === 1 ? 'skill' : 'skills'}
+      <Info label="Broader skills">{job.implied.map(skill => skill.label).join(', ')}: implied by the skills above.</Info></p>}
 
     <h3>Soft skills</h3>
-    {job.softSkills.length ? <ul className={s.skills}>
-      {job.softSkills.map(skill => <li key={skill.id} className={s.skill} title={skill.quote ? `“${skill.quote}”` : undefined}>{skill.label}</li>)}
+    {job.softSkills.length ? <ul className={s.chips}>
+      {job.softSkills.map(skill => <Chip key={skill.id} label={skill.label} required={false} quote={skill.quote} detail="Soft skill named in the posting" />)}
     </ul> : <p className={s.unknown}>None named.</p>}
 
     <h3>Languages</h3>
-    {job.languages.length ? <ul className={s.skills}>
-      {job.languages.map(language => <li key={language.code} className={s.skill} data-required={String(language.requirement === 'required')}
-        title={[language.quote && `“${language.quote}”`, `from ${originLabels[language.origin].label}`].join('\n')}>
-        {[language.label, language.level, language.requirement === 'unknown' ? null : language.requirement].filter(Boolean).join(' · ')}</li>)}
+    {job.languages.length ? <ul className={s.chips}>
+      {job.languages.map(language => <Chip key={language.code} required={language.requirement === 'required'} quote={language.quote}
+        label={[language.label, language.level].filter(Boolean).join(' · ')}
+        detail={`${requirementText(language.requirement)} · from ${originLabels[language.origin].label}`} />)}
     </ul> : <p className={s.unknown}>None named.</p>}
-
-    <p className={s.foot}>Shaded = required. Hover a skill or language for the words in the posting that name it.
-      {demo ? ' Demo posting: invented, like its quotes.' : ' The AI’s quotes are checked against the posting text; values without a quote come from x28 or a rule.'}</p>
   </article>;
 }
 

@@ -1,3 +1,4 @@
+import Form from 'next/form';
 import Link from 'next/link';
 import s from './jobs.module.css';
 import { JobDetailView } from './detail';
@@ -7,9 +8,11 @@ import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
 import { filterQuery, readFilter, type Filter } from '../../../lib/metrics/filter';
-import { clearAll, filterChips, filterHref, type Chip, type FilterChange } from '../../../lib/metrics/explorer';
+import { clearAll, filterChips, filterHref, type FilterChange } from '../../../lib/metrics/explorer';
 import { FilterChips, filterFlags } from '../../components/filters';
 import { PageHead } from '../../components/page-head';
+import { Panel } from '../../components/panel';
+import { Icon } from '../../components/icons';
 import { JOBS_PATH, jobDetail, jobList, jobPath, jobsQuery, readJobsState, type JobList, type JobRow, type JobsState } from '../../../lib/metrics/jobs';
 
 /** Jobs: the postings that match the filter, 25 per page, with the selected one beside the list (mockup "jobs"). */
@@ -18,8 +21,9 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Que
   const { kind, db, staff } = await currentDataset();
   if (!db) return <>
     <Head />
-    <section className="panel"><h2>{kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}</h2>
-      <p>The postings could not be opened on this server.</p></section>
+    <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>
+      <p className="empty">The postings could not be opened on this server.</p>
+    </Panel>
   </>;
   const filter = await readFilter(db, query);
   const state = readJobsState(query);
@@ -34,16 +38,17 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Que
 
   return <>
     <Head />
-    <FilterRow filter={filter} chips={chips} state={state} filterLink={filterLink} />
+    <section className={s.bar} aria-label="Filters">
+      <FilterChips chips={chips} flags={filterFlags(filter, filterLink)} clearHref={filterLink(clearAll)} />
+    </section>
     <div className={s.split} data-picked={String(Boolean(picked))}>
       <section className={s.list} aria-label="Matching jobs">
-        <div className={s.listHead}><b>{number(list.total)} {list.total === 1 ? 'job' : 'jobs'}</b>
-          <span>{state.sort === 'oldest' ? 'oldest first' : 'newest first'}</span></div>
+        <ListHead filter={filter} state={state} total={list.total} />
         {list.rows.length ? <ul className={s.jobs}>
           {list.rows.map(row => <li key={row.id}>
             <JobLink href={url(JOBS_PATH, { ...listQuery, job: row.id })} current={row.id === shown?.id} className={s.job}><Card row={row} /></JobLink>
           </li>)}
-        </ul> : <p className={s.empty}>No jobs match these filters. Remove a filter to see more.</p>}
+        </ul> : <p className="empty">No jobs match these filters. Remove a filter to see more.</p>}
         <Pager list={list} filter={filter} state={state} />
       </section>
       {shown && <JobDetailView job={shown} staff={Boolean(staff)} demo={kind === 'demo'} total={list.total}
@@ -56,20 +61,20 @@ function Head() {
   return <PageHead title="Jobs" data />;
 }
 
-function FilterRow({ filter, chips, state, filterLink }: { filter: Filter; chips: Chip[]; state: JobsState; filterLink: (change: FilterChange) => string }) {
+/** The list's head: how many jobs, their order and the CSV of all of them. */
+function ListHead({ filter, state, total }: { filter: Filter; state: JobsState; total: number }) {
   const hidden = Object.entries(filterQuery(filter)).flatMap(([key, value]) =>
     [value ?? []].flat().map((item, index) => <input key={`${key}-${index}`} type="hidden" name={key} value={item} />));
-  return <section className={s.bar} aria-label="Filters">
-    <FilterChips chips={chips} flags={filterFlags(filter, filterLink)} clearHref={filterLink(clearAll)} empty="No filters: every IT posting." />
-    <div className={s.barEnd}>
-      <form key={state.sort} action={JOBS_PATH}>
-        {hidden}
-        <AutoSelect name="sort" label="Order" defaultValue={state.sort} options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }]} />
-        <noscript><button className="quiet">Apply</button></noscript>
-      </form>
-      <a className="button quiet" href={url(`${JOBS_PATH}/export`, { ...filterQuery(filter), ...jobsQuery({ sort: state.sort }) })} download>Download CSV</a>
-    </div>
-  </section>;
+  return <div className={s.listHead}>
+    <b>{number(total)} <span>{total === 1 ? 'job' : 'jobs'}</span></b>
+    <Form key={state.sort} action={JOBS_PATH} scroll={false} prefetch={false}>
+      {hidden}
+      <AutoSelect name="sort" label="Order" defaultValue={state.sort} options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }]} />
+      <noscript><button className="quiet">Apply</button></noscript>
+    </Form>
+    <a className="button quiet" href={url(`${JOBS_PATH}/export`, { ...filterQuery(filter), ...jobsQuery({ sort: state.sort }) })} download title="Download every matching job as CSV">
+      <Icon name="download" size={15} />CSV</a>
+  </div>;
 }
 
 const remoteLabels: Record<string, string> = { hybrid: 'Hybrid', remote: 'Remote' };
@@ -80,12 +85,12 @@ function Card({ row }: { row: JobRow }) {
     <span className={s.date}>{shortDate(row.created)}</span>
     <span className={s.meta}>{row.company}{row.cantons.length > 0 && <> · {row.cantons.join(', ')}</>}</span>
     <span className={s.tags}>
-      <span className={s.pill} data-kind="role">{row.roleFamily}</span>
-      {row.entry && <span className={s.pill} data-kind="entry">Open to beginners</span>}
-      {row.languages.length > 0 && <span className={s.pill}>{row.languages.join(' + ')}</span>}
-      {row.remote && remoteLabels[row.remote] && <span className={s.pill}>{remoteLabels[row.remote]}</span>}
-      {row.agency && <span className={s.pill}>Agency</span>}
-      {row.stale && <span className={s.pill} data-kind="stale">Stale</span>}
+      <span className={s.tag}>{row.roleFamily}</span>
+      {row.entry && <span className={s.tag} data-kind="entry"><i aria-hidden="true" />Open to beginners</span>}
+      {row.languages.length > 0 && <span className={s.tag}>{row.languages.join(' + ')}</span>}
+      {row.remote && remoteLabels[row.remote] && <span className={s.tag}>{remoteLabels[row.remote]}</span>}
+      {row.agency && <span className={s.tag}>Agency</span>}
+      {row.stale && <span className={s.tag} data-kind="stale"><i aria-hidden="true" />Stale</span>}
     </span>
   </>;
 }
@@ -96,8 +101,9 @@ function Pager({ list, filter, state }: { list: JobList; filter: Filter; state: 
   return <div className={s.pager}>
     <span>{number(list.first)}–{number(list.first + list.rows.length - 1)} of {number(list.total)}</span>
     {list.pages > 1 && <nav aria-label="Pages">
-      {list.page > 1 ? <Link className="button quiet" href={href(list.page - 1)} prefetch={false}>← Previous</Link> : <span aria-disabled="true">← Previous</span>}
-      {list.page < list.pages ? <Link className="button quiet" href={href(list.page + 1)} prefetch={false}>Next →</Link> : <span aria-disabled="true">Next →</span>}
+      {list.page > 1 ? <Link className="button quiet" href={href(list.page - 1)} prefetch={false}>Previous</Link> : <span aria-disabled="true">Previous</span>}
+      {list.page < list.pages ? <Link className="button quiet" href={href(list.page + 1)} prefetch={false}>Next<Icon name="arrow" size={14} className="go" /></Link>
+        : <span aria-disabled="true">Next</span>}
     </nav>}
   </div>;
 }
