@@ -11,6 +11,9 @@ This branch (`feature/restructure`) rebuilds the app around one data model. What
 | `/` Overview | everyone | Key figures with their change, insight cards for the team, a canton map and panels that filter each other; the filter lives in the URL |
 | `/builder` | everyone | Your own question: one or two dimensions as bars, stacked bars, heat map, profile, map, trend or table; every group opens its jobs |
 | `/jobs` | everyone | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from and the text with its quotes marked |
+| `/brief` | everyone | The brief for coaches: one month of a selection on one sheet, to print or copy as text |
+| `/reports` | staff | Saved reports: Overview and Builder views the team saved, with rename and delete |
+| `/policy` | staff | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
 | `/quality` | staff | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
 | AI Radar | everyone | A chat behind a button on every page: questions in any language, answered from the same data, with the charts behind each answer. It appears when `OPENROUTER_API_KEY` is set |
@@ -55,13 +58,13 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 | File | What it covers |
 | --- | --- |
 | `docs/architecture.md` | Data flow, the two databases, the shared filter, code layout, design, privacy |
-| `docs/demo.md` | A 12-minute demo script |
+| `docs/demo.md` | A 17-minute demo script |
 | `docs/changes-from-main.md` | What this branch changed compared with `main`, and open questions |
 | `docs/data-model.md` | Tables, field rules and how x28, AI and manual values resolve |
 | `docs/metrics.md` | Exact definitions of the dashboard metrics |
 | `docs/restructure-plan.md` | The plan behind this branch, its decisions and steps |
 | `docs/redesign-plan.md` | The redesign: review findings, design decisions, steps and the later phases |
-| `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, the AI Radar chat, then Human's features |
+| `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, the AI Radar chat, then Human's features (saved reports, the brief, People & policy) |
 | `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 
 ## Checks and deployment

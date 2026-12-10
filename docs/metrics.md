@@ -242,6 +242,16 @@ Programming languages (with SQL) or tools (without methods) by jobs, with the sh
 
 The Builder counts by one dimension, or by two as a cross table, under the whole filter (no own-dimension rule). "Share of row" divides a cell by all jobs of its row; "share of column" by all jobs of its column, also those with no value of the other dimension. A job with several values (cantons, skills, languages) counts once in each.
 
+### Brief for coaches (`lib/metrics/brief.ts`)
+
+One month of the selection (docs/insights-plan.md I12), by default the last complete month before the as-of date; a selected period stays as it is.
+
+- **The four key figures** apply the filter with that month as the period, so J is the jobs created in the month. Each is compared with the month before, by the rules of the key figures above.
+- **Roles** (top 5) and **technologies** (top 8 programming languages and tools together) come from the Builder's counts for the month; shares are of J.
+- **What beginner jobs ask for** and **employers hiring beginners directly** come from the insight cards for the month. An employer's share is of the beginner jobs that employers posted themselves.
+- **Skills on the rise** are M9's rising skills, over the last 3 complete months against the 3 before, whatever month is chosen; the sheet names both periods.
+- The text copy carries the same numbers and the page address.
+
 ## 3. Quality measures (`/quality`)
 
 These are not dashboard metrics, but they are defined here so that `/quality` and the evaluation script agree.

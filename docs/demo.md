@@ -1,6 +1,6 @@
 # Market Radar: demo script
 
-About 14 minutes, on a local copy. The story: the same pages work for everyone; guests see invented data, staff see the real x28 sample, and every number opens the postings behind it.
+About 17 minutes, on a local copy. The story: the same pages work for everyone; guests see invented data, staff see the real x28 sample, and every number opens the postings behind it.
 
 Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) and from the x28 test sample (357 postings, as of 1 Dec 2026).
 
@@ -41,22 +41,35 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 - **Also counted under … broader skills** (ⓘ) names the broader skills a tool implies (Docker → Containers & orchestration), which is why a job counts in a category.
 - **Read the text ↓** opens the posting text with the quotes marked; hover a mark for the value it backs. x28 gives tag phrases rather than quotes, so on real postings about half of the x28 values find their words in the text.
 
-## 5. Staff see the real market (2 min)
+## 5. A brief for coaches (1 min)
+
+- **Brief** in the menu: one sheet about the last complete month. For the demo data, November 2026: 121 new IT postings (+10% against October; the count is grey for the same snapshot reason), 29 employers hiring directly, 23% open to beginners, 10% for our learners; then the roles and technologies asked most (SQL in 36%), what the 28 beginner postings ask for, the employers that hire beginners directly and the skills on the rise.
+- Pick another month or add **+ Canton**: the whole sheet follows, as on the Overview.
+- **Print** prints the sheet alone on one A4 page; **Copy as text** gives the same numbers as plain text with the link, ready for a message to learners or colleagues.
+
+## 6. Staff see the real market (2 min)
 
 - Switch to the signed-in window: the badge turns green, **Real data · x28 sample · 286 jobs**, as of 1 Dec 2026. The pages and charts are the same.
 - Open a posting: staff also get **Open original ↗**. Look for a value where x28 and the AI disagree: its label carries an amber dot, and the tip says what x28 said and that the AI's reading is used.
 - Say clearly: the x28 file is a test sample (200 junior-filtered and 157 general postings), so its shares describe the sample, not the Swiss market.
 
-## 6. How far to trust it (2 min)
+## 7. The team's own pages (2 min)
+
+- On the Overview, filter **ZH** and **Open to beginners**, then **Save** at the top right: the name is suggested from the filter. **Team → Saved reports** lists it for every signed-in colleague; it opens with today's data, and the author or an editor can rename or delete it.
+- **Team → People & policy**: official statistics and rule changes next to the market, each with its admin.ch source. As an editor, **Add the SEM starter drafts** brings back Human's two records as drafts in review: people with protection status S at the end of 2025 (71,762) and the Federal Council's extension of status S to 4 March 2028.
+- To publish one, open its source, compare every detail, tick the check and click **Publish**; it then shows for all staff with who checked it and when. A statistic needs its population and a disclosure check, and counts under 5 people show as suppressed.
+- Say clearly: the two SEM records are drafts nobody has checked yet in this app; check them against SEM before publishing.
+
+## 8. How far to trust it (2 min)
 
 - **Quality** opens with five numbers: 357 loaded, 286 counted (the ⓘ: 62 not IT, 9 duplicates), 81% of x28 tag uses mapped to ESCO or our catalogue, AI right on 90% of 120 checked values (x28: 67% on the 3 fields it gives), 173 open issues. Each section below opens on a click.
 - Say clearly: Claude did the spot check on the user's behalf, so these accuracy figures are a first reading, not an independent check.
 - Open **Open issues** → **Latest issues**: each links to its posting, including jobs the AI moved out of IT, which show why they are not counted.
 - **Check postings** leads to the spot check, where people label 20 postings to measure the AI and x28.
 
-## 7. Next (1 min)
+## 9. Next (1 min)
 
-- Next on this data model (`docs/insights-plan.md`): saved reports, a brief for coaches and the people and policy context (BFS, SEM), then voice for AI Radar. Parked: e-mail digests and file intake with OCR and transcription.
+- Next (`docs/insights-plan.md`): voice for AI Radar (phase D). Parked: e-mail digests (they need an e-mail provider and a scheduler) and file intake with OCR and transcription.
 - The new data source becomes a second adapter in `lib/sources/`, beside x28 and the demo.
 - Open questions for x28: history, seniority for all postings, and the licence terms for AI processing and display (`docs/mvp-plan.md` §12).
 - Open questions for Human are in `docs/changes-from-main.md`.
