@@ -124,7 +124,7 @@
 /* ---------- Key figures ---------- */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 .kpi {
@@ -194,6 +194,128 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* The change against the period before: green up, red down, grey when it cannot be told. */
+.delta {
+  color: var(--faint);
+}
+.delta b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.delta[data-tone='share'][data-dir='up'] b,
+.up {
+  color: var(--up);
+}
+.delta[data-tone='share'][data-dir='down'] b {
+  color: var(--down);
+}
+.delta[data-tone='count'] b {
+  color: var(--ink-2);
+}
+.deltaNone {
+  color: var(--faint);
+  font-style: italic;
+}
+
+/* ---------- Insight cards ---------- */
+.insights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.insight {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.insight[data-selected='true'] {
+  border-color: var(--accent-line);
+  background: var(--soft);
+}
+.insightHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.insightHead h3 {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.insightIcon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.insightMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  max-width: 100%;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.015em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.insightMain[data-empty='true'] {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+a.insightMain:hover {
+  color: var(--accent-dark);
+}
+.insightGo {
+  flex: none;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity .15s, transform .15s;
+  color: var(--accent);
+}
+a.insightMain:hover .insightGo,
+a.insightMain:focus-visible .insightGo {
+  opacity: 1;
+  transform: none;
+}
+.insightDetail {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.insightDetail b {
+  color: var(--ink);
+}
+.insightNext {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.insightNext a {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.insightNext a:hover {
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.insightNext small {
+  font-size: 11.5px;
+  color: var(--faint);
 }
 
 /* ---------- Map ---------- */
@@ -471,14 +593,14 @@
 /* ---------- Narrow screens ---------- */
 @media (max-width: 1180px) {
   .kpis {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .mapLayout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 900px) {
-  .pair {
+  .pair, .insights {
     grid-template-columns: minmax(0, 1fr);
   }
   .filterBar {
@@ -498,9 +620,6 @@
 @media (max-width: 560px) {
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .kpis > :first-child {
-    grid-column: 1 / -1;
   }
   .columns, .monthLabels {
     gap: 4px;

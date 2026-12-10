@@ -51,6 +51,14 @@ export const skillRowHref = (filter: Filter, id: string, parent: string | null) 
   next.skill = next.skill.includes(id) ? next.skill.filter(item => item !== id) : [...next.skill.filter(item => item !== parent), id];
 });
 
+/**
+ * A click on a language or tool (docs/insights-plan.md I3): a selected one is removed; otherwise it is added and
+ * the skills above it are dropped, so that clicking Django under a Python filter narrows instead of widening.
+ */
+export const techRowHref = (filter: Filter, id: string, ancestors: string[]) => explorerHref(filter, next => {
+  next.skill = next.skill.includes(id) ? next.skill.filter(item => item !== id) : [...next.skill.filter(item => !ancestors.includes(item)), id];
+});
+
 /** M8 column click: selects that month, or clears the period when it is already the only month selected. */
 export const monthHref = (filter: Filter, month: string) => explorerHref(filter, next => {
   const only = next.from === month && next.to === month;

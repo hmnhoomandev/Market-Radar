@@ -14,6 +14,7 @@ import { enrichmentStatus, jobSummary, openIssues, tagCoverage, type EnrichmentS
 import { evaluateSpotChecks, type Evaluation, type ListScore, type ValueScore } from '../../../lib/pipeline/evaluate';
 import { taxonomyStatus } from '../../../lib/taxonomy/status';
 import { jobPath } from '../../../lib/metrics/jobs';
+import { postingGaps, type PostingGaps } from '../../../lib/metrics/insights';
 import { syncReferenceData } from './actions';
 
 const when = (value: Date | string | null) => value
@@ -30,7 +31,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const error = one(query, 'error');
   const done = one(query, 'done');
   const data = role && databaseEnabled()
-    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), tags: await tagCoverage(db), enrichment: await enrichmentStatus(db), evaluation: await evaluateSpotChecks(db), issues: await openIssues(db) }))
+    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), tags: await tagCoverage(db), enrichment: await enrichmentStatus(db), evaluation: await evaluateSpotChecks(db), issues: await openIssues(db), gaps: await postingGaps(db) }))
     : null;
   const counts = data?.status.counts;
   const esco = data?.status.versions.find(version => version.source === 'esco');
@@ -335,7 +336,7 @@ function Figure({ label, value, sub, info, link }: { label: string; value: strin
 }
 
 /** The five numbers first (docs/restructure-plan.md, /quality): loaded, kept, mapped, AI accuracy, open issues. */
-function Summary({ jobs, tags, evaluation, issues }: { jobs: JobSummary; tags: TagCoverage; evaluation: Evaluation; issues: OpenIssues }) {
+function Summary({ jobs, tags, evaluation, issues, gaps }: { jobs: JobSummary; tags: TagCoverage; evaluation: Evaluation; issues: OpenIssues; gaps: PostingGaps }) {
   const ai = pooled(evaluation, 'ai');
   const x28 = pooled(evaluation, 'x28');
   const open = (kind: string) => issues.byKind.filter(row => row.kind === kind).reduce((sum, row) => sum + row.count, 0);
@@ -356,6 +357,8 @@ function Summary({ jobs, tags, evaluation, issues }: { jobs: JobSummary; tags: T
         link={<Link className={s.cardLink} href="/review">{evaluation.reviewed_jobs ? 'Check more postings' : 'Start the spot check'}<Icon name="arrow" size={14} className="go" /></Link>} />
       <Figure label="Open issues" value={number(total)} sub={`${number(open('conflict'))} x28 and AI disagree`}
         info={<>{number(open('conflict'))} x28 and the AI disagree (the AI wins) · {number(open('unmapped_tag'))} tags without a concept · {number(open('consistency'))} contradictions · {number(open('invalid_ai'))} failed checks.</>} />
+      <Figure label="Beginners unstated" value={share(gaps.entryUnclear, gaps.jobs)} sub={`${number(gaps.entryUnclear)} of ${number(gaps.jobs)} counted jobs`}
+        info={<>Postings that say nothing about whether beginners are welcome. Also unsaid: {number(gaps.noLanguage)} name no required language, and {number(gaps.viaAgency)} come through agencies that do not name the employer.</>} />
     </section>
   </>;
 }

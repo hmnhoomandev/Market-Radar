@@ -2,21 +2,21 @@ import Form from 'next/form';
 import Link from 'next/link';
 import s from './overview.module.css';
 import { currentDataset } from '../../lib/data/dataset';
-import { monthLabel, number, percent } from '../../lib/format';
+import { monthLabel, number } from '../../lib/format';
 import { url, type Query } from '../../lib/query';
-import { allMetrics } from '../../lib/metrics';
+import { overviewMetrics } from '../../lib/metrics/insights';
 import { AutoSelect } from '../components/controls';
 import { AddFilters, FilterChips, HiddenQuery, REACH_TITLE, SwitchChip } from '../components/filters';
 import { Icon } from '../components/icons';
-import { Info } from '../components/info';
 import { PageHead } from '../components/page-head';
 import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
 import { clearHref, explorerHref, filterChips, filterOptions, OVERVIEW_PATH, type Chip, type FilterOptions } from '../../lib/metrics/explorer';
 import {
-  CantonPanel, DemandPanel, EmployersPanel, EntryBarrierPanel, LanguagesPanel, RolesPanel, SkillsPanel, TrendsPanel,
+  CantonPanel, DemandPanel, EmployersPanel, EntryBarrierPanel, LanguagesPanel, RolesPanel, SkillsPanel, TechnologiesPanel, TrendsPanel,
   type Metrics,
 } from './panels';
+import { InsightCards, KeyFigures } from './cards';
 
 const linkProps = { scroll: false, prefetch: false } as const;
 
@@ -29,7 +29,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const { kind, db } = await currentDataset();
   const loaded = db && await (async () => {
     const filter = await readFilter(db, query);
-    return { filter, metrics: await allMetrics(db, filter), chips: await filterChips(db, filter), options: await filterOptions(db) };
+    return { filter, metrics: await overviewMetrics(db, filter), chips: await filterChips(db, filter), options: await filterOptions(db) };
   })();
 
   return <>
@@ -49,21 +49,23 @@ function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metric
     {empty ? <section className="panel"><h2>No IT jobs match these filters</h2>
       <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
       : <>
-        <Kpis filter={filter} metrics={metrics} />
+        <KeyFigures filter={filter} metrics={metrics} />
+        <InsightCards filter={filter} metrics={metrics} />
         <CantonPanel result={metrics.cantons} filter={filter} />
         <div className={s.pair}>
           <RolesPanel result={metrics.roles} filter={filter} />
           <SkillsPanel hard={metrics.hardSkills} soft={metrics.softSkills} filter={filter} />
         </div>
         <div className={s.pair}>
+          <TechnologiesPanel result={metrics.technologies} filter={filter} />
           <LanguagesPanel result={metrics.languages} filter={filter} />
-          <EmployersPanel result={metrics.employers} filter={filter} />
         </div>
         <DemandPanel result={metrics.demand} filter={filter} />
         <div className={s.pair}>
+          <EmployersPanel result={metrics.employers} filter={filter} />
           <EntryBarrierPanel result={metrics.entryBarrier} filter={filter} />
-          <TrendsPanel result={metrics.trends} filter={filter} />
         </div>
+        <TrendsPanel result={metrics.trends} filter={filter} />
       </>}
   </div>;
 }
@@ -108,46 +110,4 @@ function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metric
     </section>
     {metrics.postings.notes.map(note => <p key={note} className="notice" role="status">{note}</p>)}
   </>;
-}
-
-/** A line of the monthly counts behind the first figure, without the month in progress. */
-function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return null;
-  const width = 84;
-  const height = 30;
-  const max = Math.max(1, ...values);
-  const points = values.map((value, index) => `${((index * width) / (values.length - 1)).toFixed(1)},${(height - 3 - (value / max) * (height - 6)).toFixed(1)}`).join(' ');
-  return <svg className={s.spark} viewBox={`0 0 ${width} ${height}`} aria-hidden="true"><polyline points={points} /></svg>;
-}
-
-function Kpi({ label, info, value, sub, href, on, children }: {
-  label: string; info: string; value: string; sub: string; href?: string; on?: boolean; children?: React.ReactNode;
-}) {
-  return <div className={s.kpi} data-link={String(Boolean(href))} data-on={String(Boolean(on))}>
-    <div className={s.kpiLabel}>{href ? <Link href={href} {...linkProps} className={s.kpiLink}>{label}</Link> : label}<Info label={`About “${label}”`}>{info}</Info></div>
-    <div className={s.kpiRow}><strong>{value}</strong>{children}</div>
-    <small>{sub}</small>
-  </div>;
-}
-
-function Kpis({ filter, metrics }: { filter: Filter; metrics: Metrics }) {
-  const { postings, languages, employers, demand } = metrics;
-  const data = postings.data;
-  const german = languages.data.germanNotRequired;
-  const agencies = employers.data.agencyShare === null ? null : Math.round(employers.data.agencyShare * employers.base);
-  return <section className={s.kpis} aria-label="Key figures">
-    <Kpi label="IT jobs" value={number(data.total)} sub="in this selection"
-      info="IT postings that are online and not duplicates. The filters above change this number; the line shows new postings per month.">
-      <Sparkline values={demand.data.months.filter(row => !row.partial).map(row => row.count)} />
-    </Kpi>
-    <Kpi label="Open to beginners" value={percent(data.entryShare, postings.base)} sub={`${number(data.entry)} of ${number(postings.base)} jobs`}
-      href={explorerHref(filter, next => { next.entry = !next.entry; })} on={filter.entry}
-      info={filter.entry ? 'Jobs open to beginners. Click to show all jobs again.' : 'Jobs that say they are open to beginners. Click to show only these.'} />
-    <Kpi label="Beginner status unclear" value={percent(data.unknownShare, postings.base)} sub={`${number(data.unknown)} jobs`}
-      info="The posting says nothing about whether beginners are welcome." />
-    <Kpi label="German not required" value={percent(german.share, german.base)} sub={`${number(german.count)} of ${number(german.base)} jobs`}
-      info="Of the jobs that name a required language, those that do not require German. Preferred languages are left out." />
-    <Kpi label="Through agencies" value={percent(employers.data.agencyShare, employers.base)} sub={agencies === null ? 'posted by agencies' : `${number(agencies)} jobs`}
-      info={'Posted by recruitment agencies rather than by the employer. "Direct employers" above leaves them out.'} />
-  </section>;
 }

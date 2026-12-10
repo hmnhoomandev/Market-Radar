@@ -6,11 +6,12 @@ import { Panel, Segmented } from '../components/panel';
 import { SourceLine } from '../components/source-line';
 import { jobsLabel, monthLabel, number, percent, periodLabel, shortMonth } from '../../lib/format';
 import { MIN_BASE_SHARE } from '../../lib/metrics/constants';
-import { addMonths, OTHER_PROFESSIONAL, SNAPSHOT_CAVEAT, type allMetrics, type MetricResult, type TrendRow } from '../../lib/metrics';
+import { addMonths, OTHER_PROFESSIONAL, SNAPSHOT_CAVEAT, type MetricResult, type TrendRow } from '../../lib/metrics';
+import { SQL, type overviewMetrics } from '../../lib/metrics/insights';
 import type { Filter } from '../../lib/metrics/filter';
-import { educationLabels, experienceLabels, explorerHref, monthHref, skillRowHref, toggleHref } from '../../lib/metrics/explorer';
+import { educationLabels, experienceLabels, explorerHref, monthHref, skillRowHref, techRowHref, toggleHref } from '../../lib/metrics/explorer';
 
-export type Metrics = Awaited<ReturnType<typeof allMetrics>>;
+export type Metrics = Awaited<ReturnType<typeof overviewMetrics>>;
 
 // The Overview's panels (docs/metrics.md M2–M10) in the redesign's form (docs/redesign-plan.md): a title with an ⓘ
 // for the explanation and the metric's notes, the panel's own switch, the chart, and one source line.
@@ -73,7 +74,7 @@ export function RolesPanel({ result, filter }: { result: Metrics['roles']; filte
 /** M4 and M5 share one panel; the switch keeps the filter and only changes what the panel lists. */
 export function SkillsPanel({ hard, soft, filter }: { hard: Metrics['hardSkills']; soft: Metrics['softSkills']; filter: Filter }) {
   const tools = <Segmented label="Skill type" options={(['hard', 'soft'] as const).map(kind => ({
-    label: kind === 'hard' ? 'Hard skills' : 'Soft skills', current: filter.skillView === kind,
+    label: kind === 'hard' ? 'Skill areas' : 'Soft skills', current: filter.skillView === kind,
     href: explorerHref(filter, next => { next.skillView = kind; }),
   }))} />;
   if (filter.skillView === 'soft') return <Panel title="Which skills?" tools={tools} source={source(soft)}
@@ -99,6 +100,29 @@ export function SkillsPanel({ hard, soft, filter }: { hard: Metrics['hardSkills'
       rows={rows.map(row => ({
         key: row.id, label: row.label, count: row.count, share: row.share,
         href: skillRowHref(filter, row.id, parent?.id ?? null), selected: filter.skill.includes(row.id), other: row.id === OTHER_PROFESSIONAL,
+        title: `${row.label}: ${jobs(row.count)}, ${number(row.required)} of them as a requirement`,
+      }))} />
+  </Panel>;
+}
+
+// Which technologies? (docs/insights-plan.md I3) ------------------------------------------------------------
+
+export function TechnologiesPanel({ result, filter }: { result: Metrics['technologies']; filter: Filter }) {
+  const { view, rows } = result.data;
+  const languages = view === 'languages';
+  const tools = <Segmented label="Technology type" options={[
+    { label: 'Programming languages', current: languages, href: explorerHref(filter, next => { next.techView = 'languages'; }) },
+    { label: 'Tools', current: !languages, href: explorerHref(filter, next => { next.techView = 'tools'; }) },
+  ]} />;
+  return <Panel title="Which technologies?" tools={tools} source={source(result)}
+    info={[languages
+      ? 'Programming languages, and SQL as the language of databases: the share of jobs that ask for each. A tool counts for its language too (Django for Python).'
+      : 'Tools and products, such as Power BI, Excel, Docker or SAP S/4HANA: the share of jobs that ask for each. Methods such as Scrum or ITIL are under “Which skills?”.',
+    'Click one to filter the page; click it again to remove it.', ...result.notes]}>
+    <Bars caption={languages ? 'Programming languages' : 'Tools'} base={result.base} anySelected={rows.some(row => filter.skill.includes(row.id))}
+      rows={rows.map(row => ({
+        key: row.id, label: row.label, count: row.count, share: row.share, tag: row.id === SQL ? 'query language' : undefined,
+        href: techRowHref(filter, row.id, row.ancestors), selected: filter.skill.includes(row.id),
         title: `${row.label}: ${jobs(row.count)}, ${number(row.required)} of them as a requirement`,
       }))} />
   </Panel>;

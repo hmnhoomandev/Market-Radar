@@ -20,6 +20,8 @@ const paths = {
   heat: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
   trend: 'M3 17l5-5 4 3 8-8M15 7h5v5',
   table: 'M3 5h18v14H3zM3 10h18M3 14.5h18M9 10v9',
+  learn: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6',
+  building: 'M4 21V5l8-2v18M12 8h8v13M2 21h20M8 8h.01M8 12h.01M8 16h.01M16 12h.01M16 16h.01',
 } as const;
 
 export type IconName = keyof typeof paths;
