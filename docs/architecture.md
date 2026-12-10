@@ -30,7 +30,7 @@ demo gen ─┘   (adapter)    load · map ·   (db/003)       ├─ Jobs      
 
 Both use the same schema. `lib/data/dataset.ts` picks one per request from the session alone, so no URL parameter can show a guest the real data. The demo database fills itself on the first guest visit (`lib/sources/demo`); `npm run demo` rebuilds it. Its postings come from hand-written distributions and fictional employers, not from x28.
 
-Locally both are PGlite (embedded PostgreSQL), which serves one process per directory: stop `npm run dev` before running a pipeline command. `lib/data/db.ts` applies every `db/NNN*.sql` file on start; each file is idempotent.
+Locally both are PGlite (embedded PostgreSQL), which serves one process per directory: stop `npm run dev` before running a pipeline command. `lib/data/db.ts` applies every `db/NNN*.sql` file on start; each file is idempotent. PGlite has no autovacuum, so the ingest, the mapping, the enrichment and the demo build refresh the planner statistics (`ANALYZE`) when they finish, and a database that has jobs but no statistics gets them when it opens. Without them the queries took several times longer (the guest Overview 3–5 s instead of under 1 s).
 
 ## One filter, three views
 

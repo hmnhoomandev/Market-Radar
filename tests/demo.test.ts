@@ -98,3 +98,20 @@ test('the demo database feeds the same metrics as the real one', async context =
   assert.equal((await db.query<{ n: number }>('SELECT count(*)::int AS n FROM radar_universe')).rows[0].n, 200);
   assert.equal((await allMetrics(db, filter)).postings.source.asOf, '2026-12-01');
 });
+
+test('the demo build leaves planner statistics, and a database without them gets them when opened', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-statistics-'));
+  context.after(async () => {
+    await closeDatabase();
+    await rm(directory, { recursive: true, force: true });
+  });
+  process.env.LOCAL_DEMO_DATABASE_DIR = join(directory, 'demo');
+  const analysed = async () => (await (await demoDatabase()).query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM pg_stats WHERE schemaname = 'public' AND tablename = 'radar_jobs'")).rows[0].n > 0;
+  await buildDemo(await demoDatabase(), { asOf: '2026-12-01', jobs: 120 });
+  assert.ok(await analysed(), 'analysed after the build');
+  await (await demoDatabase()).query('DELETE FROM pg_statistic');
+  assert.equal(await analysed(), false);
+  await closeDatabase();
+  assert.ok(await analysed(), 'analysed again when opened, as a database filled before this change');
+});

@@ -85,12 +85,30 @@ async function connect(kind: DatabaseKind): Promise<Connection> {
   }
   try {
     for (const file of await migrationFiles()) await db.migrate(await readFile(file, 'utf8'));
+    // PGlite runs no autovacuum, so a database filled before refreshStatistics existed has no planner statistics.
+    if (!connectionString && await unanalyzed(db)) await refreshStatistics(db);
   } catch (error) {
     // Release the pool or the local database files, so that a retry can connect again.
     await db.close().catch(() => undefined);
     throw error;
   }
   return db;
+}
+
+/**
+ * Updates the planner statistics after a bulk write (an ingest, the demo build). Without them PostgreSQL guesses the
+ * size of every table and picks slow plans: on the 900 demo postings the Overview took 3–5 s instead of under 1 s.
+ * Shared PostgreSQL also does this by itself (autovacuum), the embedded PGlite never does.
+ */
+export async function refreshStatistics(db: Connection) {
+  await db.query('ANALYZE');
+}
+
+/** Jobs stored but never analysed. */
+async function unanalyzed(db: Connection) {
+  const { rows } = await db.query<{ missing: boolean }>(`SELECT EXISTS (SELECT 1 FROM radar_jobs)
+    AND NOT EXISTS (SELECT 1 FROM pg_stats WHERE schemaname = 'public' AND tablename = 'radar_jobs') AS missing`);
+  return rows[0].missing;
 }
 
 function open(kind: DatabaseKind) {

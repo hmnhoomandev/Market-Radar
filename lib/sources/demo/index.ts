@@ -2,7 +2,7 @@
 // schema as the real one; it gets our catalogues from config/, a few ESCO occupations and the generated
 // postings, and the dashboard reads it with the same queries. It never touches the real database.
 
-import type { Connection } from '../../data/db';
+import { refreshStatistics, type Connection } from '../../data/db';
 import { finishRun, startRun } from '../../pipeline/runs';
 import { bulkInsert } from '../../pipeline/sql';
 import { zurichDate } from '../../pipeline/rules/flags';
@@ -38,7 +38,7 @@ export async function buildDemo(db: Connection, options: BuildOptions = {}) {
   if (unknown.length) throw new Error(`Demo profiles name skills that are not in the catalogues: ${unknown.join(', ')}`);
   const graph = new SkillGraph(skills.filter(row => row.kind === 'hard'), implications);
 
-  return db.transaction(async tx => {
+  const report = await db.transaction(async tx => {
     await tx.query('DELETE FROM radar_jobs WHERE source = $1', [DEMO_SOURCE]);
     await tx.query('DELETE FROM radar_companies WHERE source = $1', [DEMO_SOURCE]);
     await tx.query("DELETE FROM radar_pipeline_runs WHERE kind = 'ingest' AND source = $1", [DEMO_SOURCE]);
@@ -75,6 +75,8 @@ export async function buildDemo(db: Connection, options: BuildOptions = {}) {
     await finishRun(tx, run, 'ok', stats);
     return { asOf, ...stats };
   });
+  await refreshStatistics(db);
+  return report;
 }
 
 let ready: Promise<void> | undefined;

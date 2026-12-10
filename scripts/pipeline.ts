@@ -16,7 +16,7 @@
 // embedded database allows one process at a time). Load the reference data first (npm run taxonomy).
 // x28 files stay in vendor-data/x28/, which Git ignores (plan D12).
 
-import { closeDatabase, database } from '../lib/data/db';
+import { closeDatabase, database, refreshStatistics } from '../lib/data/db';
 
 const usage = 'Usage: npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD] | status | map x28 [--no-ai] [--refresh] [--model M]'
   + ' | coverage | review x28 <file> [--min-jobs N]'
@@ -53,6 +53,7 @@ async function main() {
     const db = await database();
     const started = Date.now();
     const { report, warnings } = await ingestX28(db, records, { input: file, asOf });
+    await refreshStatistics(db);
     console.log(JSON.stringify(report, null, 2));
     for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
     if (warnings.length > 30) console.log(`… and ${warnings.length - 30} more warnings (see /quality).`);
@@ -64,6 +65,7 @@ async function main() {
     const db = await database();
     const started = Date.now();
     const { report } = await runX28Mapping(db, { ai, refresh, log: message => console.log(message) });
+    await refreshStatistics(db);
     const { coverage, warnings, ...rest } = report;
     console.log(JSON.stringify(rest, null, 2));
     printCoverage(coverage);
@@ -87,6 +89,7 @@ async function main() {
     const { report } = await runEnrichment(db, {
       ai, apply: !noApply, force, log: message => console.log(message), limit: maxTexts, concurrency: count('--concurrency', concurrency, 1),
     });
+    if (!noApply) await refreshStatistics(db);
     console.log(JSON.stringify(report, null, 2));
     console.log(`x28 enrichment finished in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
   } else if (command === 'models' && !source) {
