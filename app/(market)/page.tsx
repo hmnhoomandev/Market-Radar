@@ -9,9 +9,10 @@ import { AutoSelect } from '../components/controls';
 import { AddFilters, FilterChips, HiddenQuery, REACH_TITLE, SwitchChip } from '../components/filters';
 import { Icon } from '../components/icons';
 import { PageHead } from '../components/page-head';
+import { SaveReport } from '../components/save-report';
 import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
-import { clearHref, explorerHref, filterChips, filterOptions, OVERVIEW_PATH, type Chip, type FilterOptions } from '../../lib/metrics/explorer';
+import { clearHref, explorerHref, filterChips, filterOptions, OVERVIEW_PATH, selectionLabel, type Chip, type FilterOptions } from '../../lib/metrics/explorer';
 import {
   CantonPanel, DemandPanel, EmployersPanel, EntryBarrierPanel, LanguagesPanel, RolesPanel, SkillsPanel, TechnologiesPanel, TrendsPanel,
   type Metrics,
@@ -26,14 +27,17 @@ const linkProps = { scroll: false, prefetch: false } as const;
  */
 export default async function Overview({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const { kind, db } = await currentDataset();
+  const { kind, db, staff } = await currentDataset();
   const loaded = db && await (async () => {
     const filter = await readFilter(db, query);
     return { filter, metrics: await overviewMetrics(db, filter), chips: await filterChips(db, filter), options: await filterOptions(db) };
   })();
+  // Staff can save the view for the team (docs/insights-plan.md I10).
+  const save = staff && db && loaded
+    ? { path: url(OVERVIEW_PATH, filterQuery(loaded.filter)), suggested: `Overview · ${await selectionLabel(db, loaded.filter)}` } : null;
 
   return <>
-    <PageHead title="Swiss IT job market" data />
+    <PageHead title="Swiss IT job market" data>{save && <SaveReport {...save} />}</PageHead>
     {!loaded && <section className="panel"><h2>{kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}</h2>
       <p>{kind === 'demo'
         ? <>The demo data could not be opened on this server. <Link className="text-link" href="/signin">Sign in</Link> to see the real market.</>

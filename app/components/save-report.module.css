@@ -1,0 +1,17 @@
+/* The Save button and its small form, which opens below it. */
+
+.save { position: relative; }
+.pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; width: 330px; display: flex; flex-direction: column; gap: 8px;
+  padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg);
+}
+.pop label { font-weight: 600; font-size: 13px; }
+.pop input { width: 100%; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.list { color: var(--accent); font-weight: 600; font-size: 12.5px; }
+.error { color: var(--down); font-size: 12.5px; }
+.saved { color: var(--real-ink); font-size: 12.5px; }
+
+@media (max-width: 560px) {
+  .pop { left: 0; right: auto; width: min(330px, calc(100vw - 32px)); }
+}

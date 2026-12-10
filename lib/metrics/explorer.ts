@@ -115,6 +115,14 @@ export async function filterChips(db: Connection, filter: Filter, href: (change:
   return chips;
 }
 
+/** The selection in words, as the chips name it, with the switches: "Zürich · open to beginners", or "all IT jobs". */
+export async function selectionLabel(db: Connection, filter: Filter) {
+  const chips = await filterChips(db, filter);
+  const flags = [filter.entry && 'open to beginners', filter.reach && 'for our learners', filter.excludeAgencies && 'direct employers only', filter.excludeStale && 'stale hidden'];
+  const parts = [...chips.map(chip => chip.label), ...flags.filter((flag): flag is string => Boolean(flag))];
+  return parts.length ? parts.join(' · ') : 'all IT jobs';
+}
+
 // Choices for the "+ Canton", "+ Employer", ... selects ------------------------------------------------------
 
 export type Choice = { value: string; label: string };

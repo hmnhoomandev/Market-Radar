@@ -4,14 +4,16 @@ import { staffSession } from '../../lib/auth/session';
 import { radarEnabled } from '../../lib/radar/guard';
 import { AppFrame, type NavGroup } from './sidebar';
 
-/** The pages in the sidebar. The Data group is for signed-in staff only. */
+/** The pages in the sidebar. The Team and Data groups are for signed-in staff only. */
 function navigation(staff: boolean): NavGroup[] {
   const market: NavGroup = { name: 'Market', items: [
     { label: 'Overview', href: '/', icon: 'overview' },
     { label: 'Builder', href: '/builder', icon: 'builder' },
     { label: 'Jobs', href: '/jobs', icon: 'jobs' },
   ] };
-  return staff ? [market, { name: 'Data', items: [{ label: 'Quality', href: '/quality', icon: 'quality' }] }] : [market];
+  if (!staff) return [market];
+  const team: NavGroup = { name: 'Team', items: [{ label: 'Saved reports', href: '/reports', icon: 'bookmark' }] };
+  return [market, team, { name: 'Data', items: [{ label: 'Quality', href: '/quality', icon: 'quality' }] }];
 }
 
 export async function Shell({ children }: { children: ReactNode }) {

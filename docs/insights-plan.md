@@ -70,7 +70,7 @@ Later on 2026-12-10 the user added phase C to the same run: an AI Radar chat in 
 
 | Step | What | Status |
 |---|---|---|
-| B1 | **Saved reports (I10):**<br>• "Save" on the Builder and on the Overview stores the address with a name;<br>• a "Reports" page lists them for staff, with open, rename and delete;<br>• stored in the real database (`db/004_reports.sql`). | |
+| B1 | **Saved reports (I10):**<br>• "Save" on the Builder and on the Overview stores the address with a name, suggested from the question and the filter;<br>• "Saved reports" (`/reports`, in a new Team group of the menu) lists them for staff, with open, rename and delete; the author or an editor may change one;<br>• stored in the real database (`db/004_reports.sql`, `lib/reports.ts`); guests see no Save button.<br>Checked in the browser as staff and guest; the test reports were deleted again. | ✅ |
 | B2 | **Brief for coaches (I12):**<br>• a one-page summary of a selection: new postings, top roles, top technologies, employers that hire beginners, rising skills;<br>• print and "Copy as text". | |
 | B3 | **Context page (I11):**<br>• official statistics and rule changes for staff;<br>• an editor drafts, reviews and publishes; every record needs an official admin.ch reference;<br>• stored in `db/005_context.sql`. | |
 | B4 | **Checks, screenshots, docs;** the hand-over note for Human (changes-from-main.md) updated. | |

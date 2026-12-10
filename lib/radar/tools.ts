@@ -8,7 +8,7 @@ import type { Connection } from '../data/db';
 import { dayLabel, number, percent, periodLabel } from '../format';
 import { MIN_BASE_SHARE } from '../metrics/constants';
 import { BUILDER_PATH, builderQuery, builderTable, builderTrend, dimensionKeys, dimensions, groupFilter, isDimension, pickGroups, type BuilderState, type DimensionKey } from '../metrics/builder';
-import { filterChips, filterHref, OVERVIEW_PATH } from '../metrics/explorer';
+import { filterHref, OVERVIEW_PATH, selectionLabel } from '../metrics/explorer';
 import { educationBuckets, experienceBuckets, hardSkillRowsSql, readFilter, type Filter } from '../metrics/filter';
 import { SNAPSHOT_CAVEAT, trendsMetric, type Source, type TrendRow } from '../metrics/index';
 import { highlightsMetric, insightsMetric, percentChange, pointChange, PROGRAMMING, SQL, technologyLabel } from '../metrics/insights';
@@ -83,13 +83,8 @@ export function toolFilter(filter: Filter): Record<string, unknown> {
   return out;
 }
 
-/** The selection in words, as the chips on a page name it. */
-export async function describeSelection(db: Connection, filter: Filter) {
-  const chips = await filterChips(db, filter);
-  const flags = [filter.entry && 'open to beginners', filter.reach && 'for our learners', filter.excludeAgencies && 'direct employers only', filter.excludeStale && 'stale hidden'];
-  const parts = [...chips.map(chip => chip.label), ...flags.filter((flag): flag is string => Boolean(flag))];
-  return parts.length ? parts.join(' · ') : 'all IT jobs';
-}
+/** The selection in words (shared with saved reports). */
+export const describeSelection = selectionLabel;
 
 // Helpers ----------------------------------------------------------------------------------------------------
 

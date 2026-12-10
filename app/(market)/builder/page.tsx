@@ -7,10 +7,11 @@ import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
 import { readFilter, filterQuery, type Filter } from '../../../lib/metrics/filter';
-import { clearAll, filterChips, filterHref, filterOptions, type Chip, type FilterChange, type FilterOptions } from '../../../lib/metrics/explorer';
+import { clearAll, filterChips, filterHref, filterOptions, selectionLabel, type Chip, type FilterChange, type FilterOptions } from '../../../lib/metrics/explorer';
 import { AddFilters, FilterChips, filterFlags, HiddenQuery } from '../../components/filters';
 import { SourceLine } from '../../components/source-line';
 import { PageHead } from '../../components/page-head';
+import { SaveReport } from '../../components/save-report';
 import { Panel } from '../../components/panel';
 import { Info } from '../../components/info';
 import { Icon, type IconName } from '../../components/icons';
@@ -47,7 +48,7 @@ const viewLabels: Record<BuilderView, { label: string; icon: IconName; needs?: s
 
 export default async function Builder({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const { kind, db } = await currentDataset();
+  const { kind, db, staff } = await currentDataset();
   const state = readBuilderState(query);
   if (!db) return <>
     <Head />
@@ -67,6 +68,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
   const currentQuery = url(BUILDER_PATH, { ...filterQuery(filter), ...builderQuery(state) });
   const exportHref = url(`${BUILDER_PATH}/export`, { ...filterQuery(filter), ...builderQuery(state) });
   const hasData = table ? table.total > 0 : Boolean(trend?.totals.some(count => count > 0));
+  const suggested = staff ? `${title(state)} · ${await selectionLabel(db, filter)}` : '';
 
   return <>
     <Head />
@@ -85,6 +87,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
             <Link className="button quiet" href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show jobs<Icon name="arrow" size={15} className="go" /></Link>
             <a className="button quiet" href={exportHref} download><Icon name="download" size={15} />CSV</a>
             <CopyLink />
+            {staff && <SaveReport path={currentQuery} suggested={suggested} />}
           </>}
           source={<SourceLine source={source} base={table?.total ?? trend?.totals.reduce((sum, n) => sum + n, 0)} extra={sourceExtra(state, table, trend)} />}>
           <Result state={state} filter={filter} table={table} trend={trend} href={href} />
