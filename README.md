@@ -60,6 +60,7 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 | `docs/metrics.md` | Exact definitions of the dashboard metrics |
 | `docs/restructure-plan.md` | The plan behind this branch, its decisions and steps |
 | `docs/redesign-plan.md` | The redesign: review findings, design decisions, steps and the later phases |
+| `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, then Human's features |
 | `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 
 ## Checks and deployment

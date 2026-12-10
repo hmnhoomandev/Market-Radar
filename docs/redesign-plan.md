@@ -54,6 +54,8 @@ Agreed with the user on 2026-12-10, after a UI review and three mockups of the O
 
 ## 4. Later phases (scope agreed at the start of each)
 
+After phase 1 the user asked for more insights first; the order and the steps are now in [insights-plan.md](insights-plan.md): phase A (insights), phase B (Human's features below), phase C (AI Radar), phase D (voice).
+
 **Phase 2: Human's features in the new style.** Candidates, from R8 of the restructure plan:
 - saved reports (a named Builder question, listed for staff);
 - people and policy context from public statistics: BFS wages and employment, SECO job seekers, SEM;
