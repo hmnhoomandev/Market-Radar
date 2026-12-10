@@ -12,10 +12,12 @@ The order agreed with the user:
 
 1. **Phase A:** these improvements.
 2. **Phase B:** Human's parked features.
-3. **Phase C:** the AI Radar chat, discussed with the user first.
+3. **Phase C:** the AI Radar chat.
 4. **Phase D:** voice.
 
 The user asked Claude to write this plan and carry out phases A and B in a row without asking. Decisions marked *Claude* were taken on the user's behalf; the user reviews them afterwards.
+
+Later on 2026-12-10 the user added phase C to the same run: an AI Radar chat in the style of the site, through the OpenRouter API, that answers the main questions from the job statistics, never from invention, and shows charts. Voice through ElevenLabs comes after that (phase D). Claude moved phase C before phase B (I21).
 
 ## 1. Decisions
 
@@ -34,6 +36,14 @@ The user asked Claude to write this plan and carry out phases A and B in a row w
 | I11 | **Context page ("People & policy").** Official statistics and rule changes, each with an official Swiss federal reference (admin.ch). It follows Human's review step: an editor drafts, checks and publishes. It is staff-only, because guests never open the real database (R3). Human's two SEM starter records come back as drafts to check. | Claude |
 | I12 | **Digests become a "Brief"** for coaches: a one-page summary of a selection for the last month, with print and copy. E-mail delivery needs an e-mail provider and a scheduler; it stays parked. | Claude |
 | I13 | **File intake with OCR and transcription stays parked.** It needs the AI-provider decision that Human was asked about (changes-from-main.md, question 3). | Claude |
+| I14 | **AI Radar answers only from the data.** The model gets tools that call the same metric functions as the charts (`lib/metrics`): key figures, counts by any Builder dimension (with an optional split), monthly trends, what to learn and rising skills, and a lookup that turns names ("Zürich", "Python", "data jobs") into ids. The model writes the answer from the tool results. When the data cannot answer, it says so. Posting texts and job titles never go to the model. | user, details Claude |
+| I15 | **Every figure can be checked.** Each tool result the answer uses is shown under it as a small chart or a row of numbers, with its base and source, "Open in Builder" and "Show jobs". | user, details Claude |
+| I16 | **The same data as the page.** Guests get answers from the demo data, staff from the real data; the session decides, as for every page (R3). The panel says which data it used. When the question refers to "this" or "here", the filter of the page the user is on applies. | Claude |
+| I17 | **Model and provider.** OpenRouter with `data_collection: deny` (D4), through the existing client, which gains tool calls. The model is `RADAR_MODEL`, by default `anthropic/claude-haiku-5.5`: fast and cheap, and it handles tool calls. `OPENROUTER_MODEL` stays for enrichment. | Claude |
+| I18 | **Known cost.** A question is at most 600 characters. The model sees the last 8 messages and makes at most 6 tool rounds. Every visitor gets 20 questions an hour, and the whole app gets 300 a day (`RADAR_HOURLY_LIMIT`, `RADAR_DAILY_LIMIT`). The counters live in memory, so they reset when the server restarts. Each answer logs its tokens and cost, never the question. | Claude |
+| I19 | **The panel.** An "AI Radar" button on every page opens a panel on the right (full screen on phones). The conversation stays while the user moves between pages. Four example questions get the user started, and answers come in the language of the question. The button appears only when `OPENROUTER_API_KEY` is set (V8). | user, details Claude |
+| I20 | **Answers stream progress.** The server sends what it is looking at ("Counting by canton…"), then the figures, then the answer, so the user is not left waiting in silence. | Claude |
+| I21 | **Phase C before phase B.** The user wants to try AI Radar; Human's features are smaller and do not depend on it. | Claude |
 
 ## 2. Phase A: improvements (steps run in a row)
 
@@ -47,7 +57,16 @@ The user asked Claude to write this plan and carry out phases A and B in a row w
 | A6 | **Insights for the team:**<br>• four more quick questions on the Builder: the skill profile of each role, where the jobs for our learners are (map), how open each role is to beginners, and which programming languages each role asks for;<br>• links on the cards: "Compare" opens programming languages by beginner status in the Builder, "All changes" jumps to the trends panel, and "All" lists the employers that hire beginners;<br>• "Share of column" in the Builder now counts all jobs in the column, also those without a value of the compared dimension. It is the same base as on the cards, so SQL shows 27 % in both places. | ✅ |
 | A7 | **Checks and screenshots** as guest and as staff, on desktop and phone; the docs updated. | |
 
-## 3. Phase B: Human's features (steps run in a row)
+## 3. Phase C: AI Radar (steps run in a row, before phase B)
+
+| Step | What | Status |
+|---|---|---|
+| C1 | **This part of the plan** (I14–I21). | ✅ |
+| C2 | **The engine:**<br>• tool calls in the OpenRouter client;<br>• the tools over `lib/metrics`: find values, key figures, counts with an optional split, trend, what to learn;<br>• the loop of model and tools, the limits (I18), and the route `app/api/radar/route.ts`, which streams progress, figures and the answer;<br>• tests with a fake model: tools, filter checks, limits, no posting text in any request. | |
+| C3 | **The panel (I19):**<br>• the button and the panel on every page;<br>• messages, figures with "Open in Builder" and "Show jobs", example questions;<br>• the filter of the current page;<br>• desktop and phone. | |
+| C4 | **Checks with the real model:** a few questions as guest and as staff; screenshots; docs (architecture, README, demo, `.env.example`). | |
+
+## 4. Phase B: Human's features (steps run in a row)
 
 | Step | What | Status |
 |---|---|---|
@@ -67,10 +86,9 @@ The user asked Claude to write this plan and carry out phases A and B in a row w
 - the demo data stays generated;
 - AI calls only go through OpenRouter, with `data_collection: deny`.
 
-## 4. Later
+## 5. Later
 
-- **Phase C: AI Radar**, as in redesign-plan.md §4, discussed with the user before the build.
-- **Phase D: voice** through ElevenLabs.
+- **Phase D: voice** through ElevenLabs, inside the AI Radar panel (redesign-plan.md §4, phase 4).
 - Parked:
   - e-mail delivery of the brief;
   - file intake (I13);

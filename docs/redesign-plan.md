@@ -73,7 +73,7 @@ Claude proposes saved reports first, then public statistics.
 - a limit per session keeps the cost known;
 - answers come in the language of the question.
 
-The details are agreed with the user before the build.
+The details were agreed with the user on 2026-12-10; the decisions and steps are in [insights-plan.md](insights-plan.md), phase C (I14–I21).
 
 **Phase 4: voice:**
 - ElevenLabs speech-to-text for questions and text-to-speech for answers, inside the AI Radar panel;
