@@ -14,8 +14,34 @@ import s from './radar.module.css';
 /** At most this many pages are kept loaded. */
 const KEEP = 5;
 
-/** Marks the panel and the rows in a framed page, and scrolls the frame to them (not the AI Radar page). */
-function light(frame: HTMLIFrameElement | null | undefined, target: string, rows: string[]) {
+/**
+ * Scrolls inside a framed page until the elements are fully in view: first any scrolling box around them, then the
+ * page itself. Only the frame moves, never the AI Radar page.
+ */
+function reveal(window: Window, elements: Element[]) {
+  for (const element of elements) {
+    for (let box = element.parentElement; box && box !== window.document.body; box = box.parentElement) {
+      const style = window.getComputedStyle(box);
+      const [outer, inner] = [box.getBoundingClientRect(), element.getBoundingClientRect()];
+      if (/auto|scroll/.test(style.overflowY) && box.scrollHeight > box.clientHeight && (inner.top < outer.top || inner.bottom > outer.bottom)) {
+        box.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
+      }
+      if (/auto|scroll/.test(style.overflowX) && box.scrollWidth > box.clientWidth && (inner.left < outer.left || inner.right > outer.right)) {
+        box.scrollLeft += inner.left - outer.left - 8;
+      }
+    }
+  }
+  const boxes = elements.map(element => element.getBoundingClientRect());
+  const top = Math.min(...boxes.map(box => box.top));
+  const bottom = Math.max(...boxes.map(box => box.bottom));
+  if (top >= 12 && bottom <= window.innerHeight - 12) return;
+  // In the middle of the frame; rows too far apart to fit together start near its top.
+  const space = Math.max(16, (window.innerHeight - (bottom - top)) / 2);
+  window.scrollTo({ top: Math.max(0, top + window.scrollY - space), behavior: 'smooth' });
+}
+
+/** Marks the panel and the rows in a framed page, and scrolls to the rows, or with `arrive` to the panel. */
+function light(frame: HTMLIFrameElement | null | undefined, target: string, rows: string[], arrive: boolean) {
   const document = frame?.contentDocument;
   const window = frame?.contentWindow;
   if (!document?.body || !window) return;
@@ -30,12 +56,18 @@ function light(frame: HTMLIFrameElement | null | undefined, target: string, rows
     .filter(element => wanted.has((element.getAttribute('data-radar-row') ?? '').toLocaleLowerCase()));
   // The rows in the panel, or anywhere on the page when the panel has none of them (the Builder's table below it).
   const lit = wanted.size ? (spot && named(spot).length ? named(spot) : named(document)) : [];
-  for (const element of lit) element.setAttribute('data-radar-lit', '');
-  const focus = lit.find(element => element.getClientRects().length) ?? spot;
-  if (!focus) return;
-  const box = focus.getBoundingClientRect();
-  const fits = box.top >= 12 && box.bottom <= window.innerHeight - 12;
-  if (focus === spot || !fits) window.scrollTo({ top: Math.max(0, box.top + window.scrollY - (focus === spot ? 16 : window.innerHeight / 3)), behavior: 'smooth' });
+  for (const element of lit) {
+    element.setAttribute('data-radar-lit', '');
+    // A row behind "Show all" is opened, so that it can be seen.
+    const list = element.getAttribute('data-extra') === 'true' ? element.closest('.expandable[data-expanded="false"]') : null;
+    // The button keeps its words right; the attribute shows the row at once, before the page has drawn again.
+    list?.querySelector<HTMLButtonElement>('button.more')?.click();
+    list?.setAttribute('data-expanded', 'true');
+  }
+  const visible = lit.filter(element => element.getClientRects().length);
+  if (visible.length) reveal(window, visible);
+  // A new page or panel is shown from its top; between two named rows the page stays where it is.
+  else if (arrive && spot) window.scrollTo({ top: Math.max(0, spot.getBoundingClientRect().top + window.scrollY - 16), behavior: 'smooth' });
 }
 
 export function Stage({ view, rows, preload }: { view: TourView; rows: string[]; preload: string[] }) {
@@ -45,15 +77,19 @@ export function Stage({ view, rows, preload }: { view: TourView; rows: string[];
   const ready = loaded.includes(view.href);
   // The rows as one value, so the frame is marked again only when they change, not on every render.
   const lit = rows.join('\n');
+  /** The view the stage last scrolled to, so that its panel is scrolled to once. */
+  const arrived = useRef('');
 
   // The view or its rows changed: mark them in the frame that shows it (once it has loaded).
   useEffect(() => {
     if (!ready) return;
     const frame = frames.current.get(view.href);
     const list = lit ? lit.split('\n') : [];
-    light(frame, view.target, list);
+    const place = `${view.href} ${view.target}`;
+    const arrive = arrived.current !== place;
+    light(frame, view.target, list, arrive);
     // A page may still be drawing (fonts, the map): mark again a moment later.
-    const again = window.setTimeout(() => light(frame, view.target, list), 400);
+    const again = window.setTimeout(() => { light(frame, view.target, list, arrive); arrived.current = place; }, 400);
     return () => window.clearTimeout(again);
   }, [ready, view.href, view.target, lit]);
 

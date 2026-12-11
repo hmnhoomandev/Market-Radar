@@ -420,7 +420,7 @@ test('Tour and Grains answer with a checked script: one retry, then plain text',
   const script = shown.events.find(event => event.type === 'script');
   assert.deepEqual(script, { type: 'script', steps: [
     { say: `There are **${jobs}** IT jobs in the demo data.`, figure: 'figure-1', cues: [{ word: 'IT jobs', row: 'IT jobs' }] },
-    { say: 'Many of them are open to beginners.', figure: 'figure-1', cues: [{ word: 'beginners', row: null }] },
+    { say: 'Many of them are open to beginners.', figure: 'figure-1', cues: [{ word: 'beginners', row: null }, { word: 'Open to beginners', row: 'Open to beginners' }] },
   ] });
   assert.deepEqual(shown.events.slice(-2), [
     { type: 'answer', text: `There are **${jobs}** IT jobs in the demo data.\nMany of them are open to beginners.` },

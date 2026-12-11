@@ -93,7 +93,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const [sample, setSample] = useState<string | null>(null);
   /** The answer whose figures the Chat stage shows; null is the latest one. */
   const [chartsOf, setChartsOf] = useState<number | null>(null);
-  /** What the Tour's stage shows; it stays after the answer ends. */
+  /** What the Tour's stage shows; the page stays after the answer ends. */
   const [frame, setFrame] = useState<TourFrame | null>(null);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -195,6 +195,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     }
     setPlaying(null);
     setSpoken(null);
+    // Nothing stays lit once the speaking is over (docs/radar-refine-plan.md F6); the page stays.
+    setFrame(current => (current?.rows.length ? { ...current, rows: [] } : current));
   }
   /**
    * Plays an answer: its audio, or without audio its estimated word times (E8). The word being said is highlighted,

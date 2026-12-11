@@ -42,7 +42,7 @@ test('a script passes when its numbers, figures and words are right; slips are l
   assert.ok(checked.ok);
   assert.deepEqual(checked.steps, [
     { say: 'Больше всего вакансий в **Цюрихе**: 274, это 30 %.', figure: 'figure-1', cues: [{ word: 'Цюрихе', row: 'Zürich' }] },
-    { say: 'Затем идёт Берн: 120.', figure: 'figure-1', cues: [{ word: 'Берн', row: 'Bern' }, { word: '120', row: null }] },
+    { say: 'Затем идёт Берн: 120.', figure: 'figure-1', cues: [{ word: 'Берн', row: 'Bern' }, { word: '120', row: null }, { word: 'идёт', row: null }] },
     { say: 'Это демо-данные.', figure: 'figure-1', cues: [] },
   ]);
   assert.deepEqual(checked.dropped, ['step 1: cue "Женеве" is not in its sentence']);
@@ -68,6 +68,18 @@ test('what the model left out is filled in: the figure stays, the rows it names 
     'no figure named: the first of the answer; cues in the order they are said');
   const none = checkScript({ steps: [{ say: 'Nothing to show.' }] }, { ...context, figures: [] });
   assert.ok(none.ok && none.steps[0].figure === null);
+});
+
+test('a row the sentence speaks of by its number gets a cue, when the number belongs to one row only', () => {
+  const checked = checkScript({ steps: [
+    { say: 'В Цюрихе 274 вакансии, в Берне 13 %.', figure: 'figure-1' },
+    { say: 'Всего 30 вакансий и 13 вакансий.', figure: 'figure-1' },
+  ] }, context);
+  assert.ok(checked.ok);
+  assert.deepEqual(checked.steps.map(step => step.cues), [
+    [{ word: '274', row: 'Zürich' }, { word: '13 %', row: 'Bern' }],
+    [],
+  ], 'a count without a percent sign is not a share');
 });
 
 test('a script fails on what would show something false, and says what to fix', () => {

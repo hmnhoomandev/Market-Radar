@@ -4,7 +4,7 @@
 // of the answer. No server imports: the page imports the types.
 
 import type { ToolDefinition } from '../ai/openrouter';
-import { strayLetters, ungroundedNumbers } from './check';
+import { numbersIn, strayLetters, ungroundedNumbers } from './check';
 import type { Figure } from './types';
 
 /** A cue: when `word` is spoken, the row of the step's figure with the label `row` lights up (or only the word). */
@@ -12,7 +12,7 @@ export type ScriptCue = { word: string; row: string | null };
 /** One step of a shown answer: one sentence, said while the figure `figure` (an id of this answer's figures) is shown. */
 export type ScriptStep = { say: string; figure: string | null; cues: ScriptCue[] };
 
-export const SCRIPT_LIMITS = { steps: 6, say: 320, cues: 2, followUps: 3, followUp: 140 } as const;
+export const SCRIPT_LIMITS = { steps: 6, say: 320, cues: 4, followUps: 3, followUp: 140 } as const;
 
 export const presentTool: ToolDefinition = {
   name: 'present',
@@ -30,7 +30,7 @@ export const presentTool: ToolDefinition = {
             figure: { type: 'string', description: 'The id of the figure whose numbers this step says, from that tool result\'s "figure" (such as "figure-1"). Every step that says a number needs one.' },
             cues: {
               type: 'array', maxItems: SCRIPT_LIMITS.cues,
-              description: 'Up to 2 highlights: the groups the sentence names (a canton, a skill, an employer). When the word is spoken, its row of the figure lights up.',
+              description: 'Up to 4 highlights, one for every group the sentence names (a canton, a skill, an employer). While the word is spoken, its row of the figure lights up.',
               items: {
                 type: 'object',
                 properties: {
@@ -73,6 +73,21 @@ export function rowLabels(figure: Figure): string[] {
   }
 }
 
+/**
+ * The numbers of a sentence that belong to exactly one row of a figure: a percentage to its share, another number
+ * to its count or change. Small whole numbers are words ("two skills"), so they point at nothing.
+ */
+function numberCues(figure: Figure, say: string): { word: string; row: string }[] {
+  if (figure.kind !== 'bars' && figure.kind !== 'numbers') return [];
+  return numbersIn(say).filter(number => number.percent || number.value > 12).flatMap(number => {
+    const near = (value: number) => Math.abs(number.value - value) <= (number.decimals ? 0.05 : 0.5);
+    const rows = figure.kind === 'bars'
+      ? figure.rows.filter(row => (number.percent ? row.share !== null && near(row.share * 100) : near(Math.abs(row.value))))
+      : figure.numbers.filter(item => numbersIn(item.value).some(value => value.percent === number.percent && near(value.value)));
+    return rows.length === 1 ? [{ word: number.text, row: rows[0].label }] : [];
+  });
+}
+
 /** Follow-up questions: short, distinct, at most three. */
 export function cleanFollowUps(values: unknown): string[] {
   const out: string[] = [];
@@ -112,9 +127,10 @@ export type ScriptCheck =
  * not exist, an empty or overlong sentence, words in another writing system. Smaller slips are dropped and listed:
  * a cue word that is not in its sentence, a row that is not in the figure, steps beyond the sixth.
  * What the model left out is filled in, so the stage always has something to show: a step without a figure keeps
- * the one before (the first steps take the first one named, or the answer's first figure), and a step without cues
- * gets one for each row label of its figure that stands in the sentence as it is ("Zürich", "Python"; not a table's
- * columns such as "yes" and "no", and no label under 3 letters).
+ * the one before (the first steps take the first one named, or the answer's first figure). Rows the sentence speaks
+ * of without a cue get one: a row label that stands in it as it is ("Zürich", "Python"; not a table's columns such
+ * as "yes" and "no", and no label under 3 letters), or a number that belongs to one row only ("Цюрихе" is not the
+ * label "Zürich", but its 26% is).
  */
 export function checkScript(raw: unknown, context: ScriptContext): ScriptCheck {
   const list = isRecord(raw) && Array.isArray(raw.steps) ? raw.steps : null;
@@ -154,12 +170,18 @@ export function checkScript(raw: unknown, context: ScriptContext): ScriptCheck {
     step.figure ??= shown;
     shown = step.figure;
     const figure = step.figure ? figures.get(step.figure) : undefined;
-    if (figure && !step.cues.length) {
-      const rows = figure.kind === 'table' ? figure.rows.map(row => row.label) : rowLabels(figure);
-      step.cues = rows.filter(label => label.length >= 3 && wordIn(label, step.say))
-        .sort((a, b) => folded(step.say).indexOf(folded(a)) - folded(step.say).indexOf(folded(b)))
-        .slice(0, SCRIPT_LIMITS.cues).map(label => ({ word: label, row: label }));
-    }
+    if (!figure) continue;
+    const cued = new Set(step.cues.map(cue => cue.row));
+    const add = (word: string, row: string) => {
+      if (cued.has(row) || step.cues.filter(cue => cue.row).length >= SCRIPT_LIMITS.cues || step.cues.some(cue => folded(cue.word) === folded(word))) return;
+      cued.add(row);
+      step.cues.push({ word, row });
+    };
+    const rows = figure.kind === 'table' ? figure.rows.map(row => row.label) : rowLabels(figure);
+    rows.filter(label => label.length >= 3 && wordIn(label, step.say))
+      .sort((a, b) => folded(step.say).indexOf(folded(a)) - folded(step.say).indexOf(folded(b)))
+      .forEach(label => add(label, label));
+    numberCues(figure, step.say).forEach(cue => add(cue.word, cue.row));
   }
   return { ok: true, steps, followUps: cleanFollowUps(isRecord(raw) ? raw.follow_ups : null), dropped };
 }

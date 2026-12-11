@@ -56,6 +56,15 @@ test('each step shows its figure\'s page, and each cue lights its row from its w
   assert.equal(frameAt([], 3), null);
 });
 
+test('a lit row gives way to the next named one; rows named together stay lit together', () => {
+  const steps: ScriptStep[] = [{
+    say: 'Zürich and Genève lead, while far behind them in the whole list comes Bern.', figure: 'figure-1',
+    cues: [{ word: 'Zürich', row: 'Zürich' }, { word: 'Genève', row: 'Genève' }, { word: 'Bern', row: 'Bern' }],
+  }];
+  assert.deepEqual(tourFrames(scriptText(steps), steps, [cantons]).map(frame => frame.rows),
+    [[], ['Zürich'], ['Zürich', 'Genève'], ['Bern']]);
+});
+
 test('an answer without a script shows its first figure with a page; without figures, nothing', () => {
   const frames = tourFrames('There are **900** IT jobs.', null, [{ ...cantons, view: undefined }, key]);
   assert.deepEqual(frames, [{ word: 0, step: 0, view: { href: '/?entry=1', target: 'key-figures', title: 'Key figures' }, rows: [] }]);
