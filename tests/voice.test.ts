@@ -1,13 +1,14 @@
 // AI Radar's voice (docs/radar-plan.md E3, E8, E9): what is spoken, how word timings map back to the text, the
 // guests' daily voice budget, and the ElevenLabs client against a fake ElevenLabs. No real calls.
 
+import { dictation, realtimeUrl, toPcm16, type DictationSocket } from '../lib/voice/realtime';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRadarRequest, VoiceBudget } from '../lib/radar/guard';
 import { parseRich, speechPlan, wordTimes } from '../lib/radar/speech';
 import { spokenAnswer } from '../lib/radar/voice';
-import { DEFAULT_SPEECH_MODEL, DEFAULT_VOICE, speak, transcribe, TRANSCRIBE_MODEL, VoiceError } from '../lib/voice/elevenlabs';
+import { DEFAULT_SPEECH_MODEL, DEFAULT_VOICE, realtimeToken, speak, VoiceError } from '../lib/voice/elevenlabs';
 import { VOICES, voiceByKey, voiceSample } from '../lib/voice/voices';
 
 const ANSWER = [
@@ -146,11 +147,62 @@ test('the ElevenLabs client sends the key, voice and model, and checks what come
   await assert.rejects(speak('x', { apiKey: 'k', fetch: async () => { throw new TypeError('fetch failed'); } }), /could not reach ElevenLabs/);
   await assert.rejects(speak('x', { apiKey: '', fetch: reply({}) }), /not set up/);
 
-  const text = await transcribe(new Blob([new Uint8Array(2000)], { type: 'audio/webm;codecs=opus' }), { apiKey: 'test-key-not-real', fetch: reply({ text: ' Welche Jobs gibt es in Bern? ' }) });
-  assert.equal(text, 'Welche Jobs gibt es in Bern?');
-  assert.match(url, /\/v1\/speech-to-text$/);
-  const form = init?.body as FormData;
-  assert.equal(form.get('model_id'), TRANSCRIBE_MODEL);
-  assert.equal((form.get('file') as File).name, 'question.webm');
-  await assert.rejects(transcribe(new Blob([]), { apiKey: 'k', fetch: reply({ text: 'x' }) }), /empty or too long/);
+  assert.equal(await realtimeToken(35, { apiKey: 'test-key-not-real', fetch: reply({ token: 'one-use' }) }), 'one-use');
+  assert.match(url, /\/v1\/single-use-token\/realtime_scribe\?max_session_duration_seconds=35$/);
+  assert.equal(init?.method, 'POST');
+  assert.equal(new Headers(init?.headers).get('xi-api-key'), 'test-key-not-real');
+  await assert.rejects(realtimeToken(35, { apiKey: 'k', fetch: reply({}) }), /no token/);
+});
+
+test('the browser connects with the single-use token and sends 16 kHz 16-bit sound', () => {
+  assert.match(realtimeUrl('a b'), /^wss:.*model_id=scribe_v3_live&audio_format=pcm_16000&commit_strategy=manual&token=a%20b$/);
+  const pcm = toPcm16(new Float32Array(4800).fill(0.5), 48_000);
+  assert.equal(pcm.length, 1600 * 2, 'three samples of 48 kHz become one of 16 kHz');
+  assert.equal(new DataView(pcm.buffer).getInt16(0, true), 16384);
+  assert.equal(new DataView(toPcm16(new Float32Array([2, -2]), 16_000).buffer).getInt16(2, true), -32767, 'too loud is cut off');
+});
+
+function fake() {
+  const sent: { audio_base_64: string; commit: boolean }[] = [];
+  const heard: string[] = [], ended: string[] = [];
+  let closed = false;
+  const socket: DictationSocket = { send: data => sent.push(JSON.parse(data)), close: () => { closed = true; }, onmessage: null, onclose: null };
+  const link = dictation(socket, { onText: text => heard.push(text), onDone: text => ended.push(`done: ${text}`), onError: () => ended.push('error') });
+  const server = (message_type: string, text?: string) => socket.onmessage?.({ data: JSON.stringify({ message_type, text }) });
+  return { link, socket, server, sent, heard, ended, closed: () => closed };
+}
+
+test('dictation sends the sound once the session starts, shows the text as it comes and ends with the committed words', () => {
+  const { link, server, sent, heard, ended, closed } = fake();
+  link.audio(new Uint8Array(3200 * 2 + 10));
+  assert.equal(sent.length, 0, 'nothing before the session has started');
+  server('session_started');
+  assert.deepEqual(sent.map(item => [item.commit, atob(item.audio_base_64).length]), [[false, 3200], [false, 3200]]);
+  server('partial_transcript', 'Which skills');
+  server('partial_transcript', 'Which skills do');
+  link.finish();
+  assert.deepEqual([sent.at(-1)?.commit, atob(sent.at(-1)!.audio_base_64).length], [true, 10]);
+  assert.deepEqual(ended, [], 'the last words are still on their way');
+  server('committed_transcript', ' Which skills do beginners need? ');
+  assert.deepEqual(heard, ['Which skills', 'Which skills do', 'Which skills do beginners need?']);
+  assert.deepEqual(ended, ['done: Which skills do beginners need?']);
+  assert.ok(closed());
+  link.audio(new Uint8Array(6400));
+  assert.equal(sent.length, 3, 'nothing is sent after the end');
+});
+
+test('dictation keeps what it heard when the session fails, and says so when it heard nothing', () => {
+  const broken = fake();
+  broken.server('session_started');
+  broken.server('quota_exceeded');
+  assert.deepEqual(broken.ended, ['error']);
+  const cut = fake();
+  cut.server('session_started');
+  cut.server('partial_transcript', 'Jobs in Bern');
+  cut.socket.onclose?.();
+  assert.deepEqual(cut.ended, ['done: Jobs in Bern']);
+  const dropped = fake();
+  dropped.link.cancel();
+  dropped.server('partial_transcript', 'late');
+  assert.deepEqual([dropped.ended, dropped.heard, dropped.closed()], [[], [], true]);
 });

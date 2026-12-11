@@ -60,7 +60,7 @@ export type RadarRequest = { question: string; history: RadarTurn[]; page: strin
 /** I18: the size of a question, how much of the conversation the model sees, and the rounds of tool calls. */
 export const RADAR_LIMITS = { question: 600, history: 8, turn: 4000, page: 2000, rounds: 6, figures: 4 } as const;
 export const RADAR_PATH = '/api/radar';
-export const TRANSCRIBE_PATH = '/api/radar/transcribe';
+export const TOKEN_PATH = '/api/radar/transcribe/token';
 /** A spoken question is at most this long (E9). */
 export const RECORDING_SECONDS = 30;
 /** AI Radar's own page (docs/radar-plan.md E1). */

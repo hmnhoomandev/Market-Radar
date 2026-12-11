@@ -38,7 +38,7 @@ On 2026-12-11 the user tried AI Radar from `feature/ai-radar` (steps 1–9 of [r
 | 2 | Layout, text-only chat, figures on the stage, less clutter (F3, F4, F10, F11). | ✅ |
 | 3 | Whole numbers (F5), with tests. | ✅ |
 | 4 | Tour highlights and scrolling (F6, F7), with tests. | ✅ |
-| 5 | Live dictation (F1, F2), with a fake ElevenLabs in tests and a short real check in Russian, German and English. The realtime docs publish no language list, so the check decides the model. | |
+| 5 | Live dictation (F1, F2), with a fake ElevenLabs in tests and a short real check in Russian, German and English. The realtime docs publish no language list, so the check decides the model.<br>*Claude:* checked with three spoken test sentences: `scribe_v3_live` showed its first words after 0.5 to 0.9 s and got all three right; `scribe_v2_realtime` took 2.3 s. So `scribe_v3_live`. | ✅ |
 | 6 | Grains: horizontal bars and the canton map (F8, F9), with the count test extended. | |
 | 7 | A few real Haiku questions in the three modes, desktop and phone; docs updated. | |
 

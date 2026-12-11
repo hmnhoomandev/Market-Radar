@@ -1,14 +1,11 @@
-// ElevenLabs for AI Radar's voice (docs/radar-plan.md E3, E8, E9): speech-to-text for spoken questions (Scribe v3)
-// and text-to-speech with character timings for spoken answers. Ported from HackPowercoder's lib/elevenlabs.ts.
+// ElevenLabs for AI Radar's voice (docs/radar-plan.md E3, E8, E9): tokens for the browser's live speech-to-text
+// (lib/voice/realtime.ts) and text-to-speech with character timings for spoken answers. Ported from HackPowercoder's lib/elevenlabs.ts.
 // The key stays on the server (ELEVENLABS_API_KEY, in .env.local only) and is never logged.
 
 const BASE_URL = 'https://api.elevenlabs.io/v1';
 /** "George", a premade voice: warm and calm, and clear in Russian, German and English. ELEVENLABS_VOICE_ID overrides it. */
 export const DEFAULT_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
 export const DEFAULT_SPEECH_MODEL = 'eleven_v4_turbo';
-export const TRANSCRIBE_MODEL = 'scribe_v3';
-/** A spoken question is at most 30 s; webm/opus is about 4 KB a second, so 2 MB leaves plenty of room. */
-export const MAX_RECORDING_BYTES = 2 * 1024 * 1024;
 const MAX_AUDIO_BASE64 = 12 * 1024 * 1024;
 
 export const voiceEnabled = () => Boolean(process.env.ELEVENLABS_API_KEY?.trim());
@@ -68,14 +65,12 @@ export async function speak(text: string, options: Options & { voice?: string } 
   return { audio: body.audio_base64, alignment: alignment as Alignment };
 }
 
-/** The text of a spoken question. */
-export async function transcribe(audio: Blob, options: Options = {}): Promise<string> {
-  if (!audio.size || audio.size > MAX_RECORDING_BYTES) throw new VoiceError('the recording is empty or too long', null);
-  const form = new FormData();
-  const type = audio.type.toLowerCase();
-  form.append('file', audio, `question.${type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : type.includes('wav') ? 'wav' : 'webm'}`);
-  form.append('model_id', TRANSCRIBE_MODEL);
-  form.append('tag_audio_events', 'false');
-  const body = await call('/speech-to-text', { method: 'POST', body: form }, options) as { text?: unknown };
-  return typeof body.text === 'string' ? body.text.trim() : '';
+/**
+ * A single-use token for one live dictation session of the browser (lib/voice/realtime.ts), which ElevenLabs closes
+ * after `seconds`.
+ */
+export async function realtimeToken(seconds: number, options: Options = {}): Promise<string> {
+  const body = await call(`/single-use-token/realtime_scribe?max_session_duration_seconds=${seconds}`, { method: 'POST' }, options) as { token?: unknown };
+  if (typeof body.token !== 'string' || !body.token) throw new VoiceError('no token in the answer', 200);
+  return body.token;
 }
