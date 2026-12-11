@@ -1,6 +1,7 @@
 // The number check of AI Radar's answers (docs/radar-plan.md E15): which numbers an answer has, which of them the
 // tool results back, the answer's language, and stray letters from another writing system.
 
+import { spokenNumber } from '../lib/radar/tools';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { groundsOf, languageOf, numbersIn, strayLetters, uncheckedNote, ungroundedNumbers } from '../lib/radar/check';
@@ -31,4 +32,8 @@ test('the language of an answer, stray letters and the note', () => {
   assert.deepEqual(strayLetters('東京 has 5 jobs', 'Jobs in 東京?'), [], 'letters the question uses are fine');
   assert.match(uncheckedNote('В Цюрихе 999 вакансий.', ['999']), /^Проверка: число 999 не найдено в данных/);
   assert.match(uncheckedNote('There are 999 jobs and 88% of them.', ['999', '88%']), /^Check: the numbers 999, 88% could not be found/);
+});
+
+test('shares and changes are said as whole numbers; only below 1 a decimal stays', () => {
+  assert.deepEqual([25.9, 7.2, 1.04, 0.96, 0.64, 0, -3.5, -0.42].map(spokenNumber), [26, 7, 1, 1, 0.6, 0, -3, -0.4]);
 });

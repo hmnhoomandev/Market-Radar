@@ -52,7 +52,7 @@ export function FigureCard({ figure, onFollow }: { figure: Figure; onFollow: () 
 function Bars({ figure, onFollow }: { figure: Extract<Figure, { kind: 'bars' }>; onFollow: () => void }) {
   const max = Math.max(...figure.rows.map(row => Math.abs(row.value)), 1e-9);
   const value = (row: (typeof figure.rows)[number]) => figure.unit === 'points'
-    ? `${row.value > 0 ? '+' : row.value < 0 ? '−' : ''}${Math.abs(row.value).toFixed(1)} pp`
+    ? `${row.value > 0 ? '+' : row.value < 0 ? '−' : ''}${Math.abs(row.value)} pp`
     : figure.unit === 'share' ? percent(row.share, 10) : number(row.value);
   return <ol className={s.bars}>
     {figure.rows.map(row => {

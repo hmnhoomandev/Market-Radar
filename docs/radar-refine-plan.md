@@ -36,7 +36,7 @@ On 2026-12-11 the user tried AI Radar from `feature/ai-radar` (steps 1–9 of [r
 |---|---|---|
 | 1 | This plan and a mockup. | ✅ |
 | 2 | Layout, text-only chat, figures on the stage, less clutter (F3, F4, F10, F11). | ✅ |
-| 3 | Whole numbers (F5), with tests. | |
+| 3 | Whole numbers (F5), with tests. | ✅ |
 | 4 | Tour highlights and scrolling (F6, F7), with tests. | |
 | 5 | Live dictation (F1, F2), with a fake ElevenLabs in tests and a short real check in Russian, German and English. The realtime docs publish no language list, so the check decides the model. | |
 | 6 | Grains: horizontal bars and the canton map (F8, F9), with the count test extended. | |

@@ -89,10 +89,15 @@ export const describeSelection = selectionLabel;
 
 // Helpers ----------------------------------------------------------------------------------------------------
 
-/** A share in percent with one decimal, or null when the base is too small to give one (metrics §1.5). */
-const pct = (count: number, base: number) => (base >= MIN_BASE_SHARE ? Math.round((count / base) * 1000) / 10 : null);
+/**
+ * A percentage or a change in points as it is said (docs/radar-refine-plan.md F5): a whole number, because decimals are
+ * hard to follow by ear; only below 1 it keeps one decimal, so that 0.6 does not become 1 or nothing.
+ */
+export const spokenNumber = (value: number) => (Math.abs(value) >= 1 ? Math.round(value) : Math.round(value * 10) / 10);
+/** A share in percent, or null when the base is too small to give one (metrics §1.5). */
+const pct = (count: number, base: number) => (base >= MIN_BASE_SHARE ? spokenNumber((count / base) * 100) : null);
 const share = (count: number, base: number) => (base > 0 ? count / base : null);
-const points = (change: number | null) => (change === null ? null : Math.round(change * 1000) / 10);
+const points = (change: number | null) => (change === null ? null : spokenNumber(change * 100));
 
 async function readToolFilter(db: Connection, input: unknown) {
   const filter = await readFilter(db, toolQuery(input));
@@ -412,7 +417,7 @@ async function risingAndFalling(context: ToolContext, args: Record<string, unkno
     },
     figures: skills.length ? [{
       kind: 'bars', title: `Skills rising and falling, ${compared}`, note: note(context, selection, n0 + n1), unit: 'points', more: 0,
-      rows: skills.map(row => ({ label: row.label, value: Math.round(row.change * 1000) / 10, share: row.p1, href: null })),
+      rows: skills.map(row => ({ label: row.label, value: spokenNumber(row.change * 100), share: row.p1, href: null })),
       links: [{ label: 'Open the Overview', href: filterHref(OVERVIEW_PATH, filter) + '#trends' }],
       view: { href: filterHref(OVERVIEW_PATH, filter), target: 'trends' },
       grains: grainsHref(filter, 'compare'),
