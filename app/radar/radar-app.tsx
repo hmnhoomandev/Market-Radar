@@ -44,6 +44,23 @@ type Stored = { data: string; messages: Message[] };
 type Speech = { audio: string | null; words: [number, number][] };
 
 const STORE = 'market-radar-chat';
+/** The voice of the latest answers is kept in the tab as well, so that "Show again" has its sound after the page is left or reloaded. */
+const VOICE_STORE = 'market-radar-chat-voice';
+const VOICE_KEPT = 4;
+type StoredVoice = { data: string; list: [number, Speech][] };
+const readVoices = (data: string): [number, Speech][] => {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(VOICE_STORE) ?? 'null') as StoredVoice | null;
+    return stored?.data === data && Array.isArray(stored.list) ? stored.list : [];
+  } catch { return []; }
+};
+function rememberVoice(data: string, id: number, speech: Speech) {
+  const list = [...readVoices(data).filter(([other]) => other !== id), [id, speech] as [number, Speech]].slice(-VOICE_KEPT);
+  // Too big for the tab's storage: keep fewer of the older ones.
+  for (let keep = list.length; keep > 0; keep--) {
+    try { sessionStorage.setItem(VOICE_STORE, JSON.stringify({ data, list: list.slice(-keep) } satisfies StoredVoice)); return; } catch { /* try fewer */ }
+  }
+}
 const SETTINGS = 'market-radar-settings';
 const MODES: { key: Mode; label: string; hint: string }[] = [
   { key: 'tour', label: 'Tour', hint: 'Leads you through the site and highlights what it talks about' },
@@ -119,8 +136,10 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     try {
       const stored = JSON.parse(sessionStorage.getItem(STORE) ?? 'null') as Stored | null;
       if (stored?.data === data && Array.isArray(stored.messages)) {
+        const voices = new Map(readVoices(data));
+        for (const [id, speech] of voices) speeches.current.set(id, speech);
         const kept = stored.messages.filter(message => !message.status).map(message => ({
-          ...message, draft: '', voice: null, note: null, script: message.script ?? null, frames: message.frames ?? [], followUps: message.followUps ?? [],
+          ...message, draft: '', voice: voices.has(message.id) ? 'ready' as const : null, note: null, script: message.script ?? null, frames: message.frames ?? [], followUps: message.followUps ?? [],
         }));
         setMessages(kept);
         nextId.current = Math.max(0, ...kept.map(message => message.id)) + 1;
@@ -338,6 +357,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
           } else if (event.type === 'speech') {
             if (event.audio) {
               speeches.current.set(answer.id, { audio: event.audio, words: event.words });
+              rememberVoice(data, answer.id, { audio: event.audio, words: event.words });
               update(answer.id, message => ({ ...message, voice: 'ready' }));
               void play(answer.id, frames);
             } else {
@@ -438,7 +458,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     }
   };
   const stop = () => { abort.current?.abort(); stopVoice(); };
-  const restart = () => { abort.current?.abort(); session.current?.cancel(); setDictated(false); setDraft(''); stopVoice(); speeches.current.clear(); setMessages([]); setBusy(false); setNotice(null); setFrame(null); setChartsOf(null); input.current?.focus(); };
+  const restart = () => { abort.current?.abort(); session.current?.cancel(); setDictated(false); setDraft(''); stopVoice(); speeches.current.clear(); try { sessionStorage.removeItem(VOICE_STORE); } catch { /* storage off */ } setMessages([]); setBusy(false); setNotice(null); setFrame(null); setChartsOf(null); input.current?.focus(); };
   const selection = Boolean(here && useHere);
   const tell = () => {
     const language = navigator.language.slice(0, 2).toLowerCase();
@@ -515,8 +535,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
             {message.status && <p className={s.status}><i aria-hidden="true" />{message.status}</p>}
             {(message.text || shownDraft(message.draft)) && <RichText text={message.text || shownDraft(message.draft)} mark={mark(message)} />}
             {message.voice === 'waiting' && <p className={s.status}><i aria-hidden="true" />Preparing the voice…</p>}
-            {message.voice === 'ready' && <button type="button" className={s.listen} onClick={() => (playing === message.id ? stopVoice() : void play(message.id))}
-              aria-pressed={playing === message.id}><Icon name={playing === message.id ? 'stop' : 'speaker'} size={14} />{playing === message.id ? 'Stop' : 'Listen'}</button>}
+            {message.voice === 'ready' && <button type="button" className={s.listen} onClick={() => (playing === message.id ? stopVoice() : void play(message.id, message.frames))}
+              aria-pressed={playing === message.id}><Icon name={playing === message.id ? 'stop' : 'speaker'} size={14} />{playing === message.id ? 'Stop' : message.frames.length && settings.mode !== 'chat' ? 'Show again' : 'Listen'}</button>}
             {settings.mode !== 'chat' && message.frames.length > 0 && message.voice !== 'ready' && message.voice !== 'waiting' && <button type="button" className={s.listen}
               onClick={() => (playing === message.id ? stopVoice() : playSilently(message))} aria-pressed={playing === message.id}>
               <Icon name={playing === message.id ? 'stop' : 'play'} size={14} />{playing === message.id ? 'Stop' : 'Show again'}</button>}
