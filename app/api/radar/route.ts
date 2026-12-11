@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   if (verdict === 'hour') return refuse(429, 'You have asked many questions in the last hour. Please try again later.');
   if (verdict === 'day') return refuse(429, 'AI Radar has answered all the questions it can take from guests today. Please try again tomorrow.');
 
-  const client = openRouterClient({ model: radarModel(), timeoutMs: 60_000, retries: 1 });
+  const client = openRouterClient({ model: radarModel(), timeoutMs: 60_000, retries: 1, onRetry: reason => console.warn(`[radar] model asked again: ${reason}`) });
   const encoder = new TextEncoder();
   // A stopped answer (a new question, Stop, or a closed page) is not spoken: no credits go to an answer nobody hears.
   let stopped = false;
@@ -46,14 +46,17 @@ export async function POST(request: Request) {
         if (event.type === 'answer') answer = event.text;
         if (!stopped) controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'));
       };
+      const asked = Date.now();
+      const seconds = () => `${((Date.now() - asked) / 1000).toFixed(1)} s`;
       try {
         const done = await askRadar({ db, kind: dataset.kind, client, request: question, emit });
         console.info(`[radar] ${dataset.kind} data · ${done.model} · ${done.rounds} rounds · ${done.calls} tool calls · `
-          + `${done.usage.input_tokens}+${done.usage.output_tokens} tokens · $${done.usage.cost_usd.toFixed(4)}`);
+          + `${done.usage.input_tokens}+${done.usage.output_tokens} tokens · $${done.usage.cost_usd.toFixed(4)} · ${seconds()}`);
         if (question.voice && voiceEnabled() && answer && !stopped) {
           const budget = voiceBudget(), limit = voiceDailyCharacters();
           const voice = voiceByKey(question.speaker)?.id;
           emit(await spokenAnswer(answer, { speak: text => speak(text, { voice }), allow: characters => staff || budget.take(characters, limit) }));
+          console.info(`[radar] voice ready after ${seconds()}`);
         }
       } catch (error) {
         console.error('[radar] no answer:', error instanceof Error ? error.message : error);

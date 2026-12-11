@@ -38,7 +38,11 @@ export type OpenRouterOptions = {
   model?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** A streamed request that sends nothing for this long is given up, long before timeoutMs. */
+  stallMs?: number;
   retries?: number;
+  /** Told why a request is sent again. */
+  onRetry?: (reason: string) => void;
   /** Waits between retries; tests pass a no-op. */
   sleep?: (ms: number) => Promise<void>;
 };
@@ -61,6 +65,7 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
   const model = options.model ?? configuredModel();
   const fetcher = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 90_000;
+  const stallMs = options.stallMs ?? 25_000;
   const retries = options.retries ?? 3;
   const sleep = options.sleep ?? ((ms: number) => new Promise(resolve => setTimeout(resolve, ms)));
   const usage = emptyUsage();
@@ -123,7 +128,16 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
   async function postStream(payload: Record<string, unknown>, onText: (delta: string) => void, started: { text: boolean }): Promise<{ body: Body; usage: Usage }> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // OpenRouter's keep-alive comments do not count: only data shows that the model is still answering.
+    let stalled = false;
+    let silence: ReturnType<typeof setTimeout> | undefined;
+    const heard = () => {
+      clearTimeout(silence);
+      silence = setTimeout(() => { stalled = true; controller.abort(); }, stallMs);
+    };
+    const gaveUp = () => stalled ? `nothing received for ${stallMs / 1000} s` : `no answer within ${timeoutMs / 1000} s`;
     try {
+      heard();
       const response = await send({ ...payload, stream: true }, controller);
       if (!response.body) throw new OpenRouterError('the answer has no body', response.status, true);
       type Chunk = Body & { choices?: { delta?: { content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
@@ -140,6 +154,7 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
         for (const line of lines) {
           // Comments (": OPENROUTER PROCESSING") keep the connection alive; "[DONE]" ends the stream.
           if (!line.startsWith('data:')) continue;
+          heard();
           const data = line.slice(5).trim();
           if (!data || data === '[DONE]') continue;
           let chunk: Chunk & { error?: { message?: string } };
@@ -167,11 +182,13 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
       addUsage(usage, part);
       return { body, usage: part };
     } catch (error) {
-      if (error instanceof OpenRouterError) throw error;
-      const timedOut = (error as Error).name === 'AbortError';
+      // A stall before the response arrives comes from `send` as a timeout: say what it was.
+      if (error instanceof OpenRouterError && !stalled) throw error;
+      const timedOut = stalled || (error as Error).name === 'AbortError';
       // Once text has been shown, a retry would show it twice: the caller decides what to do.
-      throw new OpenRouterError(timedOut ? `no answer within ${timeoutMs / 1000} s` : `stream failed: ${(error as Error).message}`, null, !started.text);
+      throw new OpenRouterError(timedOut ? gaveUp() : `stream failed: ${(error as Error).message}`, null, !started.text);
     } finally {
+      clearTimeout(silence);
       clearTimeout(timer);
     }
   }
@@ -218,6 +235,7 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
       } catch (error) {
         const retryable = error instanceof OpenRouterError && error.retryable;
         if (!retryable || attempt >= retries) throw error;
+        options.onRetry?.((error as OpenRouterError).message);
         await sleep(1000 * 2 ** attempt);
         attempt++;
       }

@@ -171,6 +171,27 @@ test('a stream that breaks after its first text is not retried, so no text is sh
   assert.equal(calls, 1);
 });
 
+test('a stream that falls silent is given up and asked again', async () => {
+  const reasons: string[] = [];
+  let calls = 0;
+  const client = openRouterClient({
+    apiKey: 'test-key-not-real', model: 'fake/model', sleep: async () => undefined, stallMs: 20, onRetry: reason => reasons.push(reason),
+    fetch: async (_url, init) => {
+      if (calls++) return eventStream([{ choices: [{ delta: { content: 'Here' } }] }]);
+      // Only a keep-alive comment, then nothing until the request is aborted.
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(': OPENROUTER PROCESSING\n\n'));
+          init!.signal!.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')));
+        },
+      }));
+    },
+  });
+  const reply = await client.converse({ messages: [{ role: 'user', content: 'Where?' }], tools: [], onText: () => undefined });
+  assert.equal(reply.text, 'Here');
+  assert.deepEqual(reasons, ['nothing received for 0.02 s']);
+});
+
 test('AI Radar answers from the tools on the demo data', async context => {
   const directory = await mkdtemp(join(tmpdir(), 'market-radar-radar-'));
   context.after(async () => {
