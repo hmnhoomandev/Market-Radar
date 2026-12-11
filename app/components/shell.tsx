@@ -18,7 +18,7 @@ function navigation(radar: boolean): NavGroup[] {
     { label: 'Saved reports', href: '/reports', icon: 'bookmark' },
     { label: 'People & policy', href: '/policy', icon: 'people' },
   ] };
-  return [market, team, { name: 'Data', items: [{ label: 'Quality', href: '/quality', icon: 'quality' }] }];
+  return [market, team, { name: 'Data', items: [{ label: 'Sources & quality', href: '/quality', icon: 'quality' }] }];
 }
 
 export async function Shell({ children }: { children: ReactNode }) {

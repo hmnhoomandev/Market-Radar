@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { closeDatabase, database } from '../lib/data/db';
 import { companyKey, matchKnown, REPOST_DAYS, sameCompany, shingles, textSimilarity, urlKey, type GateJob, type KnownJob } from '../lib/pipeline/intake';
 import { ingestX28, previewX28 } from '../lib/pipeline/load';
+import { sourcesOverview } from '../lib/pipeline/sources';
 import { classifyTitle, readTitleRules, titleRules } from '../lib/pipeline/rules/it-titles';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
 
@@ -190,4 +191,23 @@ test('a load over another source: known, not IT, linked, to check and new; short
   const after = await counts();
   assert.deepEqual({ ...after, radar_pipeline_runs: 0 }, { ...before, radar_pipeline_runs: 0 });
   assert.equal(after.radar_pipeline_runs, before.radar_pipeline_runs + 1);
+
+  // The sources page reads the same data: one row per source, the loads, the last funnel and what needs a look.
+  const overview = await sourcesOverview(db);
+  assert.deepEqual(overview.sources.map(row => [row.source, row.jobs, row.counted, row.linked, row.not_it, row.to_check]), [['techmap', 2, 2, 0, 0, 0], ['x28', 3, 3, 3, 1, 1]]);
+  const [techmap, x28] = overview.sources;
+  assert.deepEqual([techmap.from, techmap.to, x28.from, x28.to], ['2026-11-10', '2026-11-19', '2026-11-20', '2027-02-08']);
+  assert.deepEqual([techmap.complete?.canton, techmap.complete?.text, techmap.complete?.workload], [1, 1, 0]);
+  assert.equal(techmap.last_load, null, 'a source that was never loaded by a run has no last load');
+  assert.equal(x28.last_load?.known, 7);
+  assert.deepEqual(overview.totals, { jobs: 5, counted: 5, sources: 2, in_several: 2, to_check: 1, not_it: 1 });
+  assert.deepEqual(overview.loads.map(load => [load.source, load.records, load.new_jobs, load.known, load.linked, load.not_it]), [['x28', 8, 0, 7, 0, 0], ['x28', 8, 3, 0, 3, 1]]);
+  assert.deepEqual(overview.last?.funnel, second.report.intake);
+  assert.equal(overview.last?.read_by_ai, 0);
+  assert.deepEqual(overview.to_check.map(item => [item.title, item.twin_source, item.twin_title, item.reason]), [['Senior Software Architect', 'techmap', 'Backend Developer', 'same company, same text, another title']]);
+  assert.deepEqual(overview.not_it.map(item => [item.title, item.reason]), [['Pflegefachfrau 80-100%', 'title: pflege']]);
+  // A person's decision takes a record off the list.
+  await db.query("UPDATE radar_job_links SET resolution = 'different' WHERE external_id = '2005'");
+  const resolved = await sourcesOverview(db);
+  assert.deepEqual([resolved.to_check.length, resolved.totals.to_check], [0, 0]);
 });
