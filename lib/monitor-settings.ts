@@ -1,7 +1,8 @@
 import type { Connection } from './data/db';
+import type { EmailSection } from './metrics/pulse-message';
 import type { Frequency } from './metrics/pulse-calendar';
 
-export type PulseSettings = { frequencies: Frequency[]; recipients: string[]; paused: boolean };
+export type PulseSettings = { frequencies: Frequency[]; recipients: string[]; paused: boolean; sections?: EmailSection[] };
 export type PolicyRules = { include: string[]; exclude: string[]; priority: string[] };
 
 export const defaultPolicy: PolicyRules = { include: [], exclude: [], priority: [] };

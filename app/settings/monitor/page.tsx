@@ -4,6 +4,7 @@ import { isEditor } from '../../../lib/auth/session';
 import { database } from '../../../lib/data/db';
 import { defaultPolicy, defaultPulse, monitorSettings } from '../../../lib/monitor-settings';
 import { reportFrequencies } from '../../../lib/metrics/pulse-calendar';
+import { defaultEmailSections, emailSections } from '../../../lib/metrics/pulse-message';
 import { testTransport } from '../../../lib/pulse-delivery';
 import { one, type Query } from '../../../lib/query';
 import { PageHead } from '../../components/page-head';
@@ -18,7 +19,7 @@ const messages: Record<string, string> = {
   rules: 'Selection rules saved.',
   sent: 'The email service accepted the test message.',
   failed: 'The test could not be delivered. Check the email service and try again.',
-  invalid: 'Choose a frequency and enter up to 30 valid addresses.',
+  invalid: 'Choose at least one frequency and content section, and enter up to 30 valid addresses.',
   'invalid-test': 'Choose a frequency, enter an address and configure a test email transport.',
   'not-approved': 'Use the approved test address in the server configuration.',
   recent: 'This edition was submitted for this address in the last minute.',
@@ -35,18 +36,25 @@ export default async function MonitorSettings({ searchParams }: { searchParams: 
   const status = messages[one(await searchParams, 'status')];
   const transport = testTransport();
   return <main id="content" className={s.page}>
-    <PageHead title="Market Pulse & policy settings" />
+    <PageHead title="Market Pulse & policy settings"><Link href="/brief?demoEmail=1#email-preview" className="button quiet">Preview email in Market Pulse</Link></PageHead>
     {status && <p role="status" className="notice">{status}</p>}
     <div className={s.grid}>
-      <Panel title="Delivery schedule">
+      <Panel title="Recipients & delivery schedule" id="recipients">
         <form action={savePulse} className={s.form}>
+          <label>Approved recipients<textarea name="recipients" rows={5} defaultValue={schedule.recipients.join('\n')} placeholder="One email address per line" /></label>
+          <small>One address per line. These recipients receive scheduled reports.</small>
           <fieldset><legend>Report frequency</legend>
             {reportFrequencies.map(frequency => <label className={s.choice} key={frequency}>
               <input type="checkbox" name="frequency" value={frequency} defaultChecked={schedule.frequencies.includes(frequency)} />
               <span><strong>{frequency[0].toUpperCase() + frequency.slice(1)}</strong><small>{explanations[frequency]}</small></span>
             </label>)}
           </fieldset>
-          <label>Approved recipients<textarea name="recipients" rows={3} defaultValue={schedule.recipients.join('\n')} placeholder="One email address per line" /></label>
+          <fieldset><legend>Email content</legend>
+            {defaultEmailSections.map(section => <label key={section} className={s.choice}>
+              <input type="checkbox" name="section" value={section} defaultChecked={(schedule.sections ?? defaultEmailSections).includes(section)} />
+              {emailSections[section]}
+            </label>)}
+          </fieldset>
           <label className={s.choice}><input type="checkbox" name="enabled" defaultChecked={!schedule.paused} /> Enable the scheduled sends</label>
           <p>The scheduler uses Zürich time. Each selected edition can send independently.</p>
           <button>Save schedule</button>

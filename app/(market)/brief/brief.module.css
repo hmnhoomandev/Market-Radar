@@ -239,3 +239,9 @@
 }
 .email summary { cursor: pointer; font-weight: 650; }
 .email pre { margin-bottom: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.5; }
+
+.emailControls { display: grid; gap: .65rem; margin: .7rem 0; }
+.emailControls fieldset { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; border: 1px solid var(--line); padding: .7rem; border-radius: var(--radius); }
+.emailControls label { font-size: .88rem; }
+.emailControls button { justify-self: start; }
+.emailFrame { width: 100%; min-height: 500px; border: 1px solid var(--line); border-radius: var(--radius); background: #eff3ef; }

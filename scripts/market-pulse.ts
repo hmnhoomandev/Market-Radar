@@ -5,11 +5,12 @@ import { ensureDemo } from '../lib/sources/demo';
 import { reportDue, reportWindow, swissDay, isFrequency, type Frequency } from '../lib/metrics/pulse-calendar';
 import { defaultPulse, emailPattern, monitorSettings } from '../lib/monitor-settings';
 import { emptyFilter, readFilter } from '../lib/metrics/filter';
-import { pulseMessage } from '../lib/metrics/pulse-message';
+import { briefMetric } from '../lib/metrics/brief';
+import { pulseMessage, type EmailSection } from '../lib/metrics/pulse-message';
 import { pulseMetric } from '../lib/metrics/pulse';
 import { policyHighlights } from '../lib/policy/news';
 
-type Payload = { from: string; to: string[]; subject: string; text: string };
+type Payload = { from: string; to: string[]; subject: string; text: string; html?: string };
 type Receipt = { id: string; created: number; accepted: boolean; payload: Payload | null };
 
 const env = process.env;
@@ -17,7 +18,7 @@ const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 const preview = process.argv.includes('--preview');
 const test = process.argv.includes('--test');
 
-async function report(edition: Frequency, real: boolean, base: URL, day: string) {
+async function report(edition: Frequency, real: boolean, base: URL, day: string, sections?: EmailSection[]) {
   const db = real ? await database() : await demoDatabase();
   if (!real) await ensureDemo(db);
   const query = Object.fromEntries(new URLSearchParams(env.PULSE_FILTERS || ''));
@@ -29,7 +30,8 @@ async function report(edition: Frequency, real: boolean, base: URL, day: string)
   const headlines = policyHighlights(days, 3, undefined, end);
   const detail = new URL('/brief', base);
   detail.search = new URLSearchParams({ ...query, edition, asOf: day }).toString();
-  return pulseMessage({ real, pulse, headlines, href: detail.href });
+  const coaching = !sections || sections.includes('coaching') ? await briefMetric(db, filter) : undefined;
+  return pulseMessage({ real, pulse, headlines, coaching, sections, href: detail.href });
 }
 
 async function sendQueued(pool: Pool, receipt: Receipt, apiKey: string) {
@@ -82,7 +84,7 @@ async function main() {
   }
   if (base.protocol !== 'https:' || base.username || base.password) throw new Error('Expected a public or staff HTTPS report address.');
   if (preview) {
-    console.log(await report(testEdition, real, base, day));
+    console.log((await report(testEdition, real, base, day)).text);
     return;
   }
   const to = [...new Set(test ? [env.PULSE_TEST_RECIPIENT ?? ''] : stored?.recipients ??
@@ -102,11 +104,11 @@ async function main() {
     )`);
     const failures: unknown[] = [];
     for (const edition of editions) {
-      const build = await report(edition, real, base, day);
+      const build = await report(edition, real, base, day, stored?.sections);
       for (const address of to) {
         try {
           const id = hash([real ? 'staff' : 'demo', test ? `test-${env.GITHUB_RUN_ID || day}` : 'scheduled', edition, day, address].join('/'));
-          const payload: Payload = { from, to: [address], subject: `${test ? '[Test] ' : ''}Market Pulse · ${edition} · ${day}`, text: build };
+          const payload: Payload = { from, to: [address], subject: `${test ? '[Test] ' : ''}Market Pulse · ${edition} · ${day}`, ...build };
           await pool.query('INSERT INTO market_pulse_deliveries(id, created, payload) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [id, Date.now(), payload]);
           const { rows: [receipt] } = await pool.query<Receipt>('SELECT id, created, accepted, payload FROM market_pulse_deliveries WHERE id = $1', [id]);
           await sendQueued(pool, receipt, env.RESEND_API_KEY);

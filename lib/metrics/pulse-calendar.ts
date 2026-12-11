@@ -31,3 +31,9 @@ export function reportDue(frequency: Frequency, day: string) {
 export function isFrequency(raw: string): raw is Frequency {
   return reportFrequencies.some(frequency => frequency === raw);
 }
+
+export function readReportDay(value: string, today = swissDay()) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= shiftDay(today, -365)
+    && value <= today && Number.isFinite(Date.parse(value))
+    && new Date(value).toISOString().slice(0, 10) === value ? value : today;
+}
