@@ -19,7 +19,7 @@ On 2026-12-11 the user tried AI Radar from `feature/ai-radar` (steps 1–9 of [r
 | # | Decision | By |
 |---|---|---|
 | F1 | **Live dictation.** Scribe realtime over a WebSocket from the browser. The server mints a single-use token (`/api/radar/transcribe/token`; guest limit, session closed after 30 s), so the key stays on the server. The text appears in the input as it is recognised; moving bars beside the microphone show that it listens. The old record-and-upload route goes away. | user, details Claude |
-| F2 | **The dictated text stays in the input** until the user sends it, so a wrong word can be fixed first. | Claude, to confirm |
+| F2 | **The dictated text stays in the input** until the user sends it, so a wrong word can be fixed first. | Claude, agreed by the user |
 | F3 | **Layout:** stage on the left, chat on the right, in all three modes; on a phone the stage stays on top. | user |
 | F4 | **The chat holds text, Listen and follow-up buttons only.** In Chat mode the stage shows the answer's figures, larger, with their links; they appear as soon as the data is read, before the text. | user, details Claude |
 | F5 | **Whole numbers.** Tool results round shares and changes to whole numbers from 1 upwards; below 1, and for ratios ("1.4 times"), one decimal stays. Rounding in the data, not only in the prompt, keeps the number check exact. | user, details Claude |
@@ -28,14 +28,14 @@ On 2026-12-11 the user tried AI Radar from `feature/ai-radar` (steps 1–9 of [r
 | F8 | **Grains as horizontal bars** for groups, skills, languages, employers, what to learn and rising/falling: each bar is built of grains. Where a job has several values it has a grain in each bar, and the stage says so. | user, details Claude |
 | F9 | **Grains on the map fill the shape of each canton.** Months stay as columns; one cloud stays for the opening and the key figures. | user, details Claude |
 | F10 | **Less clutter:** no disclaimer under the input; placeholder "Type your question here"; below it "Or press the microphone and ask by voice." The note that ElevenLabs processes and keeps the voice moves to the microphone's tooltip and the settings. A warning about a number that failed the check stays. | user, details Claude |
-| F11 | **"Demo data" as a badge on the stage** instead of a sentence in every spoken answer to a guest. | Claude, to confirm |
+| F11 | **No "this is demo data" sentence in every answer to a guest:** the page header's "Demo data" badge says it. | Claude, agreed by the user |
 
 ## 3. Steps (each ends with the checks and a local commit)
 
 | Step | What | Status |
 |---|---|---|
 | 1 | This plan and a mockup. | ✅ |
-| 2 | Layout, text-only chat, figures on the stage, less clutter (F3, F4, F10, F11). | |
+| 2 | Layout, text-only chat, figures on the stage, less clutter (F3, F4, F10, F11). | ✅ |
 | 3 | Whole numbers (F5), with tests. | |
 | 4 | Tour highlights and scrolling (F6, F7), with tests. | |
 | 5 | Live dictation (F1, F2), with a fake ElevenLabs in tests and a short real check in Russian, German and English. The realtime docs publish no language list, so the check decides the model. | |

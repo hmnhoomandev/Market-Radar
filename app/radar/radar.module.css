@@ -1,11 +1,10 @@
-/* The AI Radar page (docs/radar-plan.md E5): the chat on the left, the stage on the right; in Chat mode the chat alone,
-   centred. The chat fills the window's height, and only its messages scroll. */
+/* The AI Radar page (docs/radar-refine-plan.md F3): the stage on the left, the chat on the right, in every mode. The
+   chat fills the window's height, and only its messages scroll. */
 
 .layout {
-  display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 18px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 18px;
   height: calc(100vh - 150px); min-height: 480px;
 }
-.layout[data-mode='chat'] { grid-template-columns: minmax(0, 780px); justify-content: center; }
 
 .chat {
   display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius);
@@ -168,6 +167,15 @@ a.bar:hover { background: var(--hover); }
 @keyframes listening { from { box-shadow: 0 0 0 0 rgba(180, 35, 24, .35); } to { box-shadow: 0 0 0 6px rgba(180, 35, 24, 0); } }
 @media (prefers-reduced-motion: reduce) { .inputRow .mic[data-on], .status i { animation: none; } }
 
+/* The Chat stage (F4): the answer's figures, larger than in a message. */
+.figureStage { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: var(--paper); }
+.figureStage .figure { max-width: 760px; width: 100%; margin: 0 auto; padding: 16px 18px 12px; flex: none; }
+.figureStage figcaption b { font-size: 15px; }
+.figureStage .bar { grid-template-columns: minmax(0, 1fr) minmax(80px, 1.4fr) 64px 40px; padding: 6px; font-size: 13.5px; }
+.figureStage .track { height: 12px; }
+.figureStage .numbers dd { font-size: 24px; }
+.stageEmpty { margin: auto; color: var(--faint); font-size: 13px; }
+
 /* The stage (E5, E11): in Tour a page of the site in a frame, under a bar with its name. */
 .stage {
   display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius);
@@ -208,14 +216,15 @@ a.bar:hover { background: var(--hover); }
 @media (max-width: 900px) {
   /* On a phone the stage goes on top and the chat below it (E5). */
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100vh - 140px); }
-  .layout[data-mode='chat'] { grid-template-rows: minmax(0, 1fr); }
-  .stage { order: -1; height: 42vh; min-height: 260px; }
-  /* In Tour and Grains the page scrolls: the stage on top, then the chat at a usable height. */
-  .layout[data-mode='tour'], .layout[data-mode='grains'] { height: auto; grid-template-rows: auto auto; }
-  .layout[data-mode='tour'] .chat, .layout[data-mode='grains'] .chat { height: min(80vh, 680px); }
+  .stage { height: 42vh; min-height: 260px; }
+  /* The page scrolls: the stage on top, then the chat at a usable height. */
+  .layout { height: auto; grid-template-rows: auto auto; }
+  .chat { height: min(80vh, 680px); }
+  /* In Chat the stage appears once there is something to show. */
+  .stage[data-empty] { display: none; }
   .stageNote { display: none; }
 }
 @media (max-width: 560px) {
-  .bar { grid-template-columns: minmax(0, 1fr) 64px 54px 32px; }
+  .bar, .figureStage .bar { grid-template-columns: minmax(0, 1fr) 64px 54px 32px; }
   .messages { padding: 14px; }
 }

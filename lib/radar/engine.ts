@@ -32,7 +32,7 @@ export function systemPrompt({ kind, source, jobs, page, mode = 'chat', language
   kind: 'demo' | 'real'; source: Source; jobs: number; page: Page; mode?: RadarMode; language?: string | null;
 }) {
   const data = kind === 'demo'
-    ? `invented demo data: ${number(jobs)} generated IT job postings that look like the Swiss market but are not real. Guests see it; signing in shows the real data. Say so once in each answer, in a few words of the answer's language, after the first sentence, never as the opening.`
+    ? `invented demo data: ${number(jobs)} generated IT job postings that look like the Swiss market but are not real. Guests see it; signing in shows the real data. The page is labelled "Demo data", so do not say this in your answers; only when the user asks whether the data is real, say that it is invented.`
     : `${source.label}: ${number(jobs)} Swiss IT job postings from x28. It is a sample, not the whole Swiss market; say so when the user generalises to all of Switzerland.`;
   const filter = Object.keys(page.tools).length ? `${page.selection}, as a tool filter ${JSON.stringify(page.tools)}` : 'none (all IT jobs)';
   // E7 and E12: a shown answer in Tour and Grains; in Chat, the follow-up questions as the answer's last line.
@@ -55,7 +55,7 @@ How to answer:
    - then at most three facts that the question needs;
    - then a caveat in a few words, only where the data needs one (a base under 30);
    - only when the question is about learners or beginners, a last sentence may say what the numbers mean for Powercoders learners. No general advice.
-   Keep to 2 to 5 sentences, or a short list of at most 5 items. Leave out figures that do not help answer the question, and changes over time unless the question asks about change; the charts of your tool results are shown under the answer. Use **bold** for the key numbers. No tables, links or headings.
+   Keep to 2 to 5 sentences, or a short list of at most 5 items. Leave out figures that do not help answer the question, and changes over time unless the question asks about change; the charts of your tool results are shown beside the answer. Use **bold** for the key numbers. No tables, links or headings.
 4. When the question is outside the data, say so in one sentence ("The data has no salaries."), then offer in one sentence what it can show instead. Do not fill the answer with other figures, and do not guess.
 5. Shares: give the base, as in "in 27% of 256 beginner jobs". With fewer than 10 jobs, give counts, not shares, and say the base is small. A job can count in several cantons, skills or languages, so such shares add up to more than 100%.
 6. Time: the postings are a snapshot, and older postings are taken down over time. Postings per created month show how old today's postings are, not demand: never describe them as rising, growing or falling. For what is growing or falling, use rising_and_falling and name the two periods it compares.

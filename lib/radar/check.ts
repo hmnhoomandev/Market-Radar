@@ -68,9 +68,9 @@ export function languageOf(text: string): 'ru' | 'de' | 'en' | 'other' {
 export function uncheckedNote(answer: string, numbers: string[]) {
   const list = numbers.slice(0, 4).join(', ');
   switch (languageOf(answer)) {
-    case 'ru': return `Проверка: ${numbers.length > 1 ? 'числа' : 'число'} ${list} ${numbers.length > 1 ? 'не найдены' : 'не найдено'} в данных. Сверьте с графиками ниже.`;
-    case 'de': return `Prüfung: ${numbers.length > 1 ? 'Die Zahlen' : 'Die Zahl'} ${list} ${numbers.length > 1 ? 'wurden' : 'wurde'} in den Daten nicht gefunden. Bitte mit den Grafiken unten vergleichen.`;
-    default: return `Check: ${numbers.length > 1 ? 'the numbers' : 'the number'} ${list} could not be found in the data. Compare with the charts below.`;
+    case 'ru': return `Проверка: ${numbers.length > 1 ? 'числа' : 'число'} ${list} ${numbers.length > 1 ? 'не найдены' : 'не найдено'} в данных. Сверьте с графиками.`;
+    case 'de': return `Prüfung: ${numbers.length > 1 ? 'Die Zahlen' : 'Die Zahl'} ${list} ${numbers.length > 1 ? 'wurden' : 'wurde'} in den Daten nicht gefunden. Bitte mit den Grafiken vergleichen.`;
+    default: return `Check: ${numbers.length > 1 ? 'the numbers' : 'the number'} ${list} could not be found in the data. Compare with the charts.`;
   }
 }
 

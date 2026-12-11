@@ -1,8 +1,9 @@
 'use client';
 
-// The AI Radar page (docs/radar-plan.md E1–E6, E8, E9, E11, E12, E14): the chat with its mode menu and settings.
-// Answers stream in as the model writes them, with the figures they were built from, and are spoken with the word
-// being said highlighted. In Tour the stage beside the chat shows the site's own pages while the answer is spoken. Questions can be typed or spoken (push to talk). The conversation lasts for the browser session
+// The AI Radar page (docs/radar-plan.md E1–E6, E8, E9, E11, E12, E14; docs/radar-refine-plan.md F3, F4, F10): the
+// chat on the right, with its mode menu and settings, and the stage on the left. Answers stream in as text and are
+// spoken with the word being said highlighted; the chat holds text only. In Chat the stage shows the figures the
+// answer was built from. In Tour it shows the site's own pages while the answer is spoken. Questions can be typed or spoken (push to talk). The conversation lasts for the browser session
 // (sessionStorage) and starts again when the data changes (sign-in or sign-out); the mode and the settings are kept
 // in localStorage, with the voice picked from lib/voice/voices.ts (each has a short sample to hear first). Audio stays
 // in memory only.
@@ -14,7 +15,8 @@ import { estimatedTimes, frameAt, tourFrames, type TourFrame, type TourView } fr
 import { RADAR_LIMITS, RADAR_PATH, RECORDING_SECONDS, TRANSCRIBE_PATH, type Figure, type RadarEvent } from '../../lib/radar/types';
 import { VOICES, voiceByKey, voiceSample } from '../../lib/voice/voices';
 import { Icon } from '../components/icons';
-import { FigureCard, RichText } from './figures';
+import { FigureStage } from './figure-stage';
+import { RichText } from './figures';
 import { pageGrains } from '../../lib/radar/grains';
 import { GrainStage } from './grain-stage';
 import { Stage } from './stage';
@@ -43,7 +45,7 @@ const SETTINGS = 'market-radar-settings';
 const MODES: { key: Mode; label: string; hint: string }[] = [
   { key: 'tour', label: 'Tour', hint: 'Leads you through the site and highlights what it talks about' },
   { key: 'grains', label: 'Grains', hint: 'Tells the answer as a story; each grain is one job' },
-  { key: 'chat', label: 'Chat', hint: 'Text answers with small charts' },
+  { key: 'chat', label: 'Chat', hint: 'Text answers, with their charts beside them' },
 ];
 /** The modes that work in this version; the others are shown as coming. */
 const READY = new Set<Mode>(['chat', 'tour', 'grains']);
@@ -89,6 +91,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const [transcribing, setTranscribing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [sample, setSample] = useState<string | null>(null);
+  /** The answer whose figures the Chat stage shows; null is the latest one. */
+  const [chartsOf, setChartsOf] = useState<number | null>(null);
   /** What the Tour's stage shows; it stays after the answer ends. */
   const [frame, setFrame] = useState<TourFrame | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -282,6 +286,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     const answer: Message = { ...blank, id: nextId.current++, role: 'assistant', text: '', figures: [], status: 'Reading the question…' };
     setMessages(current => [...current, asked, answer]);
     setDraft('');
+    setChartsOf(null);
     setBusy(true);
     const controller = new AbortController();
     abort.current = controller;
@@ -403,14 +408,13 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(draft); }
   };
   const stop = () => { abort.current?.abort(); stopVoice(); };
-  const restart = () => { abort.current?.abort(); stopVoice(); speeches.current.clear(); setMessages([]); setBusy(false); setNotice(null); setFrame(null); input.current?.focus(); };
+  const restart = () => { abort.current?.abort(); stopVoice(); speeches.current.clear(); setMessages([]); setBusy(false); setNotice(null); setFrame(null); setChartsOf(null); input.current?.focus(); };
   const selection = Boolean(here && useHere);
   const tell = () => {
     const language = navigator.language.slice(0, 2).toLowerCase();
     const [about, market] = TELL[language] ?? TELL.en;
     void ask(selection ? about : market);
   };
-  const noop = () => {};
   const mark = (message: Message): [number, number] | null => {
     if (!settings.highlight || spoken?.id !== message.id || spoken.word < 0) return null;
     const word = speechPlan(message.text).words[spoken.word];
@@ -425,7 +429,15 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const homeGrains = pageGrains(home.href);
   const grainPreload = [...new Set((latest?.frames ?? []).flatMap(item => (item.view?.grains ? [item.view.grains] : [])))];
 
+  // The Chat stage: the figures of the picked answer, or of the latest one.
+  const lastAnswer = messages.findLast(message => message.role === 'assistant');
+  const charted = messages.find(message => message.id === chartsOf) ?? lastAnswer;
+
   return <div className={s.layout} data-mode={settings.mode}>
+    {settings.mode === 'chat' && <FigureStage figures={charted?.figures ?? []} waiting={busy} />}
+    {settings.mode === 'tour' && <Stage view={frame?.view ?? home} rows={settings.highlight ? frame?.rows ?? [] : []} preload={preload} />}
+    {settings.mode === 'grains' && <GrainStage href={frame?.view?.grains ?? homeGrains} title={frame?.view?.grains ? frame.view.title : home.title}
+      rows={settings.highlight && frame?.view?.grains ? frame.rows : []} preload={grainPreload} />}
     <section className={s.chat} aria-label="AI Radar chat">
       <div className={s.toolbar}>
         <div className={s.modes} role="group" aria-label="Mode">
@@ -453,7 +465,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
                 </div>)}
               </div>)}
             </fieldset>}
-            <span className={s.menuNote}>Kept in this browser</span>
+            <span className={s.menuNote}>Kept in this browser{voice && '. Spoken questions go to ElevenLabs, which keeps them by its own rules.'}</span>
           </div>}
         </div>
         <button type="button" className="icon-button" onClick={restart} title="New conversation" aria-label="New conversation" disabled={!messages.length}>
@@ -462,9 +474,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
 
       <div className={s.messages} aria-live="polite" ref={box}>
         {!messages.length && <div className={s.welcome}>
-          <p>Ask about the Swiss IT job market in your language{voice ? ', typed or spoken' : ''}. I answer from the {data === 'demo' ? 'demo' : 'real'} job data on this site and show the charts behind each answer.</p>
-          {settings.mode === 'tour' && <p>In Tour I open the site&apos;s own pages beside the chat while I answer, and point at what I talk about.</p>}
-          {settings.mode === 'grains' && <p>In Grains every job is a grain. While I answer, the grains gather by what I talk about; point at one to see its job.</p>}
+          <p>Ask about the Swiss IT job market in your language.</p>
           <div className={s.examples}>
             {EXAMPLES.map(example => <button type="button" key={example} className={s.example} onClick={() => void ask(example)}>{example}</button>)}
           </div>
@@ -481,7 +491,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
               onClick={() => (playing === message.id ? stopVoice() : playSilently(message))} aria-pressed={playing === message.id}>
               <Icon name={playing === message.id ? 'stop' : 'play'} size={14} />{playing === message.id ? 'Stop' : 'Show again'}</button>}
             {message.note && <p className={s.note}>{message.note}</p>}
-            {message.figures.map(figure => <FigureCard key={figure.id} figure={figure} onFollow={noop} />)}
+            {settings.mode === 'chat' && message.figures.length > 0 && message.id !== charted?.id && <button type="button" className={s.listen}
+              onClick={() => setChartsOf(message.id)}>Show charts</button>}
             {message.id === messages.at(-1)?.id && !busy && message.followUps.length > 0 && <div className={s.followUps} role="group" aria-label="Ask next">
               {message.followUps.map(question => <button type="button" key={question} className={s.followUp} onClick={() => void ask(question)}>
                 <Icon name="arrow" size={12} />{question}</button>)}
@@ -501,22 +512,18 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
         <div className={s.inputRow}>
           <textarea ref={input} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={keys} rows={2}
             maxLength={RADAR_LIMITS.question} aria-label="Your question"
-            placeholder={recording !== null ? `Listening… ${Math.max(0, RECORDING_SECONDS - seconds)} s left. Click the microphone when you are done.` : transcribing ? 'Writing down your question…' : 'Ask a question…'} />
+            placeholder={recording !== null ? `Listening… ${Math.max(0, RECORDING_SECONDS - seconds)} s left. Click the microphone when you are done.` : transcribing ? 'Writing down your question…' : 'Type your question here'} />
           {voice && <button type="button" className={s.mic} data-on={recording !== null || undefined} disabled={busy || transcribing}
             onClick={() => (recording !== null ? stopRecording() : void startRecording())}
             aria-label={recording !== null ? 'Stop recording and ask' : 'Ask by voice'} aria-pressed={recording !== null}
-            title={recording !== null ? 'Stop recording and ask' : 'Ask by voice (up to 30 seconds). ElevenLabs turns the recording into text.'}>
+            title={recording !== null ? 'Stop recording and ask' : 'Ask by voice (up to 30 seconds). ElevenLabs turns your voice into text and keeps it by its own rules.'}>
             {recording !== null ? <span>{seconds}s</span> : <Icon name="mic" size={16} />}</button>}
           {active
             ? <button type="button" onClick={stop} aria-label="Stop" title="Stop the answer"><Icon name="stop" size={16} /></button>
             : <button type="submit" disabled={!draft.trim() || recording !== null || transcribing} aria-label="Ask" title="Ask"><Icon name="send" size={16} /></button>}
         </div>
-        <p className={s.foot}>AI can be wrong: check the numbers in the charts and the links under each answer.
-          {voice && ' Spoken questions are turned into text by ElevenLabs, which keeps them by its own rules.'}</p>
+        {voice && <p className={s.foot}>Or press the microphone and ask by voice.</p>}
       </form>
     </section>
-    {settings.mode === 'tour' && <Stage view={frame?.view ?? home} rows={settings.highlight ? frame?.rows ?? [] : []} preload={preload} />}
-    {settings.mode === 'grains' && <GrainStage href={frame?.view?.grains ?? homeGrains} title={frame?.view?.grains ? frame.view.title : home.title}
-      rows={settings.highlight && frame?.view?.grains ? frame.rows : []} preload={grainPreload} />}
   </div>;
 }

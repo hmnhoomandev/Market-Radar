@@ -9,7 +9,7 @@ import { voiceEnabled, voiceId } from '../../lib/voice/elevenlabs';
 import { VOICES } from '../../lib/voice/voices';
 import { RadarApp, type Here } from './radar-app';
 
-// AI Radar's own page (docs/radar-plan.md E1, E5, E6): the chat on the left, the stage on the right. The button on
+// AI Radar's own page (docs/radar-plan.md E1, E5, E6): the stage on the left, the chat on the right. The button on
 // the other pages opens it with ?from=<the page>, whose filter is what "here" means in a question.
 
 export const metadata: Metadata = { title: 'AI Radar · Market Radar' };
