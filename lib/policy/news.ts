@@ -1,3 +1,5 @@
+import type { PolicyRules } from '../monitor-settings';
+import { policyMatch } from './selection';
 import sources from './sources.json';
 import baseline from './baseline.json';
 import snapshot from './snapshot.json';
@@ -19,18 +21,26 @@ export const policySnapshot = snapshot as {
   checkedAt: string | null;
   checks: Record<string, { status: 'ok' | 'partial' | 'error'; found: number }>;
   items: News[];
+  selection?: { hidden: string[]; priority: string[] };
 };
 
-export function policyNews(today = new Date().toISOString().slice(0, 10), days = 365, archive = policySnapshot) {
+export function newsSelection(item: News, rules: PolicyRules) {
+  const source = sourceById.get(item.source);
+  return policyMatch([item.title, item.note, source?.name, source?.geo, topics[item.topic]].join(' '), rules);
+}
+
+export function policyNews(today = new Date().toISOString().slice(0, 10), days = 365, archive = policySnapshot, rules?: PolicyRules) {
   const lower = new Date(`${today}T00:00:00Z`);
   lower.setUTCDate(lower.getUTCDate() - days + 1);
   const since = lower.toISOString().slice(0, 10);
   const articleKey = (item: News) => item.source === 'sem'
     ? item.url.match(/\/newnsb\/([\w-]+)\/?$/)?.[1] ?? item.url : item.url;
+  const hidden = new Set(archive.selection?.hidden);
+  const priority = new Set(archive.selection?.priority);
   const unique = new Map([...archive.items, ...baseline as News[]].map(item => [articleKey(item), item]));
   return [...unique.values()].filter(item => {
     const source = sourceById.get(item.source);
-    if (!source || item.date < since || item.date > today || !Object.hasOwn(topics, item.topic)) return false;
+    if ((rules ? !newsSelection(item, rules).visible : hidden.has(item.url)) || !source || item.date < since || item.date > today || !Object.hasOwn(topics, item.topic)) return false;
     try {
       const link = new URL(item.url);
       return link.protocol === 'https:' && !link.username && !link.password &&
@@ -39,11 +49,12 @@ export function policyNews(today = new Date().toISOString().slice(0, 10), days =
       return false;
     }
   })
+    .map(item => (rules ? newsSelection(item, rules).priority : priority.has(item.url)) ? { ...item, priority: true } : item)
     .sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
 }
 
-export function policyHighlights(days = 30, limit = 3, archive = policySnapshot) {
-  return policyNews(undefined, days, archive).sort((a, b) => Number(b.priority) - Number(a.priority)).slice(0, limit);
+export function policyHighlights(days = 30, limit = 3, archive = policySnapshot, end?: string, rules?: PolicyRules) {
+  return policyNews(end, days, archive, rules).sort((a, b) => Number(b.priority) - Number(a.priority)).slice(0, limit);
 }
 
 export function policyText(items: News[]) {

@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto';
 import { Pool } from 'pg';
 import { closeDatabase, database, demoDatabase } from '../lib/data/db';
 import { ensureDemo } from '../lib/sources/demo';
-import { briefMetric } from '../lib/metrics/brief';
+import { reportDue, reportWindow, swissDay, isFrequency, type Frequency } from '../lib/metrics/pulse-calendar';
+import { defaultPulse, emailPattern, monitorSettings } from '../lib/monitor-settings';
 import { emptyFilter, readFilter } from '../lib/metrics/filter';
 import { pulseMessage } from '../lib/metrics/pulse-message';
-import { pulseMetric, readEdition, type Edition } from '../lib/metrics/pulse';
+import { pulseMetric } from '../lib/metrics/pulse';
 import { policyHighlights } from '../lib/policy/news';
 
 type Payload = { from: string; to: string[]; subject: string; text: string };
@@ -16,34 +17,19 @@ const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 const preview = process.argv.includes('--preview');
 const test = process.argv.includes('--test');
 
-function swissDay(now: Date) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(now);
-  const get = (type: string) => parts.find(part => part.type === type)?.value;
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
-
-function due(edition: Edition, day: string) {
-  const date = new Date(`${day}T00:00:00Z`);
-  if (edition === 'weekly') return date.getUTCDay() === 1;
-  if (edition === 'ten-day') return Math.floor(date.getTime() / 86_400_000) % 10 === 0;
-  if (edition === 'monthly') return date.getUTCDate() === 1;
-  return true;
-}
-
-async function report(edition: Edition, real: boolean, base: URL) {
+async function report(edition: Frequency, real: boolean, base: URL, day: string) {
   const db = real ? await database() : await demoDatabase();
   if (!real) await ensureDemo(db);
   const query = Object.fromEntries(new URLSearchParams(env.PULSE_FILTERS || ''));
   const filter = Object.keys(query).length ? await readFilter(db, query) : emptyFilter();
   if (filter.dropped.length) throw new Error('Configured Pulse filters were rejected.');
-  const pulse = await pulseMetric(db, filter, edition);
-  const monthly = await briefMetric(db, filter);
-  const headlines = policyHighlights(30);
+  const pulse = await pulseMetric(db, filter, edition, day);
+  const { start, end } = reportWindow(edition, day);
+  const days = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
+  const headlines = policyHighlights(days, 3, undefined, end);
   const detail = new URL('/brief', base);
-  detail.search = new URLSearchParams({ ...query, edition }).toString();
-  return pulseMessage({ real, pulse, monthly, headlines, href: detail.href });
+  detail.search = new URLSearchParams({ ...query, edition, asOf: day }).toString();
+  return pulseMessage({ real, pulse, headlines, href: detail.href });
 }
 
 async function sendQueued(pool: Pool, receipt: Receipt, apiKey: string) {
@@ -77,13 +63,18 @@ async function sendQueued(pool: Pool, receipt: Receipt, apiKey: string) {
 }
 
 async function main() {
-  const day = swissDay(new Date());
-  const edition = readEdition(env.PULSE_FREQUENCY);
-  if (!preview && !test && (env.PULSE_PAUSED === '1' || !due(edition, day))) {
+  const day = swissDay();
+  const requested = env.PULSE_FREQUENCY ?? 'weekly';
+  const testEdition = requested.split(',').map(value => value.trim()).find(isFrequency) ?? 'weekly';
+  const stored = env.DATABASE_URL && env.PULSE_PAUSED !== '1' && !preview && !test
+    ? await monitorSettings(await database(), 'pulse', defaultPulse) : null;
+  const frequencies = stored?.frequencies ?? [...new Set(requested.split(',').map(value => value.trim()).filter(isFrequency))];
+  const editions = preview || test ? [testEdition] : frequencies.filter(edition => reportDue(edition, day));
+  if (!editions.length || (!preview && !test && (env.PULSE_PAUSED === '1' || stored?.paused))) {
     console.log('Market Pulse skipped by schedule or pause setting.');
     return;
   }
-  const real = env.PULSE_DATASET === 'staff';
+  const real = !test && env.PULSE_DATASET === 'staff';
   const base = new URL(env.PULSE_BASE_URL || 'https://marketradar-dun.vercel.app');
   if (real && (!env.DATABASE_URL || !env.PULSE_BASE_URL || !env.PULSE_APPROVE_STAFF_DATA ||
       env.PULSE_APPROVE_STAFF_DATA !== '1' || base.hostname === 'marketradar-dun.vercel.app')) {
@@ -91,31 +82,36 @@ async function main() {
   }
   if (base.protocol !== 'https:' || base.username || base.password) throw new Error('Expected a public or staff HTTPS report address.');
   if (preview) {
-    console.log(await report(edition, real, base));
+    console.log(await report(testEdition, real, base, day));
     return;
   }
-  const to = [...new Set((test ? env.PULSE_TEST_RECIPIENT : env.PULSE_RECIPIENTS)?.split(',').map(address => address.trim().toLowerCase()).filter(Boolean))];
-  if (!env.RESEND_API_KEY || !env.PULSE_FROM || !env.PULSE_DELIVERY_DATABASE_URL || !to.length) {
+  const to = [...new Set(test ? [env.PULSE_TEST_RECIPIENT ?? ''] : stored?.recipients ??
+    (env.PULSE_RECIPIENTS ?? '').split(','))].map(address => address.trim().toLowerCase()).filter(Boolean);
+  if (!env.RESEND_API_KEY || (!test && !env.PULSE_FROM) || !env.PULSE_DELIVERY_DATABASE_URL || !to.length) {
     console.log('Market Pulse delivery is unconfigured. Use --preview to generate a report.');
     return;
   }
-  if (to.some(address => !/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(address)) || (test && to.length !== 1)) throw new Error('Check the approved recipient configuration.');
+  if (to.some(address => !emailPattern.test(address)) || (test && to.length !== 1)) throw new Error('Check the approved recipient configuration.');
 
+  if (to.length * editions.length > 100) throw new Error('The configured batch exceeds the 100-message free daily allowance.');
+  const from = env.PULSE_FROM || 'onboarding@resend.dev';
   const pool = new Pool({ connectionString: env.PULSE_DELIVERY_DATABASE_URL, max: 2 });
   try {
     await pool.query(`CREATE TABLE IF NOT EXISTS market_pulse_deliveries (
       id text PRIMARY KEY, created bigint NOT NULL, accepted boolean NOT NULL DEFAULT false, payload jsonb
     )`);
-    const build = await report(edition, real, base);
     const failures: unknown[] = [];
-    for (const address of to) {
-      try {
-        const id = hash([real ? 'staff' : 'demo', test ? `test-${env.GITHUB_RUN_ID || day}` : edition, day, address].join('/'));
-        const payload: Payload = { from: env.PULSE_FROM, to: [address], subject: `${test ? '[Test] ' : ''}Market Pulse · ${day}`, text: build };
-        await pool.query('INSERT INTO market_pulse_deliveries(id, created, payload) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [id, Date.now(), payload]);
-        const { rows: [receipt] } = await pool.query<Receipt>('SELECT id, created, accepted, payload FROM market_pulse_deliveries WHERE id = $1', [id]);
-        await sendQueued(pool, receipt, env.RESEND_API_KEY);
-      } catch (error) { failures.push(error); }
+    for (const edition of editions) {
+      const build = await report(edition, real, base, day);
+      for (const address of to) {
+        try {
+          const id = hash([real ? 'staff' : 'demo', test ? `test-${env.GITHUB_RUN_ID || day}` : 'scheduled', edition, day, address].join('/'));
+          const payload: Payload = { from, to: [address], subject: `${test ? '[Test] ' : ''}Market Pulse · ${edition} · ${day}`, text: build };
+          await pool.query('INSERT INTO market_pulse_deliveries(id, created, payload) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [id, Date.now(), payload]);
+          const { rows: [receipt] } = await pool.query<Receipt>('SELECT id, created, accepted, payload FROM market_pulse_deliveries WHERE id = $1', [id]);
+          await sendQueued(pool, receipt, env.RESEND_API_KEY);
+        } catch (error) { failures.push(error); }
+      }
     }
     if (failures.length) throw new Error(`${failures.length} delivery attempt(s) unresolved. Retry the workflow on the same day or reconcile with the provider.`);
     console.log(`Market Pulse accepted or already sent for ${to.length} approved recipient(s).`);

@@ -8,7 +8,7 @@ import { Icon } from '../../components/icons';
 export function BriefActions({ text }: { text: string }) {
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
   return <>
-    <button type="button" className="quiet" onClick={() => window.print()}><Icon name="print" size={15} />Print</button>
+    <button type="button" className="quiet" onClick={() => window.print()}><Icon name="print" size={15} />Print coaching sheet</button>
     <button type="button" className="quiet" onClick={async () => {
       try {
         await navigator.clipboard.writeText(`${text}\n\n${window.location.href}`);

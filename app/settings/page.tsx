@@ -28,6 +28,9 @@ export default async function Settings() {
         </dl>
         {staff && <p className="button-row"><Link className="button quiet" href="/quality">How the data was cleaned</Link></p>}
       </Panel>
+      {staff?.role === 'editor' && <Panel title="Reports and policy">
+        <Link href="/settings/monitor" className="button quiet">Manage schedules, test email and policy rules</Link>
+      </Panel>}
       <Panel title="Menu">
         <p className="empty">The menu on the left is {collapsed ? 'collapsed to icons' : 'open'}. Use the arrow button at its top to switch; the choice is remembered in this browser. On a phone the menu opens from the ☰ button.</p>
       </Panel>

@@ -32,6 +32,18 @@ jobs:
           fi
       - name: Refresh official source indexes
         run: python3 scripts/collect-policy.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Apply editor selection
+        env:
+          DATABASE_URL: ${{ secrets.PULSE_MARKET_DATABASE_URL }}
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            npm ci
+            node --import tsx scripts/publish-policy-selection.ts
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: policy-snapshot

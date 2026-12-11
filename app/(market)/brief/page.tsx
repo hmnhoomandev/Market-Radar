@@ -2,9 +2,11 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import s from './brief.module.css';
 import { pulseMessage } from '../../../lib/metrics/pulse-message';
+import { defaultPolicy, monitorSettings } from '../../../lib/monitor-settings';
+import { isFrequency, shiftDay, swissDay } from '../../../lib/metrics/pulse-calendar';
 import { Pulse } from './pulse';
-import { pulseMetric, pulseText, readEdition } from '../../../lib/metrics/pulse';
-import { latestPolicySnapshot, policyHighlights, policyText } from '../../../lib/policy/news';
+import { pulseMetric, readEdition } from '../../../lib/metrics/pulse';
+import { latestPolicySnapshot, policyHighlights } from '../../../lib/policy/news';
 import { BriefActions, MonthSelect } from './actions';
 import { Bars } from '../../components/bars';
 import { AddFilters, FilterChips, filterFlags } from '../../components/filters';
@@ -14,14 +16,14 @@ import { Panel } from '../../components/panel';
 import { currentDataset } from '../../../lib/data/dataset';
 import { dayLabel, monthLabel, number, percent } from '../../../lib/format';
 import { one, url, type Query } from '../../../lib/query';
-import { BRIEF_CAVEAT, BRIEF_PATH, briefMetric, briefText, capitalized, type BriefData, type BriefRow } from '../../../lib/metrics/brief';
+import { BRIEF_CAVEAT, BRIEF_PATH, briefMetric, capitalized, type BriefData, type BriefRow } from '../../../lib/metrics/brief';
 import { clearAll, filterChips, filterHref, filterOptions, OVERVIEW_PATH, type FilterChange } from '../../../lib/metrics/explorer';
 import { filterQuery, readFilter } from '../../../lib/metrics/filter';
 import { percentChange, pointChange } from '../../../lib/metrics/insights';
 import { JOBS_PATH } from '../../../lib/metrics/jobs';
 
 const INFO = 'A quick read on recent online demand and official policy headlines, followed by a monthly coaching report. '
-  + 'The market window ends at the latest available posting snapshot.';
+  + 'Daily and weekly editions use completed Zürich dates. Monthly uses the previous calendar month.';
 
 /**
  * The brief for coaches (docs/insights-plan.md I12): the key figures of one month, what the jobs ask for and who
@@ -29,7 +31,7 @@ const INFO = 'A quick read on recent online demand and official policy headlines
  */
 export default async function Brief({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const { kind, db } = await currentDataset();
+  const { kind, db, staff } = await currentDataset();
   if (!db) return <>
     <PageHead title="Market Pulse" info={INFO} data />
     <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>
@@ -37,11 +39,17 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
     </Panel>
   </>;
   const filter = await readFilter(db, query);
+  const today = swissDay();
+  const requestedDay = one(query, 'asOf');
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && requestedDay >= shiftDay(today, -365)
+    && requestedDay <= today && Number.isFinite(Date.parse(requestedDay))
+    && new Date(requestedDay).toISOString().slice(0, 10) === requestedDay ? requestedDay : today;
   const edition = readEdition(one(query, 'edition'));
-  const [data, pulse, archive] = await Promise.all([briefMetric(db, filter), pulseMetric(db, filter, edition), latestPolicySnapshot()]);
-  const headlines = policyHighlights(30, 3, archive);
-  const text = [pulseText(pulse), policyText(headlines), briefText(data)].filter(Boolean).join('\n\n');
-  const link = (change: FilterChange) => filterHref(BRIEF_PATH, filter, change, { edition });
+  const [data, pulse, archive] = await Promise.all([briefMetric(db, filter), pulseMetric(db, filter, edition, day), latestPolicySnapshot()]);
+  const rules = staff?.role === 'editor' ? await monitorSettings(db, 'policy', defaultPolicy) : undefined;
+  const headlines = pulse && isFrequency(edition) ? policyHighlights(pulse.days, 3, archive, pulse.end, rules) : policyHighlights(30, 3, archive, undefined, rules);
+  const text = pulseMessage({ real: kind === 'real', pulse, headlines });
+  const link = (change: FilterChange) => filterHref(BRIEF_PATH, filter, change, { edition, asOf: day === today ? undefined : day });
   const chips = await filterChips(db, filter, link);
   const options = await filterOptions(db);
   const months = data.months.map(month => ({ value: month, label: monthLabel(month), href: link(next => { next.from = month; next.to = month; }) }));
@@ -52,13 +60,13 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
     <Pulse data={pulse} edition={edition} query={query} headlines={headlines} />
     <details className={s.email} data-print="hide">
       <summary>Email preview</summary>
-      <pre>{pulseMessage({ real: kind === 'real', pulse, monthly: data, headlines })}</pre>
+      <pre>{text}</pre>
     </details>
     <section className={s.bar} aria-label="Filters" data-print="hide">
       <label className={s.month}><span>Month</span>
         <MonthSelect value={data.period.from === data.period.to ? data.period.from : data.period.label} options={months} /></label>
       <noscript><nav className={s.months} aria-label="Months">{months.map(month => <a key={month.value} href={month.href}>{month.label}</a>)}</nav></noscript>
-      <AddFilters action={BRIEF_PATH} keep={{ ...filterQuery(filter), edition }} filter={filter} options={options} keys={['canton', 'role', 'occ', 'skill']} />
+      <AddFilters action={BRIEF_PATH} keep={{ ...filterQuery(filter), edition, asOf: day === today ? undefined : day }} filter={filter} options={options} keys={['canton', 'role', 'occ', 'skill']} />
       <FilterChips chips={chips} flags={filterFlags(filter, link)} clearHref={link(clearAll)} />
     </section>
     <Sheet data={data} links={<>

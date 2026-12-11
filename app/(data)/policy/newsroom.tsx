@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { PolicyRules } from '../../../lib/monitor-settings';
 import { dayLabel } from '../../../lib/format';
 import { one, url, type Query } from '../../../lib/query';
 import { latestPolicySnapshot, policyNews, policySources, sourceById, topics, type News } from '../../../lib/policy/news';
@@ -16,7 +17,7 @@ export function Headline({ item }: { item: News }) {
   </article>;
 }
 
-export async function Newsroom({ query }: { query: Query }) {
+export async function Newsroom({ query, rules }: { query: Query; rules?: PolicyRules }) {
   const selectedSource = one(query, 'source');
   const geography = one(query, 'geo');
   const topic = one(query, 'topic');
@@ -25,8 +26,8 @@ export async function Newsroom({ query }: { query: Query }) {
   const newest = one(query, 'order') === 'newest';
   const important = one(query, 'priority') === '1';
   const policySnapshot = await latestPolicySnapshot();
-  const all = policyNews(undefined, days, policySnapshot);
-  const annual = policyNews(undefined, 365, policySnapshot);
+  const all = policyNews(undefined, days, policySnapshot, rules);
+  const annual = policyNews(undefined, 365, policySnapshot, rules);
   const visible = all.filter(item =>
     (!selectedSource || item.source === selectedSource)
     && (!geography || sourceById.get(item.source)?.geo === geography)
