@@ -100,7 +100,7 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
         <p className="footnote">The dependable path for a full ESCO sync is <code>npm run taxonomy -- sync esco</code>, then <code>npm run taxonomy -- sync catalogues</code>. With the embedded database, stop the web server first.</p>
       </Fold>
       <Fold title="Role families" note={`${number(counts.role_families)} families · ${number(counts.role_family_members)} ESCO members listed`}>
-        <p>ESCO occupations in each family: an occupation listed in <code>config/role-family-members.csv</code>, otherwise the longest listed ISCO prefix of its code, otherwise Non-IT. A family that <em>refines</em> others has few or no ESCO occupations of its own: jobs reach it when the AI names it and x28 names a family it refines.</p>
+        <p>ESCO occupations in each family: an occupation listed in <code>config/role-family-members.csv</code>, otherwise the longest listed ISCO prefix of its code, otherwise Non-IT. A family that <em>refines</em> others has few or no ESCO occupations of its own: jobs reach it when the AI names it and the source names a family it refines.</p>
         <div className="table-scroll"><table><thead><tr><th>Family</th><th>IT</th><th>ESCO occupations</th><th>Refines</th></tr></thead><tbody>
           {data.status.families.map(family => <tr key={family.id}><td>{family.label_en}</td><td>{family.is_it ? 'yes' : 'no'}</td><td>{number(family.occupations)}</td>
             <td>{family.refines.map(id => data.status.families.find(other => other.id === id)?.label_en ?? id).join(', ') || '—'}</td></tr>)}
@@ -132,9 +132,9 @@ function X28Panel({ jobs, ingest }: { jobs: JobSummary; ingest?: { input: string
     <p>Postings as loaded and cleaned (plan step 4), as of {dayLabel(jobs.as_of)}. The sample is 200 junior-filtered and 157 general postings, so its shares say nothing about the real market.</p>
     <div className="metrics">
       {([['Jobs loaded', jobs.jobs, `${number(jobs.universe)} in the universe: not deleted, not a duplicate, IT`],
-        ['Through agencies', jobs.via_agency.total, `${number(jobs.via_agency.x28_flag)} x28 flag · ${number(jobs.via_agency.agency_list)} agency list · ${number(jobs.via_agency.phrase)} client phrase`],
+        ['Through agencies', jobs.via_agency.total, `${number(jobs.via_agency.source_flag)} source flag · ${number(jobs.via_agency.agency_list)} agency list · ${number(jobs.via_agency.phrase)} client phrase`],
         ['Entry level', jobs.entry_level.yes, `${number(jobs.entry_level.no)} not entry level · ${number(jobs.entry_level.unknown)} unknown`],
-        ['Open issues', jobs.open_issues, 'conflicts between x28, rules and AI'],
+        ['Open issues', jobs.open_issues, 'conflicts between the source, rules and AI'],
       ] as const).map(([title, value, note]) => <div className="metric" key={title}><span>{title}</span><strong>{number(value)}</strong><small>{note}</small></div>)}
     </div>
     <div className="table-scroll"><table><thead><tr><th>Outside the universe</th><th>Jobs</th><th>Why</th></tr></thead><tbody>
@@ -177,7 +177,7 @@ function TagMappingPanel({ coverage, run }: { coverage: TagCoverage; run?: { fin
       then exact and alias matches, then local candidates with the AI&apos;s choice. Occurrences count each tag once per job.</p>
     <div className="metrics">
       {([['Jobs with an occupation', coverage.jobs_with_occupation, `of ${number(coverage.jobs)} x28 jobs (${percent(coverage.jobs_with_occupation, coverage.jobs)})`],
-        ['Jobs with x28 skills', coverage.jobs_with_x28_skills, `of ${number(coverage.jobs)} x28 jobs (${percent(coverage.jobs_with_x28_skills, coverage.jobs)})`],
+        ['Jobs with x28 skills', coverage.jobs_with_source_skills, `of ${number(coverage.jobs)} x28 jobs (${percent(coverage.jobs_with_source_skills, coverage.jobs)})`],
       ] as const).map(([title, value, note]) => <div className="metric" key={title}><span>{title}</span><strong>{number(value)}</strong><small>{note}</small></div>)}
     </div>
     <div className="table-scroll"><table><thead><tr><th>Tag type</th><th>Tags</th><th>Mapped</th><th>Occurrences covered</th><th>No concept</th><th>Reviewed</th><th>Method</th><th>Unreviewed ≥0.8 / 0.5–0.8 / &lt;0.5</th></tr></thead><tbody>
@@ -214,12 +214,12 @@ function EnrichmentPanel({ status }: { status: EnrichmentStatus }) {
   const share = (part: number, whole: number) => (whole ? percent(part / whole) : '—');
   const applied = comparison.models.find(model => model.model === status.applied?.model);
   if (!comparison.models.length) {
-    return <Fold title="AI enrichment" note="no AI answers yet"><p>No AI answers yet. Run <code>npm run pipeline -- enrich x28</code> with the web server stopped.</p></Fold>;
+    return <Fold title="AI enrichment" note="no AI answers yet"><p>No AI answers yet. Run <code>npm run pipeline -- enrich</code> with the web server stopped.</p></Fold>;
   }
   const tools = (status.applied?.stats as EnrichStats | undefined)?.applied;
   return <Fold title="AI enrichment" note={applied ? `${applied.model} applied · ${number(applied.clean)} of ${number(status.texts)} texts passed every check · USD ${applied.cost_usd.toFixed(2)}` : 'answers stored for comparison only'}>
     <p>Each distinct posting text went once to each model (plan step 6), without personal data and only to providers that keep no data.
-      The model never sees x28&apos;s values. Code checks every answer: each value needs a quote found in the posting, ids must exist,
+      The model never sees the source&apos;s values. Code checks every answer: each value needs a quote found in the posting, ids must exist,
       and IT status and role family must agree. A failing value is dropped, and the text is asked once more with the problems listed.
       Only the applied model&apos;s answers become AI values; the others are stored for comparison.</p>
     <div className="metrics">
@@ -229,19 +229,19 @@ function EnrichmentPanel({ status }: { status: EnrichmentStatus }) {
         ['Cost', applied ? `USD ${applied.cost_usd.toFixed(2)}` : '—', `all models: USD ${comparison.models.reduce((sum, model) => sum + model.cost_usd, 0).toFixed(2)}`],
       ] as const).map(([title, value, note]) => <div className="metric" key={title}><span>{title}</span><strong>{value}</strong><small>{note}</small></div>)}
     </div>
-    <div className="table-scroll"><table><thead><tr><th>Field (jobs not deleted, not duplicates)</th><th>Agree</th><th>AI refines</th><th>AI only</th><th>x28 only</th><th>Conflict</th><th>None</th></tr></thead><tbody>
+    <div className="table-scroll"><table><thead><tr><th>Field (jobs not deleted, not duplicates)</th><th>Agree</th><th>AI refines</th><th>AI only</th><th>Source only</th><th>Conflict</th><th>None</th></tr></thead><tbody>
       {status.fields.map(field => <tr key={field.field}><td>{fieldNames[field.field] ?? field.field}</td><td>{number(field.agree)}</td><td>{number(field.refined)}</td>
-        <td>{number(field.ai_only)}</td><td>{number(field.x28_only)}</td><td>{number(field.conflict)}</td><td>{number(field.none)}</td></tr>)}
+        <td>{number(field.ai_only)}</td><td>{number(field.source_only)}</td><td>{number(field.conflict)}</td><td>{number(field.none)}</td></tr>)}
     </tbody></table></div>
-    <p className="footnote">Open issues: {number(status.issues.conflict)} conflicts between x28 and the AI, {number(status.issues.consistency)} inconsistent answers
+    <p className="footnote">Open issues: {number(status.issues.conflict)} conflicts between the source and the AI, {number(status.issues.consistency)} inconsistent answers
       (for example an entry-level job that asks for 3 or more years).{tools ? ` Tool names: ${number(tools.tool_names_mapped)} of ${number(tools.tool_names)} distinct names found in our catalogue or ESCO.` : ''}</p>
     <div className="table-scroll"><table><thead><tr><th>Model</th><th>Texts</th><th>All checks passed</th><th>Values dropped</th><th>No answer</th><th>Tokens in / out per request</th><th>USD</th>
-      {Object.keys(comparison.models[0].x28).map(field => <th key={field}>Agrees with x28: {fieldNames[field] ?? field}</th>)}</tr></thead><tbody>
+      {Object.keys(comparison.models[0].source).map(field => <th key={field}>Agrees with the source: {fieldNames[field] ?? field}</th>)}</tr></thead><tbody>
       {comparison.models.map(model => <tr key={model.model}><td>{model.model}{model.model === status.applied?.model ? ' (applied)' : ''}</td>
         <td>{number(model.texts)}</td><td>{number(model.clean)}</td><td>{number(model.with_errors)}</td><td>{number(model.failed)}</td>
         <td>{model.requests ? `${number(Math.round(model.input_tokens / model.requests))} / ${number(Math.round(model.output_tokens / model.requests))}` : '—'}</td>
         <td>{model.cost_usd.toFixed(2)}</td>
-        {Object.entries(model.x28).map(([field, { agree, compared }]) => <td key={field}>{share(agree, compared)} of {number(compared)}</td>)}</tr>)}
+        {Object.entries(model.source).map(([field, { agree, compared }]) => <td key={field}>{share(agree, compared)} of {number(compared)}</td>)}</tr>)}
     </tbody></table></div>
     {comparison.pairs.length > 0 && <div className="table-scroll"><table><thead><tr><th>Models compared</th><th>Texts</th>
       {Object.keys(comparison.pairs[0].fields).map(field => <th key={field}>{fieldNames[field] ?? field}</th>)}<th>Tools</th><th>Languages</th><th>Soft skills</th></tr></thead><tbody>
@@ -255,7 +255,7 @@ function EnrichmentPanel({ status }: { status: EnrichmentStatus }) {
       {status.unknown_terms.length ? status.unknown_terms.map(term => <tr key={term.term}><td>{term.term}</td><td>{number(term.count)}</td></tr>)
         : <tr><td colSpan={2}>None.</td></tr>}
     </tbody></table></div>
-    <p className="footnote">Enrich: <code>npm run pipeline -- enrich x28 [--model M]</code>; compare without applying: <code>--no-apply</code>;
+    <p className="footnote">Enrich: <code>npm run pipeline -- enrich [--model M]</code>; compare without applying: <code>--no-apply</code>;
       the comparison in the terminal: <code>npm run pipeline -- models</code>. Answers are cached by text, model and prompt version ({comparison.prompt_version}).</p>
   </Fold>;
 }
@@ -269,7 +269,7 @@ const scoredFields: Record<string, string> = {
 };
 
 const issueKinds: Record<string, string> = {
-  conflict: 'x28 and the AI disagree; the resolved value follows data-model §4',
+  conflict: 'the source and the AI disagree; the resolved value follows data-model §4',
   consistency: 'values of one job contradict each other, e.g. entry level with 3+ years of experience',
   invalid_ai: 'an AI value failed a code check and was dropped',
   unmapped_tag: 'an x28 tag in 3 or more jobs has no concept yet',
@@ -285,9 +285,9 @@ function IssuesPanel({ issues }: { issues: OpenIssues }) {
       {issues.byKind.map(row => <tr key={`${row.kind}-${row.field}`}><td>{row.kind}</td><td>{row.field ?? '—'}</td><td>{number(row.count)}</td><td>{issueKinds[row.kind] ?? ''}</td></tr>)}
     </tbody></table></div>
     {issues.examples.length > 0 && <details><summary>Latest {issues.examples.length} issues about jobs</summary>
-      <div className="table-scroll"><table><thead><tr><th>Job</th><th>Kind</th><th>Field</th><th>x28</th><th>AI</th><th>Resolved</th></tr></thead><tbody>
+      <div className="table-scroll"><table><thead><tr><th>Job</th><th>Kind</th><th>Field</th><th>Source</th><th>AI</th><th>Resolved</th></tr></thead><tbody>
         {issues.examples.map((row, index) => <tr key={index}><td>{row.job_id ? <Link href={jobPath(row.job_id)} prefetch={false}>{row.title ?? row.job_id}</Link> : row.title ?? '—'}<small>{row.job_id}</small></td><td>{row.kind}</td><td>{row.field ?? '—'}</td>
-          <td>{shown(row.detail.x28)}</td><td>{shown(row.detail.ai)}</td><td>{shown(row.detail.resolved)}</td></tr>)}
+          <td>{shown(row.detail.source ?? row.detail.x28)}</td><td>{shown(row.detail.ai)}</td><td>{shown(row.detail.resolved)}</td></tr>)}
       </tbody></table></div></details>}
   </Fold>;
 }
@@ -295,18 +295,18 @@ function IssuesPanel({ issues }: { issues: OpenIssues }) {
 function SpotCheckPanel({ evaluation }: { evaluation: Evaluation }) {
   if (!evaluation.reviewed_jobs) {
     return <Fold title="Spot check" note="not done yet"><p>No postings checked yet. Check the 20 postings on <Link className="text-link" href="/review">/review</Link> (about 30–40 minutes);
-      the accuracy per field for the AI and x28 appears here (also <code>npm run evaluate</code>).</p></Fold>;
+      the accuracy per field for the AI and the source appears here (also <code>npm run evaluate</code>).</p></Fold>;
   }
   const ai = pooled(evaluation, 'ai');
   return <Fold title="Spot check" note={`${number(evaluation.reviewed_jobs)} postings checked · AI right on ${share(ai.right, ai.judged)} of values`}>
     <p>{number(evaluation.reviewed_jobs)} postings checked on <Link className="text-link" href="/review">/review</Link> by {number(evaluation.reviewers.length)} {evaluation.reviewers.length === 1 ? 'reviewer' : 'reviewers'} (plan step 7; a posting checked twice counts once, with the first verdicts).
       Values: the share of postings where the value is the correct one (“not stated” included). Lists: precision (named items that are right) /
-      recall (right items that were named, out of all right items the AI or x28 named). x28 gives no experience, education or remote work.</p>
-    <div className="table-scroll"><table><thead><tr><th>Value</th><th>x28</th><th>AI ({evaluation.applied_model ?? 'applied model'})</th></tr></thead><tbody>
-      {evaluation.values.map(row => <tr key={row.field}><td>{scoredFields[row.field] ?? row.field}</td><td>{valueCell(row.x28)}</td><td>{valueCell(row.ai)}</td></tr>)}
+      recall (right items that were named, out of all right items the AI or the source named). A source gives no experience, education or remote work.</p>
+    <div className="table-scroll"><table><thead><tr><th>Value</th><th>Source</th><th>AI ({evaluation.applied_model ?? 'applied model'})</th></tr></thead><tbody>
+      {evaluation.values.map(row => <tr key={row.field}><td>{scoredFields[row.field] ?? row.field}</td><td>{valueCell(row.source)}</td><td>{valueCell(row.ai)}</td></tr>)}
     </tbody></table></div>
-    <div className="table-scroll"><table><thead><tr><th>List</th><th>x28 precision / recall</th><th>AI precision / recall</th><th>Items judged (right · wrong · missed by AI)</th></tr></thead><tbody>
-      {evaluation.lists.map(row => <tr key={row.field}><td>{scoredFields[row.field] ?? row.field}</td><td>{listCell(row.x28)}</td><td>{listCell(row.ai)}</td>
+    <div className="table-scroll"><table><thead><tr><th>List</th><th>Source precision / recall</th><th>AI precision / recall</th><th>Items judged (right · wrong · missed by AI)</th></tr></thead><tbody>
+      {evaluation.lists.map(row => <tr key={row.field}><td>{scoredFields[row.field] ?? row.field}</td><td>{listCell(row.source)}</td><td>{listCell(row.ai)}</td>
         <td>{number(row.ai.right)} · {number(row.ai.wrong)} · {number(row.ai.missed)}</td></tr>)}
     </tbody></table></div>
     {evaluation.models.length > 1 && <div className="table-scroll"><table><thead><tr><th>Model, scored on the same truth</th><th>Postings</th>
@@ -324,7 +324,7 @@ const share = (part: number, whole: number) => (whole ? `${Math.round((100 * par
 const tagShare = (coverage: TagCoverage) => share(
   coverage.types.reduce((sum, type) => sum + type.mapped_occurrences, 0), coverage.types.reduce((sum, type) => sum + type.occurrences, 0));
 /** Spot-check verdicts on single values (not lists), pooled over the fields a source gives. */
-function pooled(evaluation: Evaluation, source: 'ai' | 'x28') {
+function pooled(evaluation: Evaluation, source: 'ai' | 'source') {
   const scores = evaluation.values.map(row => row[source]).filter((score): score is ValueScore => Boolean(score));
   const right = scores.reduce((sum, score) => sum + score.right, 0);
   return { right, judged: scores.reduce((sum, score) => sum + score.right + score.wrong + score.missed, 0), fields: scores.length };
@@ -351,7 +351,7 @@ function Figure({ label, value, sub, info, link }: { label: string; value: strin
 /** The five numbers first (docs/restructure-plan.md, /quality): loaded, kept, mapped, AI accuracy, open issues. */
 function Summary({ jobs, tags, evaluation, issues, gaps }: { jobs: JobSummary; tags: TagCoverage; evaluation: Evaluation; issues: OpenIssues; gaps: PostingGaps }) {
   const ai = pooled(evaluation, 'ai');
-  const x28 = pooled(evaluation, 'x28');
+  const src = pooled(evaluation, 'source');
   const open = (kind: string) => issues.byKind.filter(row => row.kind === kind).reduce((sum, row) => sum + row.count, 0);
   const total = issues.byKind.reduce((sum, row) => sum + row.count, 0);
   return <>
@@ -363,13 +363,13 @@ function Summary({ jobs, tags, evaluation, issues, gaps }: { jobs: JobSummary; t
       <Figure label="Mapped" value={tagShare(tags)} sub={`${number(tags.jobs_with_occupation)} of ${number(tags.jobs)} jobs with an occupation`}
         info="Share of x28 tag uses that map to ESCO or our catalogue." />
       <Figure label="AI accuracy" value={evaluation.reviewed_jobs ? share(ai.right, ai.judged) : '—'}
-        sub={evaluation.reviewed_jobs ? `on ${number(evaluation.reviewed_jobs)} checked postings · x28 ${share(x28.right, x28.judged)}` : 'not measured yet'}
+        sub={evaluation.reviewed_jobs ? `on ${number(evaluation.reviewed_jobs)} checked postings · source ${share(src.right, src.judged)}` : 'not measured yet'}
         info={evaluation.reviewed_jobs
-          ? <>{number(ai.right)} of {number(ai.judged)} values right on {number(evaluation.reviewed_jobs)} postings checked by hand; x28 {share(x28.right, x28.judged)} on the {x28.fields} fields it gives.</>
-          : 'Check 20 postings by hand to measure how often the AI and x28 are right.'}
+          ? <>{number(ai.right)} of {number(ai.judged)} values right on {number(evaluation.reviewed_jobs)} postings checked by hand; the source {share(src.right, src.judged)} on the {src.fields} fields it gives.</>
+          : 'Check 20 postings by hand to measure how often the AI and the source are right.'}
         link={<Link className={s.cardLink} href="/review">{evaluation.reviewed_jobs ? 'Check more postings' : 'Start the spot check'}<Icon name="arrow" size={14} className="go" /></Link>} />
-      <Figure label="Open issues" value={number(total)} sub={`${number(open('conflict'))} x28 and AI disagree`}
-        info={<>{number(open('conflict'))} x28 and the AI disagree (the AI wins) · {number(open('unmapped_tag'))} tags without a concept · {number(open('consistency'))} contradictions · {number(open('invalid_ai'))} failed checks.</>} />
+      <Figure label="Open issues" value={number(total)} sub={`${number(open('conflict'))} source and AI disagree`}
+        info={<>{number(open('conflict'))} the source and the AI disagree (the AI wins) · {number(open('unmapped_tag'))} tags without a concept · {number(open('consistency'))} contradictions · {number(open('invalid_ai'))} failed checks.</>} />
       <Figure label="Beginners unstated" value={share(gaps.entryUnclear, gaps.jobs)} sub={`${number(gaps.entryUnclear)} of ${number(gaps.jobs)} counted jobs`}
         info={<>Postings that say nothing about whether beginners are welcome. Also unsaid: {number(gaps.noLanguage)} name no required language, and {number(gaps.viaAgency)} come through agencies that do not name the employer.</>} />
     </section>

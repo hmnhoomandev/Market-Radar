@@ -123,7 +123,7 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 ### M4. Top hard skills
 
 - Only skills of kind `hard`. Each hard skill sits in a three-level tree: category → skill → tool (data-model §2).
-- has(j, s) is true when job *j* has a `radar_job_skills` row for *s* with origin `x28`, `ai` or `manual`, or, when *s* is a category or skill, a row with origin `inferred`. **Tools are never inferred**: inference only goes upwards.
+- has(j, s) is true when job *j* has a `radar_job_skills` row for *s* with origin `source`, `ai` or `manual`, or, when *s* is a category or skill, a row with origin `inferred`. **Tools are never inferred**: inference only goes upwards.
 - share(s) = jobs in J with has(j, s) / |J|.
 - required(s) = jobs in J with a row for *s* whose requirement is `required`. Inferred rows inherit the strongest requirement of the rows they come from.
 - **Levels:**
@@ -140,7 +140,7 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 
 ### M5. Top soft skills
 
-- Only skills of kind `soft`. share(s) = jobs in J with a row for *s* (origin `x28`, `ai` or `manual`) / |J|. There is no hierarchy and no inference.
+- Only skills of kind `soft`. share(s) = jobs in J with a row for *s* (origin `source`, `ai` or `manual`) / |J|. There is no hierarchy and no inference.
 - The AI only confirms or adds soft skills (D5). A soft skill counts once per job, whatever its origins.
 - Data: `{ rows: { id, label, count, share }[] }`.
 - Click: a row toggles `soft`.
@@ -261,7 +261,7 @@ These are not dashboard metrics, but they are defined here so that `/quality` an
   - tag occurrences mapped / all occurrences;
   - both split by method (exact, alias, AI, manual) and by confidence (≥ 0.8, 0.5–0.8, < 0.5).
 - **Exclusions:** jobs outside the universe by reason (duplicate, non-IT, deleted), and the counts of the flags `stale`, `multi_region`, `no_location`, `via_agency` and `language_unknown`.
-- **Agreement** per field (data-model §4): the share of jobs per status `agree`, `refined`, `ai_only`, `x28_only`, `conflict` and `none`.
+- **Agreement** per field (data-model §4): the share of jobs per status `agree`, `refined`, `ai_only`, `source_only`, `conflict` and `none`.
 - **Spot-check accuracy** per field, separately for AI and for x28:
   - For single-value fields: accuracy = right / checked.
   - For lists such as tools and languages, the reviewer marks every extracted item right or wrong and adds the items that were missed:

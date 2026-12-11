@@ -1,4 +1,4 @@
-// What the x28 layer of the star holds right now: exclusions with their reasons, quality flags, agencies and
+// What the star holds right now, for one source or for all of them: exclusions with their reasons, quality flags, agencies and
 // the entry-level split (docs/metrics.md §3). Shared by the ingest report and /quality.
 
 import type { Connection } from '../data/db';
@@ -11,7 +11,7 @@ export type JobSummary = {
   excluded: { deleted: number; duplicate: number; non_it: number };
   duplicate_groups: number;
   flags: { stale: number; multi_region: number; no_location: number; language_unknown: number };
-  via_agency: { total: number; x28_flag: number; agency_list: number; phrase: number };
+  via_agency: { total: number; source_flag: number; agency_list: number; phrase: number };
   entry_level: { yes: number; no: number; unknown: number };
   is_it_by_rule: number;
   with_occupation: number;
@@ -19,7 +19,7 @@ export type JobSummary = {
   as_of: string | null;
 };
 
-export async function jobSummary(db: Connection, source = 'x28'): Promise<JobSummary> {
+export async function jobSummary(db: Connection, source: string | null = null): Promise<JobSummary> {
   const row = (await db.query<Record<string, number>>(
     `SELECT count(*)::int AS jobs,
        count(*) FILTER (WHERE NOT deleted AND duplicate_of IS NULL AND is_it)::int AS universe,
@@ -32,7 +32,7 @@ export async function jobSummary(db: Connection, source = 'x28'): Promise<JobSum
        count(*) FILTER (WHERE 'no_location' = ANY(quality_flags))::int AS no_location,
        count(*) FILTER (WHERE 'language_unknown' = ANY(quality_flags))::int AS language_unknown,
        count(*) FILTER (WHERE via_agency)::int AS via_agency,
-       count(*) FILTER (WHERE agency_reason = 'x28_flag')::int AS x28_flag,
+       count(*) FILTER (WHERE agency_reason = 'source_flag')::int AS source_flag,
        count(*) FILTER (WHERE agency_reason = 'agency_list')::int AS agency_list,
        count(*) FILTER (WHERE agency_reason = 'phrase')::int AS phrase,
        count(*) FILTER (WHERE is_entry_level)::int AS entry_yes,
@@ -40,19 +40,19 @@ export async function jobSummary(db: Connection, source = 'x28'): Promise<JobSum
        count(*) FILTER (WHERE is_entry_level IS NULL)::int AS entry_unknown,
        count(*) FILTER (WHERE occupation_id IS NOT NULL)::int AS with_occupation,
        (SELECT count(*)::int FROM radar_job_fields f JOIN radar_jobs j ON j.id = f.job_id
-          WHERE j.source = $1 AND f.field = 'is_it' AND f.resolved_origin = 'rule') AS is_it_by_rule,
+          WHERE ($1::text IS NULL OR j.source = $1) AND f.field = 'is_it' AND f.resolved_origin = 'rule') AS is_it_by_rule,
        (SELECT count(*)::int FROM radar_issues i JOIN radar_jobs j ON j.id = i.job_id
-          WHERE j.source = $1 AND i.status = 'open') AS open_issues
-     FROM radar_jobs WHERE source = $1`, [source])).rows[0];
+          WHERE ($1::text IS NULL OR j.source = $1) AND i.status = 'open') AS open_issues
+     FROM radar_jobs WHERE ($1::text IS NULL OR source = $1)`, [source])).rows[0];
   const asOf = (await db.query<{ as_of: string | null }>(
-    "SELECT max(as_of) AS as_of FROM radar_pipeline_runs WHERE kind = 'ingest' AND source = $1 AND status = 'ok'", [source])).rows[0].as_of;
+    "SELECT max(as_of) AS as_of FROM radar_pipeline_runs WHERE kind = 'ingest' AND ($1::text IS NULL OR source = $1) AND status = 'ok'", [source])).rows[0].as_of;
   return {
     jobs: row.jobs,
     universe: row.universe,
     excluded: { deleted: row.deleted, duplicate: row.duplicate, non_it: row.non_it },
     duplicate_groups: row.duplicate_groups,
     flags: { stale: row.stale, multi_region: row.multi_region, no_location: row.no_location, language_unknown: row.language_unknown },
-    via_agency: { total: row.via_agency, x28_flag: row.x28_flag, agency_list: row.agency_list, phrase: row.phrase },
+    via_agency: { total: row.via_agency, source_flag: row.source_flag, agency_list: row.agency_list, phrase: row.phrase },
     entry_level: { yes: row.entry_yes, no: row.entry_no, unknown: row.entry_unknown },
     is_it_by_rule: row.is_it_by_rule,
     with_occupation: row.with_occupation,
@@ -81,7 +81,7 @@ export type TagTypeCoverage = {
   /** The most frequent mapped tags that nobody reviewed and whose confidence is below 0.8. */
   top_uncertain: TagCoverageEntry[];
 };
-export type TagCoverage = { types: TagTypeCoverage[]; jobs: number; jobs_with_occupation: number; jobs_with_x28_skills: number; last_run: string | null };
+export type TagCoverage = { types: TagTypeCoverage[]; jobs: number; jobs_with_occupation: number; jobs_with_source_skills: number; last_run: string | null };
 
 export type TagCoverageRow = TagCoverageEntry & { tag_type: string; has_row: boolean };
 
@@ -133,15 +133,15 @@ export async function tagCoverage(db: Connection): Promise<TagCoverage> {
   });
   const jobs = (await db.query<{ jobs: number; with_occupation: number; with_skills: number }>(
     `SELECT count(*)::int AS jobs,
-       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM radar_job_fields f WHERE f.job_id = j.id AND f.field = 'occupation' AND f.x28_value IS NOT NULL AND f.x28_value <> 'null'::jsonb))::int AS with_occupation,
-       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM radar_job_skills k WHERE k.job_id = j.id AND k.origin = 'x28'))::int AS with_skills
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM radar_job_fields f WHERE f.job_id = j.id AND f.field = 'occupation' AND f.source_value IS NOT NULL AND f.source_value <> 'null'::jsonb))::int AS with_occupation,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM radar_job_skills k WHERE k.job_id = j.id AND k.origin = 'source'))::int AS with_skills
      FROM radar_jobs j WHERE j.source = 'x28'`)).rows[0];
   const lastRun = (await db.query<{ finished_at: string | null }>(
     "SELECT max(finished_at)::text AS finished_at FROM radar_pipeline_runs WHERE kind = 'map' AND source = 'x28' AND status = 'ok'")).rows[0].finished_at;
-  return { types, jobs: jobs.jobs, jobs_with_occupation: jobs.with_occupation, jobs_with_x28_skills: jobs.with_skills, last_run: lastRun };
+  return { types, jobs: jobs.jobs, jobs_with_occupation: jobs.with_occupation, jobs_with_source_skills: jobs.with_skills, last_run: lastRun };
 }
 
-export type FieldStatusCount = { field: string } & Record<'agree' | 'refined' | 'ai_only' | 'x28_only' | 'conflict' | 'none', number>;
+export type FieldStatusCount = { field: string } & Record<'agree' | 'refined' | 'ai_only' | 'source_only' | 'conflict' | 'none', number>;
 export type EnrichmentStatus = {
   applied: { model: string; finished_at: string; stats: Record<string, unknown> } | null;
   texts: number;
@@ -154,22 +154,22 @@ export type EnrichmentStatus = {
 /** The AI layer: which model's answers are applied, how the fields resolve, open issues and the model comparison. */
 export async function enrichmentStatus(db: Connection): Promise<EnrichmentStatus> {
   const applied = (await db.query<{ input: string; finished_at: string; stats: Record<string, unknown> }>(
-    `SELECT input, finished_at::text, stats FROM radar_pipeline_runs WHERE kind = 'enrich' AND source = 'x28' AND status = 'ok'
+    `SELECT input, finished_at::text, stats FROM radar_pipeline_runs WHERE kind = 'enrich' AND status = 'ok'
        AND stats->'applied' IS NOT NULL AND stats->'applied' <> 'null'::jsonb ORDER BY finished_at DESC LIMIT 1`)).rows[0];
   const texts = (await db.query<{ texts: number }>(
-    "SELECT count(DISTINCT text_hash)::int AS texts FROM radar_jobs WHERE source = 'x28' AND NOT deleted AND text_clean IS NOT NULL")).rows[0].texts;
+    "SELECT count(DISTINCT text_hash)::int AS texts FROM radar_jobs WHERE NOT deleted AND text_clean IS NOT NULL")).rows[0].texts;
   const fields = (await db.query<FieldStatusCount>(
     `SELECT f.field,
        count(*) FILTER (WHERE f.status = 'agree')::int AS agree, count(*) FILTER (WHERE f.status = 'refined')::int AS refined,
-       count(*) FILTER (WHERE f.status = 'ai_only')::int AS ai_only, count(*) FILTER (WHERE f.status = 'x28_only')::int AS x28_only,
+       count(*) FILTER (WHERE f.status = 'ai_only')::int AS ai_only, count(*) FILTER (WHERE f.status = 'source_only')::int AS source_only,
        count(*) FILTER (WHERE f.status = 'conflict')::int AS conflict, count(*) FILTER (WHERE f.status = 'none')::int AS none
      FROM radar_job_fields f JOIN radar_jobs j ON j.id = f.job_id
-     WHERE j.source = 'x28' AND NOT j.deleted AND j.duplicate_of IS NULL GROUP BY f.field`)).rows;
+     WHERE NOT j.deleted AND j.duplicate_of IS NULL GROUP BY f.field`)).rows;
   const order = ['is_it', 'role_family', 'occupation', 'entry_level', 'experience_min_years', 'education_level', 'remote', 'posting_language'];
   fields.sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field));
   const issues = Object.fromEntries((await db.query<{ kind: string; n: number }>(
     `SELECT i.kind, count(*)::int AS n FROM radar_issues i JOIN radar_jobs j ON j.id = i.job_id
-     WHERE j.source = 'x28' AND NOT j.deleted AND j.duplicate_of IS NULL AND i.status = 'open' GROUP BY i.kind`)).rows.map(row => [row.kind, row.n]));
+     WHERE NOT j.deleted AND j.duplicate_of IS NULL AND i.status = 'open' GROUP BY i.kind`)).rows.map(row => [row.kind, row.n]));
   const unknown = (await db.query<{ term: string; count: number }>(
     "SELECT term, count FROM radar_unknown_terms WHERE concept_type = 'skill' AND status = 'open' ORDER BY count DESC, term LIMIT 15")).rows;
   return {

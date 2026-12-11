@@ -19,7 +19,7 @@ const fieldLabels: Record<JobField, string> = {
   experience_min_years: 'Minimum experience', education_level: 'Minimum education', remote: 'Remote work', posting_language: 'Posting language',
 };
 const originLabels: Record<Origin, { label: string; title: string }> = {
-  x28: { label: 'x28', title: 'From the x28 tags of the posting.' },
+  source: { label: 'Source', title: 'From the data the source gives with the posting.' },
   ai: { label: 'AI', title: 'Read from the posting text by the AI; its quote was checked against the text.' },
   manual: { label: 'Staff', title: 'Set by staff after checking the posting.' },
   rule: { label: 'Rule', title: 'Set by a fixed rule from the other values.' },
@@ -27,7 +27,7 @@ const originLabels: Record<Origin, { label: string; title: string }> = {
   none: { label: '', title: '' },
 };
 const agencyReasons: Record<string, { origin: Origin; title: string }> = {
-  x28_flag: { origin: 'x28', title: 'x28 marks the employer as a recruitment agency.' },
+  source_flag: { origin: 'source', title: 'The source marks the employer as a recruitment agency.' },
   agency_list: { origin: 'rule', title: 'The employer is on the list of recruitment agencies.' },
   phrase: { origin: 'rule', title: 'The posting text says it is posted on behalf of a client.' },
 };
@@ -43,19 +43,19 @@ const flagNotes: Record<string, string> = {
   language_unknown: 'The language of the posting could not be told.',
 };
 
-/** What x28 said, when the value used differs from it. */
-function x28Note(row: FieldRow) {
-  if (!row.x28) return null;
-  return row.status === 'refined' ? `x28 says “${row.x28}”; the AI’s more specific reading is used.`
-    : row.status === 'conflict' ? `x28 says “${row.x28}”; the AI’s reading is used (it reads the whole text).`
-      : `x28 says “${row.x28}”.`;
+/** What the source said, when the value used differs from it. */
+function sourceNote(row: FieldRow) {
+  if (!row.source) return null;
+  return row.status === 'refined' ? `The source says “${row.source}”; the AI’s more specific reading is used.`
+    : row.status === 'conflict' ? `The source says “${row.source}”; the AI’s reading is used (it reads the whole text).`
+      : `The source says “${row.source}”.`;
 }
 
 /** The small label that says where a value comes from; hovering or focusing it shows the quote and the details. */
 function OriginLabel({ origin, agree, quote, note, title }: { origin: Origin; agree?: boolean; quote?: string | null; note?: string | null; title?: string }) {
   if (origin === 'none') return null;
-  const label = agree ? 'x28 + AI' : originLabels[origin].label;
-  const about = title ?? (agree ? 'x28 and the AI give the same value.' : originLabels[origin].title);
+  const label = agree ? 'Source + AI' : originLabels[origin].label;
+  const about = title ?? (agree ? 'The source and the AI give the same value.' : originLabels[origin].title);
   return <span className={s.origin} data-origin={agree ? 'agree' : origin} data-differs={String(Boolean(note))} tabIndex={0}
     aria-label={`${label}. ${quote ? `“${quote}”. ` : ''}${about}${note ? ` ${note}` : ''}`}>
     {label}
@@ -67,7 +67,7 @@ function OriginLabel({ origin, agree, quote, note, title }: { origin: Origin; ag
   </span>;
 }
 
-/** The quote and x28's differing value, written out under the value once "Show quotes" is on. */
+/** The quote and the source's differing value, written out under the value once "Show quotes" is on. */
 function Unfolded({ quote, note }: { quote?: string | null; note?: string | null }) {
   if (!quote && !note) return null;
   return <span className={s.unfolded} aria-hidden="true">
@@ -77,12 +77,12 @@ function Unfolded({ quote, note }: { quote?: string | null; note?: string | null
 }
 
 function Field({ row }: { row: FieldRow }) {
-  const note = x28Note(row);
+  const note = sourceNote(row);
   return <>
     <dt>{fieldLabels[row.field]}</dt>
     <dd>
       {row.value === null ? <span className={s.unknown}>Not stated</span> : <b>{row.value}</b>}
-      <OriginLabel origin={row.origin} agree={row.status === 'agree' && (row.origin === 'x28' || row.origin === 'ai')} quote={row.quote} note={note} />
+      <OriginLabel origin={row.origin} agree={row.status === 'agree' && (row.origin === 'source' || row.origin === 'ai')} quote={row.quote} note={note} />
       <Unfolded quote={row.quote} note={note} />
     </dd>
   </>;
@@ -116,7 +116,7 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
     <header className={s.detailHead}>
       <h2>{job.title}</h2>
       <Info label="How to read this posting">
-        <p>Each value has a label that says where it comes from: x28’s tags, the AI’s reading of the posting text, staff, or a fixed rule.</p>
+        <p>Each value has a label that says where it comes from: the source’s own data, the AI’s reading of the posting text, staff, or a fixed rule.</p>
         <p>Hover a label or a skill for the words in the posting behind it; “Show quotes” writes them all out. A dot marks what is required.</p>
         {demo && <p>Demo posting: invented, like its quotes.</p>}
       </Info>
@@ -185,7 +185,7 @@ function PostingText({ job, demo }: { job: JobDetail; demo: boolean }) {
     <h3>Posting text
       <Info label="About the posting text">
         <p>The text of the posting, with names, e-mail addresses and phone numbers removed.</p>
-        <p>Marked words are the quotes behind the values above; hover a mark to see which. The AI’s quotes are always in the text; x28’s tag phrases are marked only where they appear word for word.</p>
+        <p>Marked words are the quotes behind the values above; hover a mark to see which. The AI’s quotes are always in the text; the source’s tag phrases are marked only where they appear word for word.</p>
         <p>{demo ? 'Demo posting: the text is invented.' : 'Real postings are shown to signed-in staff only, and the text never goes into a CSV.'}</p>
       </Info>
     </h3>

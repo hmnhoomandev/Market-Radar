@@ -242,11 +242,11 @@ async function load(db: Connection, runId: string, postings: { job: X28Job; raw:
   }
 
   // x28 values of the scalar fields; AI and manual values stay untouched.
-  await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text'], ['x28_value', 'jsonb']],
+  await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text'], ['source_value', 'jsonb']],
     appliedJobs.flatMap(job => [
-      { job_id: job.id, field: 'posting_language', x28_value: job.language },
-      { job_id: job.id, field: 'entry_level', x28_value: job.junior },
-      { job_id: job.id, field: 'seniority', x28_value: job.level },
+      { job_id: job.id, field: 'posting_language', source_value: job.language },
+      { job_id: job.id, field: 'entry_level', source_value: job.junior },
+      { job_id: job.id, field: 'seniority', source_value: job.level },
     ]), { conflict: ['job_id', 'field'] });
   await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text']],
     appliedJobs.flatMap(job => resolvedFields.map(field => ({ job_id: job.id, field }))), { conflict: ['job_id', 'field'], update: [] });

@@ -230,7 +230,7 @@ test('a mapping run: reviewed rows, lexical matches, AI choices, projection, iss
     { id: 'x28:2002', is_it: true, role_family_id: 'rf:system-network-engineer', occupation_id: 'esco:occ-sys' },
     { id: 'x28:2003', is_it: false, role_family_id: 'rf:non-it', occupation_id: 'esco:occ-car' },
   ]);
-  const skills = (await db.query("SELECT skill_id FROM radar_job_skills WHERE job_id = 'x28:2001' AND origin = 'x28' ORDER BY skill_id")).rows;
+  const skills = (await db.query("SELECT skill_id FROM radar_job_skills WHERE job_id = 'x28:2001' AND origin = 'source' ORDER BY skill_id")).rows;
   assert.deepEqual(skills, [{ skill_id: 'soft:teamwork' }, { skill_id: 'tech:java' }]);
   const issue = `x28:${onCall[0]}:${onCall[1]}`;
   assert.deepEqual((await db.query("SELECT field FROM radar_issues WHERE kind = 'unmapped_tag' AND status = 'open'")).rows, [{ field: issue }],

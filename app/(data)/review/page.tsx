@@ -4,7 +4,7 @@ import { Panel } from '../../components/panel';
 import { staffSession } from '../../../lib/auth/session';
 import { database, databaseEnabled } from '../../../lib/data/db';
 import { one, type Query } from '../../../lib/query';
-import { highlight, reviewPosting, reviewSample, reviewVersion, SAMPLE_SIZE, x28ValueFields, type ListField, type ListItem, type ReviewPosting, type ValueField } from '../../../lib/pipeline/review';
+import { highlight, reviewPosting, reviewSample, reviewVersion, SAMPLE_SIZE, sourceValueFields, type ListField, type ListItem, type ReviewPosting, type ValueField } from '../../../lib/pipeline/review';
 import { saveSpotCheck } from './actions';
 import styles from './review.module.css';
 
@@ -23,7 +23,7 @@ export default async function Review({ searchParams }: { searchParams: Promise<Q
   })) : null;
   const done = data?.sample.entries.filter(entry => entry.reviewed).length ?? 0;
 
-  return <><PageHead title="Spot check" info={<>Check what the AI and x28 say about {SAMPLE_SIZE} postings against the text (about 30–40 minutes).
+  return <><PageHead title="Spot check" info={<>Check what the AI and the source say about {SAMPLE_SIZE} postings against the text (about 30–40 minutes).
     The result is the accuracy per field on Data quality.</>}><Link className="button quiet" href="/quality">Data quality</Link></PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
     {one(query, 'saved') && <p className="notice" role="status" data-tone="ok">Saved. {data?.sample.entries.length ? `${done} of ${data.sample.entries.length} postings checked.` : ''}</p>}
@@ -31,11 +31,11 @@ export default async function Review({ searchParams }: { searchParams: Promise<Q
     {!session && <Panel title="Staff access"><p className="empty">This page is for signed-in staff.</p>
       <p className="button-row"><Link className="button" href="/signin">Sign in</Link></p></Panel>}
     {session && !data && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
-    {data && !data.sample.model && <Panel title="Nothing to check yet"><p className="empty">No AI answers are applied. Run <code>npm run pipeline -- enrich x28</code> first.</p></Panel>}
+    {data && !data.sample.model && <Panel title="Nothing to check yet"><p className="empty">No AI answers are applied. Run <code>npm run pipeline -- enrich</code> first.</p></Panel>}
     {data && data.posting && <PostingForm posting={data.posting} families={data.families} education={data.education} canSave={session?.role === 'editor'} />}
     {data && jobId && !data.posting && <p className="notice" role="alert">Unknown posting {jobId}.</p>}
     {data && data.sample.model && <section className="panel"><h2>Sample ({done} of {data.sample.entries.length} checked by you)</h2>
-      <p>Stratified: postings where x28 and the AI disagree, non-German postings, the junior and the general part of the x28 sample.
+      <p>Stratified: postings where the source and the AI disagree, non-German postings, the junior and the general part of the x28 sample.
         Postings someone has checked stay in the sample. AI answers: {data.sample.model}.</p>
       <div className="table-scroll"><table><thead><tr><th>#</th><th>Posting</th><th>Company</th><th>Language</th><th>Why in the sample</th><th>Checked</th></tr></thead><tbody>
         {data.sample.entries.map((entry, index) => <tr key={entry.job_id}><td>{index + 1}</td>
@@ -64,7 +64,7 @@ function PostingForm({ posting, families, education, canSave }: { posting: Revie
     ...Object.values(posting.fields).map(field => ({ quote: field.evidence, source: 'ai' as const })),
     ...Object.values(posting.lists).flat().flatMap(item => [
       ...(item.ai ? [{ quote: item.ai.evidence, source: 'ai' as const }] : []),
-      ...(item.x28 ? [{ quote: item.x28.evidence, source: 'x28' as const }] : []),
+      ...(item.source ? [{ quote: item.source.evidence, source: 'source' as const }] : []),
     ]),
   ];
   const previous = posting.previous;
@@ -91,32 +91,32 @@ function PostingForm({ posting, families, education, canSave }: { posting: Revie
   };
   const wrong = new Set(previous?.wrong ?? []);
   const named = (item: ListItem) => [item.ai ? `AI${item.ai.requirement !== 'unknown' ? ` (${item.ai.requirement}${item.ai.min_level ? `, ${item.ai.min_level}` : ''})` : item.ai.min_level ? ` (${item.ai.min_level})` : ''}` : '',
-    item.x28 ? `x28${item.x28.min_level ? ` (${item.x28.min_level})` : ''}` : ''].filter(Boolean).join(' · ');
+    item.source ? `source${item.source.min_level ? ` (${item.source.min_level})` : ''}` : ''].filter(Boolean).join(' · ');
 
   return <section className="panel"><h2>{posting.title}</h2>
-    <p>{posting.company} · {posting.posting_language ?? 'language unknown'} · {posting.sample ?? ''} sample{posting.url ? <> · <a className="text-link" href={posting.url} target="_blank" rel="noreferrer">x28 posting</a></> : null}
+    <p>{posting.company} · {posting.posting_language ?? 'language unknown'} · {posting.sample ?? ''} sample{posting.url ? <> · <a className="text-link" href={posting.url} target="_blank" rel="noreferrer">posting</a></> : null}
       {previous ? ' · checked before: saving replaces your earlier verdicts' : ''}</p>
     <div className={styles.layout}>
       <div>
-        <div className={styles.legend}><span className={styles.ai}>AI quote</span><span className={styles.x28}>x28 phrase</span><span className={styles.both}>both</span></div>
-        <div className={styles.text}>{highlight(posting.text, quotes).map((segment, index) => segment.ai || segment.x28
-          ? <mark key={index} className={segment.ai && segment.x28 ? styles.both : segment.ai ? styles.ai : styles.x28}>{segment.text}</mark>
+        <div className={styles.legend}><span className={styles.ai}>AI quote</span><span className={styles.x28}>source phrase</span><span className={styles.both}>both</span></div>
+        <div className={styles.text}>{highlight(posting.text, quotes).map((segment, index) => segment.ai || segment.source
+          ? <mark key={index} className={segment.ai && segment.source ? styles.both : segment.ai ? styles.ai : styles.x28}>{segment.text}</mark>
           : <span key={index}>{segment.text}</span>)}</div>
       </div>
       <form action={saveSpotCheck}>
         <input type="hidden" name="job" value={posting.id} />
         <input type="hidden" name="version" value={reviewVersion(posting)} />
-        <p>Pick the correct value from the text, whatever the AI and x28 say. “—” means no value.</p>
-        <div className="table-scroll"><table><thead><tr><th>Field</th><th>x28</th><th>AI</th><th>Correct</th></tr></thead><tbody>
+        <p>Pick the correct value from the text, whatever the AI and the source say. “—” means no value.</p>
+        <div className="table-scroll"><table><thead><tr><th>Field</th><th>Source</th><th>AI</th><th>Correct</th></tr></thead><tbody>
           {(Object.keys(fieldLabels) as ValueField[]).map(field => <tr key={field}><td>{fieldLabels[field]}</td>
-            <td>{x28ValueFields.includes(field) ? label(field, posting.fields[field].x28) : 'n/a'}</td>
+            <td>{sourceValueFields.includes(field) ? label(field, posting.fields[field].source) : 'n/a'}</td>
             <td>{label(field, posting.fields[field].ai)}{posting.fields[field].evidence ? <div className={styles.quote}>“{posting.fields[field].evidence}”</div> : null}</td>
             <td>{inputs[field]}</td></tr>)}
         </tbody></table></div>
         <p>Every item below counts as right unless you mark it wrong: read each one. An item is right when the posting asks for it.</p>
         {(Object.keys(listLabels) as ListField[]).map(field => <div className="table-scroll" key={field}><table><thead><tr><th>{listLabels[field]}</th><th>Named by</th><th>Evidence</th><th>Wrong</th></tr></thead><tbody>
           {posting.lists[field].length ? posting.lists[field].map(item => <tr key={item.id}><td>{item.label}</td><td>{named(item)}</td>
-            <td className={styles.quote}>{[item.ai?.evidence, item.x28?.evidence].filter(Boolean).map(text => `“${text}”`).join(' · ')}</td>
+            <td className={styles.quote}>{[item.ai?.evidence, item.source?.evidence].filter(Boolean).map(text => `“${text}”`).join(' · ')}</td>
             <td><label className={styles.wrong}><input type="checkbox" name="wrong" value={`${field}:${item.id}`} defaultChecked={wrong.has(`${field}:${item.id}`)} /> wrong</label></td></tr>)
             : <tr><td colSpan={4}>None named.</td></tr>}
         </tbody></table></div>)}

@@ -1,7 +1,7 @@
-// The resolve step (docs/data-model.md §4, §7): a pure function of the x28 values, the valid AI values, the
+// The resolve step (docs/data-model.md §4, §7): a pure function of the source values, the valid AI values, the
 // manual values and the configuration. It fills resolved_value, resolved_origin and status in radar_job_fields,
 // copies the resolved values into radar_jobs, and opens or closes issues. It can be re-run at any time.
-// Until AI enrichment (step 6) runs, the AI values are absent and the x28 values and rules decide.
+// Until AI enrichment (step 6) runs, the AI values are absent and the source values and rules decide.
 
 import type { Connection } from '../data/db';
 import type { FieldStatus, ResolvedField, ResolvedOrigin, Seniority } from '../domain/vocabulary';
@@ -16,7 +16,7 @@ export const NON_IT = 'rf:non-it';
 export type FamilyInfo = { id: string; is_it: boolean; catch_all: boolean; refines: string[] };
 export type ResolveConfig = { families: ReadonlyMap<string, FamilyInfo>; entry: EntryTerms };
 
-export type FieldValues = { x28_value: unknown; ai_value: unknown; manual_value: unknown };
+export type FieldValues = { source_value: unknown; ai_value: unknown; manual_value: unknown };
 export type OccupationCandidate = { occupation_id: string; family_id: string };
 export type JobInput = {
   id: string;
@@ -24,7 +24,7 @@ export type JobInput = {
   /** PII-stripped text, for the entry-level phrases. */
   text: string | null;
   fields: Partial<Record<ResolvedField, FieldValues>>;
-  /** Occupations of the job's mapped JOB tags, in x28 order. */
+  /** Occupations of the job's mapped JOB tags, in the source order. */
   candidates: OccupationCandidate[];
 };
 export type FieldResult = { resolved_value: unknown; resolved_origin: ResolvedOrigin; status: FieldStatus };
@@ -34,10 +34,10 @@ export type Resolution = { fields: Record<ResolvedField, FieldResult>; issues: I
 const present = (value: unknown) => value !== null && value !== undefined;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** How the x28 and AI values relate, judged against the resolved value when only one of them exists. */
-function compare(x28: unknown, ai: unknown, resolved: unknown): FieldStatus {
-  if (present(x28) && present(ai)) return same(x28, ai) ? 'agree' : 'conflict';
-  if (present(x28)) return present(resolved) && !same(resolved, x28) ? 'conflict' : 'x28_only';
+/** How the source and AI values relate, judged against the resolved value when only one of them exists. */
+function compare(src: unknown, ai: unknown, resolved: unknown): FieldStatus {
+  if (present(src) && present(ai)) return same(src, ai) ? 'agree' : 'conflict';
+  if (present(src)) return present(resolved) && !same(resolved, src) ? 'conflict' : 'source_only';
   if (present(ai)) return present(resolved) && !same(resolved, ai) ? 'conflict' : 'ai_only';
   return 'none';
 }
@@ -46,7 +46,7 @@ const result = (resolved_value: unknown, resolved_origin: ResolvedOrigin, status
   ({ resolved_value: present(resolved_value) ? resolved_value : null, resolved_origin: present(resolved_value) ? resolved_origin : 'none', status });
 
 export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
-  const get = (field: ResolvedField) => job.fields[field] ?? { x28_value: null, ai_value: null, manual_value: null };
+  const get = (field: ResolvedField) => job.fields[field] ?? { source_value: null, ai_value: null, manual_value: null };
   const fields = {} as Record<ResolvedField, FieldResult>;
   const issues: IssueDraft[] = [];
 
@@ -57,67 +57,67 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
       : result(ai, 'ai', compare(null, ai, ai));
   }
 
-  // Posting language: x28 when it is one of the four posting languages, otherwise the AI.
+  // Posting language: the source when it is one of the four posting languages, otherwise the AI.
   {
-    const { x28_value, ai_value: ai, manual_value: manual } = get('posting_language');
-    const x28 = typeof x28_value === 'string' && POSTING_LANGUAGES.includes(x28_value) ? x28_value : null;
-    const [value, origin]: [unknown, ResolvedOrigin] = present(manual) ? [manual, 'manual'] : present(x28) ? [x28, 'x28'] : [ai, 'ai'];
-    fields.posting_language = result(value, origin, compare(x28, ai, value));
+    const { source_value, ai_value: ai, manual_value: manual } = get('posting_language');
+    const src = typeof source_value === 'string' && POSTING_LANGUAGES.includes(source_value) ? source_value : null;
+    const [value, origin]: [unknown, ResolvedOrigin] = present(manual) ? [manual, 'manual'] : present(src) ? [src, 'source'] : [ai, 'ai'];
+    fields.posting_language = result(value, origin, compare(src, ai, value));
   }
 
   // IT or not: agreement, else the single value; on a conflict the AI wins (the spot check found it more
-  // accurate, data-model §8); nothing at all → IT, because x28 tags the whole sample as IT.
+  // accurate, data-model §8); nothing at all → IT, because the x28 sample is tagged as IT.
   {
-    const { x28_value: x28, ai_value: ai, manual_value: manual } = get('is_it');
+    const { source_value: src, ai_value: ai, manual_value: manual } = get('is_it');
     const [value, origin]: [unknown, ResolvedOrigin] = present(manual) ? [manual, 'manual']
-      : present(x28) && present(ai) && x28 !== ai ? [ai, 'ai']
-        : present(x28) ? [x28, 'x28'] : present(ai) ? [ai, 'ai'] : [true, 'rule'];
-    fields.is_it = result(value, origin, compare(x28, ai, value));
+      : present(src) && present(ai) && src !== ai ? [ai, 'ai']
+        : present(src) ? [src, 'source'] : present(ai) ? [ai, 'ai'] : [true, 'rule'];
+    fields.is_it = result(value, origin, compare(src, ai, value));
   }
   const isIt = fields.is_it.resolved_value !== false;
 
   // Role family.
   {
-    const { x28_value, ai_value, manual_value: manual } = get('role_family');
+    const { source_value, ai_value, manual_value: manual } = get('role_family');
     const family = (value: unknown) => typeof value === 'string' ? config.families.get(value) : undefined;
     const specific = (value: unknown) => Boolean(family(value) && !family(value)!.catch_all);
     let value: unknown;
     let origin: ResolvedOrigin;
     let status: FieldStatus;
     if (present(manual)) {
-      [value, origin, status] = [manual, 'manual', compare(x28_value, ai_value, manual)];
+      [value, origin, status] = [manual, 'manual', compare(source_value, ai_value, manual)];
     } else if (!isIt) {
       value = NON_IT;
-      origin = x28_value === NON_IT ? 'x28' : ai_value === NON_IT ? 'ai' : 'rule';
-      status = compare(x28_value, ai_value, value);
+      origin = source_value === NON_IT ? 'source' : ai_value === NON_IT ? 'ai' : 'rule';
+      status = compare(source_value, ai_value, value);
     } else {
       // A non-IT family cannot stand for an IT job: treat it as no answer.
-      const x28 = family(x28_value)?.is_it ? x28_value : null;
+      const src = family(source_value)?.is_it ? source_value : null;
       const ai = family(ai_value)?.is_it ? ai_value : null;
-      if (present(x28) && present(ai) && x28 !== ai) {
-        const refines = specific(ai) && (!specific(x28) || family(ai)!.refines.includes(x28 as string));
+      if (present(src) && present(ai) && src !== ai) {
+        const refines = specific(ai) && (!specific(src) || family(ai)!.refines.includes(src as string));
         [value, origin, status] = refines ? [ai, 'ai', 'refined'] : [ai, 'ai', 'conflict'];
-      } else if (present(x28)) [value, origin, status] = [x28, 'x28', present(ai) ? 'agree' : 'x28_only'];
+      } else if (present(src)) [value, origin, status] = [src, 'source', present(ai) ? 'agree' : 'source_only'];
       else if (present(ai)) [value, origin, status] = [ai, 'ai', 'ai_only'];
       else [value, origin, status] = [OTHER_IT, 'rule', 'none'];
     }
     fields.role_family = result(value, origin, status);
   }
 
-  // Occupation: the first mapped JOB tag (IT occupations first, as in x28/project.ts), unless another JOB tag of
+  // Occupation: the first mapped JOB tag (IT occupations first, as in sources/x28/project.ts), unless another JOB tag of
   // the job belongs to the AI's family.
   {
     const { manual_value: manual } = get('occupation');
     const aiFamily = fields.role_family.resolved_origin === 'ai' ? fields.role_family.resolved_value : null;
     const pick = job.candidates.find(candidate => candidate.family_id === aiFamily) ?? job.candidates[0];
-    fields.occupation = present(manual) ? result(manual, 'manual', pick ? 'x28_only' : 'none')
-      : result(pick?.occupation_id ?? null, 'x28', pick ? 'x28_only' : 'none');
+    fields.occupation = present(manual) ? result(manual, 'manual', pick ? 'source_only' : 'none')
+      : result(pick?.occupation_id ?? null, 'source', pick ? 'source_only' : 'none');
   }
 
   // Entry level: the decision order of data-model §4.
   {
-    const { x28_value, ai_value, manual_value: manual } = get('entry_level');
-    const x28 = x28_value === true ? true : null; // x28 only ever says JUNIOR; null never means false
+    const { source_value, ai_value, manual_value: manual } = get('entry_level');
+    const src = source_value === true ? true : null; // a source only ever says JUNIOR; null never means false
     const ai = typeof ai_value === 'boolean' ? ai_value : null; // "unknown" counts as no answer
     const experience = fields.experience_min_years.resolved_value;
     const years = typeof experience === 'number' ? experience : null;
@@ -128,32 +128,32 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
     if (present(manual)) [value, origin] = [manual as boolean, 'manual'];
     else if (years !== null && years >= 3) {
       [value, origin] = [false, 'rule'];
-      if (x28 === true || ai === true || entryRule) {
-        issues.push({ kind: 'consistency', field: 'entry_level', detail: { experience_min_years: years, x28, ai, entry_keyword: entryRule } });
+      if (src === true || ai === true || entryRule) {
+        issues.push({ kind: 'consistency', field: 'entry_level', detail: { experience_min_years: years, source: src, ai, entry_keyword: entryRule } });
       }
     } else if (ai !== null) [value, origin] = [ai, 'ai'];
     else if (title === 'senior') [value, origin] = [false, 'rule'];
     else if (years !== null && years <= 1) [value, origin] = [true, 'rule'];
     else if (entryRule) [value, origin] = [true, 'rule'];
     else if (years !== null && years >= 2) [value, origin] = [false, 'rule'];
-    else if (x28) [value, origin] = [true, 'x28'];
+    else if (src) [value, origin] = [true, 'source'];
     else [value, origin] = [null, 'none'];
-    fields.entry_level = result(value, origin, compare(x28, ai, value));
+    fields.entry_level = result(value, origin, compare(src, ai, value));
   }
 
   // Seniority: the finer label (docs/data-pipeline-plan.md §5). A person's value wins, then the AI's, then the source's.
   // The label never contradicts the resolved entry level, which has its own rules above: an entry level says junior,
   // and a not-entry level says mid (or senior when the title says so). A job with no label and no entry level has no level.
   {
-    const { x28_value, ai_value, manual_value: manual } = get('seniority');
+    const { source_value, ai_value, manual_value: manual } = get('seniority');
     const label = (value: unknown): Seniority | null => typeof value === 'string' && (seniorities as readonly string[]).includes(value) ? value as Seniority : null;
     const group = (value: Seniority | null) => value ? seniorityGroupOf(value) : null;
-    const [source, ai] = [label(x28_value), label(ai_value)];
+    const [source, ai] = [label(source_value), label(ai_value)];
     let value: Seniority | null;
     let origin: ResolvedOrigin;
     if (present(manual)) [value, origin] = [label(manual), 'manual'];
     else if (ai) [value, origin] = [ai, 'ai'];
-    else if (source) [value, origin] = [source, 'x28'];
+    else if (source) [value, origin] = [source, 'source'];
     else [value, origin] = [null, 'none'];
     const entry = fields.entry_level.resolved_value;
     if (origin !== 'manual') {
@@ -169,8 +169,8 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
     // The entry level carries the issue for a level that disagrees: one issue, not two.
     if (field === 'seniority') continue;
     if (status !== 'conflict' || resolved_origin === 'manual' || issues.some(issue => issue.field === field)) continue;
-    const { x28_value, ai_value } = get(field);
-    issues.push({ kind: 'conflict', field, detail: { x28: x28_value ?? null, ai: ai_value ?? null, resolved: resolved_value, origin: resolved_origin } });
+    const { source_value, ai_value } = get(field);
+    issues.push({ kind: 'conflict', field, detail: { source: source_value ?? null, ai: ai_value ?? null, resolved: resolved_value, origin: resolved_origin } });
   }
   return { fields, issues };
 }
@@ -194,7 +194,7 @@ export async function applyResolution(db: Connection, jobIds: string[], config: 
   const jobs = (await db.query<{ id: string; title: string; text_clean: string | null }>(
     'SELECT id, title, text_clean FROM radar_jobs WHERE id = ANY($1::text[])', [jobIds])).rows;
   const fieldRows = (await db.query<FieldValues & { job_id: string; field: ResolvedField }>(
-    'SELECT job_id, field, x28_value, ai_value, manual_value FROM radar_job_fields WHERE job_id = ANY($1::text[])', [jobIds])).rows;
+    'SELECT job_id, field, source_value, ai_value, manual_value FROM radar_job_fields WHERE job_id = ANY($1::text[])', [jobIds])).rows;
   const candidateRows = (await db.query<OccupationCandidate & { job_id: string }>(
     `SELECT t.job_id, m.concept_id AS occupation_id, f.family_id
      FROM radar_job_tags t

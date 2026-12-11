@@ -222,17 +222,17 @@ export async function languagesMetric(db: Connection, filter: Filter): Promise<M
   const statedJobs = base - noneStated;
   const withoutGerman = stated.filter(row => !row.key.split('+').includes('de')).reduce((sum, row) => sum + row.count, 0);
 
-  const levels = await withJobs<{ level: typeof germanLevelBuckets[number]; count: number; from_x28: number }>(db, filter, ignore, () => `
+  const levels = await withJobs<{ level: typeof germanLevelBuckets[number]; count: number; from_source: number }>(db, filter, ignore, () => `
     SELECT CASE WHEN s.min_level IN ('A1','A2') THEN 'A1-A2' WHEN s.min_level IN ('B1','B2') THEN s.min_level
                 WHEN s.min_level IN ('C1','C2') THEN 'C1-C2' ELSE 'unknown' END AS level,
       count(*)::int AS count,
       count(*) FILTER (WHERE (SELECT l.origin FROM radar_job_languages l
         WHERE l.job_id = s.job_id AND l.language = 'de' AND l.min_level IS NOT NULL
-        ORDER BY CASE l.origin WHEN 'manual' THEN 0 WHEN 'ai' THEN 1 ELSE 2 END LIMIT 1) = 'x28')::int AS from_x28
+        ORDER BY CASE l.origin WHEN 'manual' THEN 0 WHEN 'ai' THEN 1 ELSE 2 END LIMIT 1) = 'source')::int AS from_source
     FROM (${statedLanguagesSql}) s JOIN j ON j.id = s.job_id WHERE s.language = 'de' GROUP BY 1`);
   const germanJobs = levels.reduce((sum, row) => sum + row.count, 0);
-  const notes = levels.some(row => row.from_x28)
-    ? ['Some German levels come from x28 and are approximate (elementary = A2, good = B2, native = C2).'] : [];
+  const notes = levels.some(row => row.from_source)
+    ? ['Some German levels come from the source and are approximate (elementary = A2, good = B2, native = C2).'] : [];
   return result({
     combinations,
     germanNotRequired: { count: withoutGerman, base: statedJobs, share: share(withoutGerman, statedJobs) },

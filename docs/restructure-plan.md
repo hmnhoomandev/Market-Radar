@@ -65,7 +65,7 @@ One product on one data model:
 | `/` | everyone | **Overview:** key figures and nine panels with cross-filtering (today's `/explorer`), and a link to "show these postings". |
 | `/builder` | everyone | **Builder**, the idea of Human's `/analysis` on our metrics. Pick a dimension and an optional second one, then a view: bars, heat map, monthly trend or table. Includes presets, CSV, and a click on a group opens the jobs behind it. Its dimensions are the filter dimensions (role family, occupation, canton, hard skill, soft skill, language, language set, employer, experience, education, entry level) plus month. That makes every drill-down an ordinary filter link. |
 | `/jobs` | everyone | **Jobs:** the postings that match the filter, 25 per page, with CSV. |
-| `/jobs/[id]` | everyone | **One posting:** each field with its origin (x28, AI, rule) and the AI's quote; skills and languages. Staff also get the link to the original. |
+| `/jobs/[id]` | everyone | **One posting:** each field with its origin (source, AI, rule) and the AI's quote; skills and languages. Staff also get the link to the original. |
 | `/quality` | staff | **Data quality:** a short summary first (loaded, kept, mapped, AI accuracy, open issues); the existing sections follow, folded. `/review` is reached from here. |
 | `/signin` | everyone | Sign-in form: local editor password or staff account. |
 | `/settings` | everyone | The signed-in account, the data shown (database, source, as-of date) and the sidebar preference; links to the docs. |

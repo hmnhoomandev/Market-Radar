@@ -184,7 +184,7 @@ export type ResolvedJobLanguage = Omit<JobLanguageRow, 'origin'> & {
 export type JobFieldRow = {
   job_id: string;
   field: ResolvedField;
-  x28_value: unknown;
+  source_value: unknown;
   ai_value: unknown;
   ai_evidence: string | null;
   ai_confidence: number | null;

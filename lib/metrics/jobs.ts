@@ -123,8 +123,8 @@ export async function jobsCsv(db: Connection, filter: Filter, { withUrl, sort = 
 
 // One posting -------------------------------------------------------------------------------------------
 
-export type Origin = 'x28' | 'ai' | 'manual' | 'rule' | 'inferred' | 'none';
-export type FieldStatus = 'agree' | 'refined' | 'ai_only' | 'x28_only' | 'conflict' | 'none';
+export type Origin = 'source' | 'ai' | 'manual' | 'rule' | 'inferred' | 'none';
+export type FieldStatus = 'agree' | 'refined' | 'ai_only' | 'source_only' | 'conflict' | 'none';
 export const jobFields = ['is_it', 'role_family', 'occupation', 'entry_level', 'experience_min_years', 'education_level', 'remote', 'posting_language'] as const;
 export type JobField = typeof jobFields[number];
 
@@ -134,8 +134,8 @@ export type FieldRow = {
   value: string | null;
   origin: Origin;
   status: FieldStatus;
-  /** x28's value, when it differs from the one used. */
-  x28: string | null;
+  /** the source's value, when it differs from the one used. */
+  source: string | null;
   quote: string | null;
 };
 export type SkillItem = { id: string; label: string; requirement: string; origins: Origin[]; quote: string | null };
@@ -159,7 +159,7 @@ export type JobDetail = {
   hardSkills: SkillItem[]; implied: ImpliedSkill[]; softSkills: SkillItem[]; languages: LanguageItem[];
 };
 
-const originOrder: Origin[] = ['manual', 'ai', 'x28', 'rule', 'inferred', 'none'];
+const originOrder: Origin[] = ['manual', 'ai', 'source', 'rule', 'inferred', 'none'];
 const requirementOrder = (requirement: string) => (requirement === 'required' ? 0 : requirement === 'unknown' ? 1 : 2);
 
 /** A posting with every value and where it came from; null when no job has this id. */
@@ -178,10 +178,10 @@ export async function jobDetail(db: Connection, id: string): Promise<JobDetail |
   if (!job) return null;
 
   const stored = new Map((await db.query<{
-    field: JobField; x28: string | null; ai: string | null; resolved: string | null; origin: Origin; status: FieldStatus; quote: string | null;
-  }>(`SELECT field, x28_value #>> '{}' AS x28, ai_value #>> '{}' AS ai, resolved_value #>> '{}' AS resolved, resolved_origin AS origin,
+    field: JobField; source: string | null; ai: string | null; resolved: string | null; origin: Origin; status: FieldStatus; quote: string | null;
+  }>(`SELECT field, source_value #>> '{}' AS source, ai_value #>> '{}' AS ai, resolved_value #>> '{}' AS resolved, resolved_origin AS origin,
       status, ai_evidence AS quote FROM radar_job_fields WHERE job_id = $1`, [id])).rows.map(row => [row.field, row]));
-  const labels = await valueLabels(db, [job.occupation_id, stored.get('occupation')?.x28 ?? null]);
+  const labels = await valueLabels(db, [job.occupation_id, stored.get('occupation')?.source ?? null]);
   // The values the metrics use live on the job; the fields table says where each came from.
   const used: Record<JobField, unknown> = {
     is_it: job.is_it, role_family: job.role_family_id, occupation: job.occupation_id, entry_level: job.is_entry_level,
@@ -191,10 +191,10 @@ export async function jobDetail(db: Connection, id: string): Promise<JobDetail |
   const fields = jobFields.map((field): FieldRow => {
     const row = stored.get(field);
     const value = display(field, used[field], labels);
-    const x28 = row?.x28 == null ? null : display(field, parse(field, row.x28), labels);
+    const src = row?.source == null ? null : display(field, parse(field, row.source), labels);
     return {
       field, value, origin: value === null ? 'none' : row?.origin ?? 'none', status: row?.status ?? 'none',
-      x28: x28 !== null && x28 !== value ? x28 : null,
+      source: src !== null && src !== value ? src : null,
       quote: row && row.ai !== null && row.quote && display(field, parse(field, row.ai), labels) === value ? row.quote : null,
     };
   });

@@ -35,8 +35,8 @@ test('month arithmetic, ranking and the z-test', () => {
 type Job = {
   id: string; company: string; family: string; created: string; occupation?: string; entry?: boolean | null; isIt?: boolean;
   exp?: number | null; edu?: string | null; agency?: boolean; flags?: string[]; duplicateOf?: string;
-  cantons?: [string, number][]; skills?: [string, 'x28' | 'ai', 'required' | 'preferred' | 'unknown'][];
-  languages?: [string, 'x28' | 'ai', string | null, 'required' | 'preferred' | 'unknown'][];
+  cantons?: [string, number][]; skills?: [string, 'source' | 'ai', 'required' | 'preferred' | 'unknown'][];
+  languages?: [string, 'source' | 'ai', string | null, 'required' | 'preferred' | 'unknown'][];
 };
 
 async function addJobs(db: Connection, jobs: Job[]) {
@@ -45,7 +45,7 @@ async function addJobs(db: Connection, jobs: Job[]) {
         role_family_id, is_it, is_entry_level, experience_min_years, education_level_id, via_agency, agency_reason, quality_flags, duplicate_of)
       VALUES ($1, 'x28', $2, $3, $4, '2026-12-01', '2026-12-01', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`, [
       job.id, job.id.slice(4), `Job ${job.id}`, job.created, job.company, job.occupation ?? null, job.family, job.isIt ?? true, job.entry ?? null,
-      job.exp ?? null, job.edu ?? null, job.agency ?? false, job.agency ? 'x28_flag' : null, job.flags ?? [], job.duplicateOf ?? null]);
+      job.exp ?? null, job.edu ?? null, job.agency ?? false, job.agency ? 'source_flag' : null, job.flags ?? [], job.duplicateOf ?? null]);
     for (const [index, [canton, count]] of (job.cantons ?? []).entries()) {
       await db.query('INSERT INTO radar_job_locations(job_id, canton, n_locations, is_primary) VALUES ($1, $2, $3, $4)', [job.id, canton, count, index === 0]);
     }
@@ -66,21 +66,21 @@ const eighteen: [string, number][] = ['AG', 'AI', 'AR', 'BL', 'BS', 'FR', 'GE', 
 const fixture: Job[] = [
   { id: 'x28:1', company: 'x28:c1', family: 'rf:software-developer', occupation: 'esco:occ-dev', created: '2026-11-10T09:00:00+01:00', entry: true,
     exp: 1, edu: 'efz', cantons: [['ZH', 52]],
-    skills: [['tech:postgresql', 'x28', 'unknown'], ['tech:postgresql', 'ai', 'preferred'], ['tech:mysql', 'ai', 'required']],
-    languages: [['de', 'x28', 'B2', 'unknown'], ['de', 'ai', 'C1', 'required'], ['en', 'ai', null, 'preferred']] },
+    skills: [['tech:postgresql', 'source', 'unknown'], ['tech:postgresql', 'ai', 'preferred'], ['tech:mysql', 'ai', 'required']],
+    languages: [['de', 'source', 'B2', 'unknown'], ['de', 'ai', 'C1', 'required'], ['en', 'ai', null, 'preferred']] },
   // 23:30 UTC on 31 October is 1 November in Zurich.
   { id: 'x28:2', company: 'x28:c1', family: 'rf:other-it', created: '2026-10-31T23:30:00Z', entry: false, exp: 2, edu: 'bachelor',
     cantons: eighteen, flags: ['multi_region'], skills: [['tech:sql', 'ai', 'required']], languages: [['en', 'ai', 'B2', 'preferred']] },
   { id: 'x28:3', company: 'x28:c2', family: 'rf:other-it', created: '2026-10-05T10:00:00+02:00', agency: true, flags: ['stale', 'no_location'],
-    skills: [['tech:python', 'x28', 'unknown'], ['soft:teamwork', 'x28', 'unknown']], languages: [['en', 'x28', 'B2', 'unknown']] },
+    skills: [['tech:python', 'source', 'unknown'], ['soft:teamwork', 'source', 'unknown']], languages: [['en', 'source', 'B2', 'unknown']] },
   { id: 'x28:4', company: 'x28:c3', family: 'rf:web-frontend-developer', occupation: 'esco:occ-web', created: '2025-06-15T10:00:00+02:00', entry: true,
     exp: 5, edu: 'none', cantons: [['BE', 1]], flags: ['stale'],
-    skills: [['tech:react', 'ai', 'required'], ['soft:teamwork', 'ai', 'unknown'], ['soft:communication', 'x28', 'unknown']],
+    skills: [['tech:react', 'ai', 'required'], ['soft:teamwork', 'ai', 'unknown'], ['soft:communication', 'source', 'unknown']],
     languages: [['de', 'ai', 'B1', 'required'], ['fr', 'ai', 'B2', 'required']] },
   { id: 'x28:5', company: 'x28:c1', family: 'rf:other-it', created: '2026-12-01T08:00:00+01:00', exp: 0.5, edu: 'efz',
-    cantons: [['ZH', 1], ['LI', 1]], languages: [['de', 'x28', 'A2', 'unknown']] },
+    cantons: [['ZH', 1], ['LI', 1]], languages: [['de', 'source', 'A2', 'unknown']] },
   { id: 'x28:6', company: 'x28:c3', family: 'rf:non-it', isIt: false, created: '2026-11-02T10:00:00+01:00', cantons: [['ZH', 1]],
-    skills: [['tech:python', 'x28', 'unknown']] },
+    skills: [['tech:python', 'source', 'unknown']] },
   { id: 'x28:7', company: 'x28:c1', family: 'rf:software-developer', created: '2026-11-10T09:00:00+01:00', duplicateOf: 'x28:1', cantons: [['ZH', 1]] },
 ];
 
@@ -120,7 +120,7 @@ test('the ten metrics on a fixture with known answers', async context => {
   await loadCatalogues(db, config);
   await db.query("INSERT INTO radar_pipeline_runs(id, kind, source, status, as_of) VALUES ('run-1', 'ingest', 'x28', 'ok', '2026-12-01')");
   await db.query(`INSERT INTO radar_companies(id, source, source_company_id, name, is_agency, agency_reason) VALUES
-    ('x28:c1', 'x28', 'c1', 'Alpha AG', false, null), ('x28:c2', 'x28', 'c2', 'Beta Personal AG', true, 'x28_flag'),
+    ('x28:c1', 'x28', 'c1', 'Alpha AG', false, null), ('x28:c2', 'x28', 'c2', 'Beta Personal AG', true, 'source_flag'),
     ('x28:c3', 'x28', 'c3', 'Gamma AG', false, null), ('x28:c9', 'x28', 'c9', 'Trend AG', false, null)`);
   await db.query(`INSERT INTO radar_occupations(id, uri, label_en) VALUES
     ('esco:occ-dev', 'urn:test:occ-dev', 'software developer'), ('esco:occ-web', 'urn:test:occ-web', 'web developer')`);
@@ -258,9 +258,9 @@ test('the ten metrics on a fixture with known answers', async context => {
     for (let index = 0; index < 40; index++) {
       const engineers = period === 0 ? 20 : 5;
       const skills: Job['skills'] = [];
-      if (index < (period === 0 ? 5 : 25)) skills.push(['tech:python', 'x28', 'unknown']);
-      if (index >= 25 && index < (period === 0 ? 35 : 37)) skills.push(['tech:sql', 'x28', 'unknown']);
-      if (index >= 37 && period === 1 || index >= 38 && period === 0) skills.push(['tech:java', 'x28', 'unknown']);
+      if (index < (period === 0 ? 5 : 25)) skills.push(['tech:python', 'source', 'unknown']);
+      if (index >= 25 && index < (period === 0 ? 35 : 37)) skills.push(['tech:sql', 'source', 'unknown']);
+      if (index >= 37 && period === 1 || index >= 38 && period === 0) skills.push(['tech:java', 'source', 'unknown']);
       trendJobs.push({ id: `x28:t${period}-${index}`, company: 'x28:c9', created, family: index < engineers ? 'rf:data-engineer' : 'rf:other-it', skills });
     }
   }

@@ -1,6 +1,6 @@
 // Spot check (plan §7, step 7): a stratified sample of 20 enriched postings that a person checks on /review.
-// For each value field the reviewer picks the correct value; every list item the AI or x28 named is right unless
-// marked wrong. The verdicts are stored per subject (ai, x28) in radar_spot_checks, with the correct value as
+// For each value field the reviewer picks the correct value; every list item the AI or the source named is right unless
+// marked wrong. The verdicts are stored per subject (ai, source) in radar_spot_checks, with the correct value as
 // the item of value fields, so that evaluate.ts can score any model against the same truth.
 
 import { createHash } from 'node:crypto';
@@ -12,17 +12,17 @@ import { appliedModel } from './enrich';
 export const SAMPLE_SIZE = 20;
 export const valueFields = ['is_it', 'role_family', 'entry_level', 'experience_min_years', 'education_level', 'remote'] as const;
 export type ValueField = typeof valueFields[number];
-/** x28 gives no value for the others, so only these are scored for x28. */
-export const x28ValueFields: readonly ValueField[] = ['is_it', 'role_family', 'entry_level'];
+/** The source gives no value for the others, so only these are scored for it. */
+export const sourceValueFields: readonly ValueField[] = ['is_it', 'role_family', 'entry_level'];
 export const listFields = ['skills', 'soft_skills', 'languages'] as const;
 export type ListField = typeof listFields[number];
-export type Subject = 'ai' | 'x28';
+export type Subject = 'ai' | 'source';
 export type Verdict = 'right' | 'wrong' | 'missed';
 
 const strata = [
-  { id: 'it-conflict', label: 'IT status: x28 and AI disagree', quota: 3,
+  { id: 'it-conflict', label: 'IT status: source and AI disagree', quota: 3,
     sql: "EXISTS (SELECT 1 FROM radar_job_fields f WHERE f.job_id = j.id AND f.field = 'is_it' AND f.status = 'conflict')" },
-  { id: 'family-conflict', label: 'Role family: x28 and AI disagree', quota: 3,
+  { id: 'family-conflict', label: 'Role family: source and AI disagree', quota: 3,
     sql: "EXISTS (SELECT 1 FROM radar_job_fields f WHERE f.job_id = j.id AND f.field = 'role_family' AND f.status = 'conflict')" },
   { id: 'entry-disputed', label: 'Entry level disputed', quota: 2,
     sql: `(EXISTS (SELECT 1 FROM radar_job_fields f WHERE f.job_id = j.id AND f.field = 'entry_level' AND f.status = 'conflict')
@@ -36,7 +36,7 @@ export type SampleEntry = { job_id: string; stratum: string; title: string; comp
 
 /**
  * The postings to check: those already checked stay, whatever happened to them since; the rest is filled stratum
- * by stratum, in a fixed order (md5 of the id), from x28 postings that the applied model answered and that are
+ * by stratum, in a fixed order (md5 of the id), from postings that the applied model answered and that are
  * neither deleted nor duplicates.
  */
 export async function reviewSample(db: Connection, reviewer?: string): Promise<{ model: string | null; entries: SampleEntry[] }> {
@@ -50,7 +50,7 @@ export async function reviewSample(db: Connection, reviewer?: string): Promise<{
        EXISTS (SELECT 1 FROM radar_spot_checks s WHERE s.job_id = j.id AND s.reviewer = $3) AS reviewed,
        ${strata.map(stratum => `${stratum.sql} AS "${stratum.id}"`).join(', ')}
      FROM radar_jobs j JOIN radar_companies c ON c.id = j.company_id
-     WHERE j.source = 'x28' AND ((${eligible}) OR EXISTS (SELECT 1 FROM radar_spot_checks s WHERE s.job_id = j.id))
+     WHERE ((${eligible}) OR EXISTS (SELECT 1 FROM radar_spot_checks s WHERE s.job_id = j.id))
      ORDER BY md5(j.id)`, [model, ENRICH_PROMPT_VERSION, reviewer ?? ''])).rows;
   const stratumOf = (row: Record<string, unknown>) => strata.find(stratum => row[stratum.id] === true)!;
   const chosen = new Map<string, typeof strata[number]>();
@@ -75,10 +75,10 @@ export async function reviewSample(db: Connection, reviewer?: string): Promise<{
   };
 }
 
-export type ListItem = { id: string; label: string; ai: { requirement: string; evidence: string | null; min_level?: string | null } | null; x28: { evidence: string | null; min_level?: string | null } | null };
+export type ListItem = { id: string; label: string; ai: { requirement: string; evidence: string | null; min_level?: string | null } | null; source: { evidence: string | null; min_level?: string | null } | null };
 export type ReviewPosting = {
   id: string; title: string; company: string; url: string | null; sample: string | null; posting_language: string | null; text: string;
-  fields: Record<ValueField, { x28: unknown; ai: unknown; evidence: string | null; resolved: unknown }>;
+  fields: Record<ValueField, { source: unknown; ai: unknown; evidence: string | null; resolved: unknown }>;
   lists: Record<ListField, ListItem[]>;
   /** What this reviewer said before: the correct values and the items marked wrong. */
   previous: { values: Partial<Record<ValueField, unknown>>; wrong: string[] } | null;
@@ -87,31 +87,31 @@ export type ReviewPosting = {
 export async function reviewPosting(db: Connection, jobId: string, reviewer?: string): Promise<ReviewPosting | null> {
   const job = (await db.query<{ id: string; title: string; company: string; url: string | null; sample: string | null; posting_language: string | null; text_clean: string | null }>(
     `SELECT j.id, j.title, c.name AS company, j.url, j.sample, j.posting_language, j.text_clean
-     FROM radar_jobs j JOIN radar_companies c ON c.id = j.company_id WHERE j.id = $1 AND j.source = 'x28'`, [jobId])).rows[0];
+     FROM radar_jobs j JOIN radar_companies c ON c.id = j.company_id WHERE j.id = $1`, [jobId])).rows[0];
   if (!job) return null;
-  const fieldRows = (await db.query<{ field: ValueField; x28_value: unknown; ai_value: unknown; ai_evidence: string | null; resolved_value: unknown }>(
-    'SELECT field, x28_value, ai_value, ai_evidence, resolved_value FROM radar_job_fields WHERE job_id = $1 AND field = ANY($2::text[])', [jobId, valueFields])).rows;
+  const fieldRows = (await db.query<{ field: ValueField; source_value: unknown; ai_value: unknown; ai_evidence: string | null; resolved_value: unknown }>(
+    'SELECT field, source_value, ai_value, ai_evidence, resolved_value FROM radar_job_fields WHERE job_id = $1 AND field = ANY($2::text[])', [jobId, valueFields])).rows;
   const fields = Object.fromEntries(valueFields.map(field => {
     const row = fieldRows.find(candidate => candidate.field === field);
-    return [field, { x28: row?.x28_value ?? null, ai: row?.ai_value ?? null, evidence: row?.ai_evidence ?? null, resolved: row?.resolved_value ?? null }];
+    return [field, { source: row?.source_value ?? null, ai: row?.ai_value ?? null, evidence: row?.ai_evidence ?? null, resolved: row?.resolved_value ?? null }];
   })) as ReviewPosting['fields'];
   const lists: ReviewPosting['lists'] = { skills: [], soft_skills: [], languages: [] };
   const add = (field: ListField, id: string, label: string, origin: string, value: NonNullable<ListItem['ai']>) => {
     let item = lists[field].find(candidate => candidate.id === id);
-    if (!item) lists[field].push(item = { id, label, ai: null, x28: null });
+    if (!item) lists[field].push(item = { id, label, ai: null, source: null });
     if (origin === 'ai') item.ai = value;
-    else item.x28 = { evidence: value.evidence, min_level: value.min_level };
+    else item.source = { evidence: value.evidence, min_level: value.min_level };
   };
   for (const row of (await db.query<{ skill_id: string; label_en: string; kind: string; origin: string; requirement: string; evidence: string | null }>(
     `SELECT s.skill_id, k.label_en, k.kind, s.origin, s.requirement, s.evidence FROM radar_job_skills s JOIN radar_skills k ON k.id = s.skill_id
-     WHERE s.job_id = $1 AND s.origin IN ('ai', 'x28') ORDER BY k.label_en`, [jobId])).rows) {
+     WHERE s.job_id = $1 AND s.origin IN ('ai', 'source') ORDER BY k.label_en`, [jobId])).rows) {
     // Skills of kind language are spoken languages, which the languages list covers; the AI never names them as tools.
     if (row.kind === 'soft') add('soft_skills', row.skill_id, row.label_en, row.origin, { requirement: row.requirement, evidence: row.evidence });
     else if (row.kind === 'hard' || row.kind === 'other') add('skills', row.skill_id, row.label_en, row.origin, { requirement: row.requirement, evidence: row.evidence });
   }
   for (const row of (await db.query<{ language: string; label_en: string; origin: string; min_level: string | null; requirement: string; evidence: string | null }>(
     `SELECT l.language, n.label_en, l.origin, l.min_level, l.requirement, l.evidence FROM radar_job_languages l JOIN radar_languages n ON n.code = l.language
-     WHERE l.job_id = $1 AND l.origin IN ('ai', 'x28') ORDER BY n.label_en`, [jobId])).rows) {
+     WHERE l.job_id = $1 AND l.origin IN ('ai', 'source') ORDER BY n.label_en`, [jobId])).rows) {
     add('languages', row.language, row.label_en, row.origin, { requirement: row.requirement, evidence: row.evidence, min_level: row.min_level });
   }
   const checks = reviewer ? (await db.query<{ field: string; item: string; verdict: Verdict }>(
@@ -123,11 +123,11 @@ export async function reviewPosting(db: Connection, jobId: string, reviewer?: st
   return { id: job.id, title: job.title, company: job.company, url: job.url, sample: job.sample, posting_language: job.posting_language, text: job.text_clean ?? '', fields, lists, previous };
 }
 
-/** What the reviewer saw: the AI and x28 values and items. A save is refused when they changed in between. */
+/** What the reviewer saw: the AI and source values and items. A save is refused when they changed in between. */
 export function reviewVersion(posting: ReviewPosting) {
   const seen = {
-    fields: valueFields.map(field => [field, posting.fields[field].x28, posting.fields[field].ai]),
-    lists: listFields.map(field => posting.lists[field].map(item => [item.id, item.ai !== null, item.x28 !== null])),
+    fields: valueFields.map(field => [field, posting.fields[field].source, posting.fields[field].ai]),
+    lists: listFields.map(field => posting.lists[field].map(item => [item.id, item.ai !== null, item.source !== null])),
   };
   return createHash('sha256').update(JSON.stringify(seen)).digest('hex').slice(0, 16);
 }
@@ -161,14 +161,14 @@ export async function readReviewForm(db: Connection, form: Map<string, string[]>
 
 export type SpotCheckRow = { field: string; item: string; subject: Subject; verdict: Verdict };
 
-/** Turns the reviewer's answers into verdicts for the AI and x28 values the posting has now. */
+/** Turns the reviewer's answers into verdicts for the AI and source values the posting has now. */
 export function spotCheckRows(posting: ReviewPosting, input: ReviewInput, hasAi: boolean): SpotCheckRow[] {
   const rows: SpotCheckRow[] = [];
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   for (const field of valueFields) {
     if (!(field in input.values)) continue;
     const truth = input.values[field] ?? null;
-    const subjects: Subject[] = [...(hasAi ? ['ai' as const] : []), ...(x28ValueFields.includes(field) ? ['x28' as const] : [])];
+    const subjects: Subject[] = [...(hasAi ? ['ai' as const] : []), ...(sourceValueFields.includes(field) ? ['source' as const] : [])];
     for (const subject of subjects) {
       const given = posting.fields[field][subject] ?? null;
       const verdict: Verdict = same(given, truth) ? 'right' : given === null ? 'missed' : 'wrong';
@@ -179,7 +179,7 @@ export function spotCheckRows(posting: ReviewPosting, input: ReviewInput, hasAi:
   for (const field of listFields) {
     for (const item of posting.lists[field]) {
       const isRight = !wrong.has(`${field}:${item.id}`);
-      for (const subject of ['ai', 'x28'] as const) {
+      for (const subject of ['ai', 'source'] as const) {
         if (subject === 'ai' && !hasAi) continue;
         if (item[subject]) rows.push({ field, item: item.id, subject, verdict: isRight ? 'right' : 'wrong' });
         else if (isRight) rows.push({ field, item: item.id, subject, verdict: 'missed' });
@@ -213,10 +213,10 @@ export async function saveReview(db: Connection, jobId: string, reviewer: string
   return rows.length;
 }
 
-export type Segment = { text: string; ai: boolean; x28: boolean };
+export type Segment = { text: string; ai: boolean; source: boolean };
 
 /**
- * Splits a posting text into segments marked where an AI quote or an x28 phrase occurs. Quotes match word by
+ * Splits a posting text into segments marked where an AI quote or a source phrase occurs. Quotes match word by
  * word, ignoring case and the punctuation and spacing between words.
  */
 export function highlight(text: string, quotes: { quote: string | null; source: Subject }[]): Segment[] {
@@ -235,7 +235,7 @@ export function highlight(text: string, quotes: { quote: string | null; source: 
   for (let start = 0; start < text.length;) {
     let end = start + 1;
     while (end < text.length && marks[end] === marks[start]) end++;
-    segments.push({ text: text.slice(start, end), ai: (marks[start] & 1) > 0, x28: (marks[start] & 2) > 0 });
+    segments.push({ text: text.slice(start, end), ai: (marks[start] & 1) > 0, source: (marks[start] & 2) > 0 });
     start = end;
   }
   return segments;

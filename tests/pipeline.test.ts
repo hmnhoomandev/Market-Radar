@@ -162,7 +162,7 @@ test('rules: locations, agencies, duplicates and flags', () => {
   });
 
   const lists = { names: ['adecco', 'hays'], phrases: [normalize('im Auftrag unseres Kunden'), normalize('on behalf of our client')] };
-  assert.equal(companyAgencyReason({ agencyFlag: true, name: 'Beispiel AG' }, lists), 'x28_flag');
+  assert.equal(companyAgencyReason({ agencyFlag: true, name: 'Beispiel AG' }, lists), 'source_flag');
   assert.equal(companyAgencyReason({ agencyFlag: false, name: 'Adecco Human Resources AG' }, lists), 'agency_list');
   assert.equal(companyAgencyReason({ agencyFlag: false, name: 'Hayslip Engineering GmbH' }, lists), null);
   assert.equal(jobAgencyReason(null, 'Im Auftrag unseres Kunden, einer Bank in Zürich, suchen wir', lists), 'phrase');
@@ -211,7 +211,7 @@ test('resolve follows the precedence rules of data-model §4', async () => {
   const config: ResolveConfig = { families: new Map(families.map(family => [family.id, family])), entry: await readEntryTerms() };
   const job = (fields: JobInput['fields'], extra: Partial<JobInput> = {}): JobInput =>
     ({ id: 'x28:1', title: 'Software Engineer', text: null, fields, candidates: [], ...extra });
-  const value = (x28: unknown, ai: unknown = null, manual: unknown = null) => ({ x28_value: x28, ai_value: ai, manual_value: manual });
+  const value = (x28: unknown, ai: unknown = null, manual: unknown = null) => ({ source_value: x28, ai_value: ai, manual_value: manual });
 
   // Nothing known: IT by rule, Other IT, entry level unknown.
   let result = resolveJob(job({ posting_language: value('cy') }), config);
@@ -273,7 +273,7 @@ test('resolve follows the precedence rules of data-model §4', async () => {
     return [value, origin];
   };
   assert.deepEqual(level({}), [null, 'none']);
-  assert.deepEqual(level({ seniority: value('intern') }), ['intern', 'x28']);
+  assert.deepEqual(level({ seniority: value('intern') }), ['intern', 'source']);
   assert.deepEqual(level({ seniority: value('intern', 'trainee') }), ['trainee', 'ai']);
   assert.deepEqual(level({ seniority: value('intern', 'trainee', 'senior') }), ['senior', 'manual']);
   // An entry level says junior, even over an AI "mid"; the label stays when it is already in the junior group.
@@ -337,7 +337,7 @@ test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothin
   assert.equal(summary.universe, 3);
   assert.deepEqual(summary.excluded, { deleted: 0, duplicate: 1, non_it: 1 });
   assert.deepEqual(summary.flags, { stale: 1, multi_region: 1, no_location: 1, language_unknown: 1 });
-  assert.deepEqual(summary.via_agency, { total: 2, x28_flag: 1, agency_list: 0, phrase: 1 });
+  assert.deepEqual(summary.via_agency, { total: 2, source_flag: 1, agency_list: 0, phrase: 1 });
   assert.equal(summary.with_occupation, 5);
 
   const run = (await db.query<{ input: string; status: string; as_of: string }>('SELECT input, status, as_of FROM radar_pipeline_runs WHERE id = $1', [first.runId])).rows[0];
@@ -365,21 +365,21 @@ test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothin
   assert.deepEqual(locations, [{ canton: 'BE', n_locations: 1, is_primary: false }, { canton: 'ZH', n_locations: 2, is_primary: true }]);
   const languages = (await db.query("SELECT language, min_level, requirement, origin FROM radar_job_languages WHERE job_id = 'x28:1001' ORDER BY language")).rows;
   assert.deepEqual(languages, [
-    { language: 'de', min_level: 'C2', requirement: 'unknown', origin: 'x28' },
-    { language: 'en', min_level: 'B2', requirement: 'unknown', origin: 'x28' },
+    { language: 'de', min_level: 'C2', requirement: 'unknown', origin: 'source' },
+    { language: 'en', min_level: 'B2', requirement: 'unknown', origin: 'source' },
   ]);
   const skills = (await db.query("SELECT skill_id, origin, evidence, inferred_from FROM radar_job_skills WHERE job_id = 'x28:1001' ORDER BY origin, skill_id")).rows;
   assert.deepEqual(skills, [
     { skill_id: 'tech:cat-databases', origin: 'inferred', evidence: null, inferred_from: ['tech:postgresql'] },
     { skill_id: 'tech:sql', origin: 'inferred', evidence: null, inferred_from: ['tech:postgresql'] },
-    { skill_id: 'tech:postgresql', origin: 'x28', evidence: 'PostgreSQL', inferred_from: null },
+    { skill_id: 'tech:postgresql', origin: 'source', evidence: 'PostgreSQL', inferred_from: null },
   ]);
   const company = (await db.query<{ is_agency: boolean; size_class: string; market: string }>("SELECT is_agency, size_class, market FROM radar_companies WHERE id = 'x28:501'")).rows[0];
   assert.deepEqual(company, { is_agency: false, size_class: 'small', market: 'national' });
   const issues = (await db.query("SELECT job_id, kind, field FROM radar_issues WHERE status = 'open'")).rows;
   assert.deepEqual(issues, [{ job_id: 'x28:1005', kind: 'conflict', field: 'entry_level' }]);
-  const fields = (await db.query("SELECT x28_value, resolved_value, resolved_origin, status FROM radar_job_fields WHERE job_id = 'x28:1005' AND field = 'entry_level'")).rows;
-  assert.deepEqual(fields, [{ x28_value: true, resolved_value: false, resolved_origin: 'rule', status: 'conflict' }]);
+  const fields = (await db.query("SELECT source_value, resolved_value, resolved_origin, status FROM radar_job_fields WHERE job_id = 'x28:1005' AND field = 'entry_level'")).rows;
+  assert.deepEqual(fields, [{ source_value: true, resolved_value: false, resolved_origin: 'rule', status: 'conflict' }]);
 
   // The same file again: nothing new anywhere.
   const counts = async () => Object.fromEntries(await Promise.all(

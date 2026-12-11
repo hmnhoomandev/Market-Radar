@@ -186,7 +186,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 - `source`, `source_company_id`;
 - `uid`: CHE number, for linking across sources;
 - `name`;
-- `is_agency` boolean and `agency_reason` (`x28_flag` or `agency_list`);
+- `is_agency` boolean and `agency_reason` (`source_flag` or `agency_list`);
 - `size_class`: `micro`, `small`, `medium` or `large`, from x28 size 57000001–57000004;
 - `industry_code`: the first mapped NOGA section; `industries` text[]: every mapped section;
 - `market`: x28 MARKET, one of `national`, `regional` or `international`.
@@ -199,7 +199,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 | Dates | `created_at`, `updated_at`, `first_seen`, `last_seen` (as-of dates of runs), `closed_at` (the source's closing date; closed jobs stay in the history), `deleted` |
 | Classification (resolved) | `company_id`, `occupation_id`, `role_family_id` (never null), `is_it`, `is_entry_level` (null = unknown), `seniority` (finer label: `intern`, `apprentice`, `trainee`, `assistant`, `junior`, `mid`, `senior`, `lead`; null = unknown), `seniority_group` (`junior`, `middle`, `senior`, derived from the label; null = unknown), `posting_language` |
 | Conditions (resolved) | `workload_min`, `workload_max` (percent), `remote` (`onsite`, `hybrid`, `remote` or null), `experience_min_years` real, `education_level_id` |
-| Agency | `via_agency`, `agency_reason` (`x28_flag`, `agency_list` or `phrase`) |
+| Agency | `via_agency`, `agency_reason` (`source_flag`, `agency_list` or `phrase`) |
 | Housekeeping | `duplicate_of` → `radar_jobs`, `quality_flags` text[], `text_clean` 🔒, `text_hash`, `run_id` |
 
 `quality_flags` can hold `stale`, `multi_region`, `no_location` and `language_unknown`.
@@ -219,7 +219,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 - The tag map (`radar_source_tag_map`) turns these tags into occupations and skills, so a new or corrected mapping (step 5) is applied by re-projecting the stored tags, without a new ingest.
 
 **`radar_job_skills`**
-- `job_id`, `skill_id`, `origin` (`x28`, `ai`, `inferred` or `manual`): PK;
+- `job_id`, `skill_id`, `origin` (`source`, `ai`, `inferred` or `manual`): PK;
 - `requirement`: `required`, `preferred` or `unknown`. Inferred rows take the strongest requirement of their sources;
 - `evidence`: the x28 `phrase` or the AI quote;
 - `source_tag`: the x28 tag id;
@@ -227,7 +227,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 - Hard and soft skills both live here; the skill's `kind` tells them apart.
 
 **`radar_job_languages`**
-- `job_id`, `language`, `origin` (`x28`, `ai` or `manual`): PK;
+- `job_id`, `language`, `origin` (`source`, `ai` or `manual`): PK;
 - `min_level` → `radar_cefr_levels`;
 - `requirement`;
 - `evidence`.
@@ -237,14 +237,14 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 
 **`radar_job_fields`**: the three-value store, one row per job and scalar field.
 - `job_id`, `field`: PK;
-- `x28_value` jsonb;
+- `source_value` jsonb;
 - `ai_value` jsonb, `ai_evidence`, `ai_confidence`;
 - `manual_value` jsonb;
-- `resolved_value` jsonb and `resolved_origin`: `x28`, `ai`, `manual`, `rule` or `none`;
+- `resolved_value` jsonb and `resolved_origin`: `source`, `ai`, `manual`, `rule` or `none`;
 - `status`:
   - `agree`: both values are present and equal;
-  - `refined`: x28 gives a catch-all and the AI a specific value;
-  - `ai_only`, `x28_only`;
+  - `refined`: the source gives a catch-all and the AI a specific value;
+  - `ai_only`, `source_only`;
   - `conflict`: both values are present and different;
   - `none`: neither value is present.
 - The resolve step copies resolved values into the `radar_jobs` columns, so metrics only read the star.
@@ -269,7 +269,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 
 **`radar_spot_checks`**
 - `id` integer identity PK;
-- `job_id`, `field`, `item` (a skill id, a language code or a value), `subject` (`ai` or `x28`);
+- `job_id`, `field`, `item` (a skill id, a language code or a value), `subject` (`ai` or `source`);
 - `verdict`: `right`, `wrong` or `missed`;
 - `reviewer`: the staff id; `checked_at`;
 - unique on (`job_id`, `field`, `item`, `subject`, `reviewer`).
@@ -281,7 +281,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 
 **What the AI sees** (`lib/ai/enrich-job.ts`, prompt `enrich-1`): the title and `text_clean` of the first job with that text, and the allowed ids of role families, soft skills and education levels. It does not see x28's values, so that the comparison with x28 and the spot check measure two independent readings. Tools come back as names and are matched in code (`resolveToolNames` in `lib/pipeline/enrich.ts`): our aliases and ESCO labels, then the name without parentheses or a trailing version ("Django 4" → Django), then the compact spelling; names of spoken languages or soft skills are not tools. Names that match nothing go to `radar_unknown_terms` with the number of texts naming them.
 
-| Field | x28 value | AI value | Resolved |
+| Field | Source value (x28) | AI value | Resolved |
 |---|---|---|---|
 | `is_it` | the family of the x28 occupation: `rf:non-it` gives false; a job without any JOB tag that maps to an occupation gives null | true or false, with a quote | manual; otherwise the value both agree on; otherwise the single value present; on conflict the AI value and an issue (§8 item 30). When neither exists: true (origin `rule`), because x28 tags the whole sample as IT |
 | `role_family` | the family of the x28 occupation | a family id from the allowed list, with a quote | manual; if `is_it` is false, `rf:non-it`; agree → that value; x28 gives a catch-all or nothing and the AI a specific family → the AI value (`refined`); the AI family refines the x28 family (`refines`, §2) → the AI value (`refined`); two other specific families → the AI value and an issue (§8 item 30); nothing at all → `rf:other-it` (origin `rule`) |
@@ -319,10 +319,10 @@ The resolve step lives in `lib/pipeline/resolve.ts` and runs from step 4 on, wit
 | `metadata` (every tag) | `radar_job_tags`, as received; the rows below say what each tag type becomes once it is mapped |
 | `metadata` JOB | occupation candidates, in x28 order → x28 value of `occupation` |
 | `metadata` JOB_CLUSTER | not used for classification: 356 of 357 postings carry "Informatiker-Jobs" |
-| `metadata` SKILL | `radar_job_skills`, origin `x28`, evidence = `phrase` |
-| `metadata` JOB_EXPERIENCE, numeric id | `radar_job_skills` (hard), origin `x28`, requirement `unknown` |
+| `metadata` SKILL | `radar_job_skills`, origin `source`, evidence = `phrase` |
+| `metadata` JOB_EXPERIENCE, numeric id | `radar_job_skills` (hard), origin `source`, requirement `unknown` |
 | `metadata` JOB_EXPERIENCE, `NOGA2008/…` id | not used in the MVP (176 occurrences) |
-| `metadata` LANGUAGE_SKILL | `radar_job_languages`, origin `x28`; the tag id is already the ISO code |
+| `metadata` LANGUAGE_SKILL | `radar_job_languages`, origin `source`; the tag id is already the ISO code |
 | `seniority` | x28 value of `seniority` (the finer label); `entry_level` is derived from it by the rules above |
 | `sample` | `radar_jobs.sample` |
 | `origin` (WEBSITE, PORTAL, UNKNOWN) | not used |
@@ -355,7 +355,7 @@ Observation to confirm with x28: SKILL tag ids below 1,000 (94 distinct in the s
 - **Ingest:**
   - raw records are upserted by (`source`, `external_id`, `payload_hash`);
   - jobs and companies are upserted by id. An older version of a posting (earlier `updated`) never overwrites a newer one, but its `first_seen` and `last_seen` still move;
-  - per job, rows with origin `x28` in the bridge tables, and the job's tags and locations, are replaced. AI and manual rows are untouched, and inferred rows are recomputed;
+  - per job, rows with origin `source` in the bridge tables, and the job's tags and locations, are replaced. AI and manual rows are untouched, and inferred rows are recomputed;
   - the x28 values in `radar_job_fields` are rewritten and the touched jobs are resolved again.
 - **Enrich:** a text is skipped when a valid enrichment exists for its (`text_hash`, `prompt_version`, `model`); `--force` asks again and marks the earlier answer invalid. A text without a usable answer is asked again on the next run. Applying a model (the default; `--no-apply` only stores answers for comparison) rewrites the AI values of every x28 job from that model's answers, replacing any other model's, then recomputes inferred skills and resolves again, in one transaction.
 - **Map:** reviewed rows are reloaded from `config/x28-tag-map.csv`, automatic rows are kept (or redone with `--refresh`), and every x28 job is re-projected (x28 skill rows, the x28 values of occupation, family and IT status, inferred skills) and resolved again, in one transaction. Nothing is ingested again.
@@ -374,7 +374,7 @@ The user accepted all of them on 2026-12-09.
    - `via_agency`, `agency_reason` and `duplicate_of` are added;
    - the universe is a view.
 5. **`radar_job_locations`** has one row per distinct canton, with a location count; postal codes are not stored.
-6. **`radar_job_fields`** gains `manual_value` and the statuses `refined` and `none`.
+6. **`radar_job_fields`** gains `manual_value` and the statuses `refined` and `none`. Migration 007 later renamed `x28_value` to `source_value`, the origin `x28` to `source` (skills, languages, `resolved_origin`), the status `x28_only` to `source_only`, `agency_reason` `x28_flag` to `source_flag` and the spot-check subject `x28` to `source`, because jobs now come from many sources. `radar_aliases.origin` keeps `x28`: it names the catalogue an alias came from (docs/data-pipeline-plan.md step 4).
 7. **The enrichment cache key** includes the model, so that 2–3 models can be compared on the same texts.
 8. **`radar_spot_checks`** gains `subject` and the verdict `missed`, so that recall can be measured.
 9. **Languages are a union.** Plan §7 says "AI beats x28 for languages". Here the AI wins on level and requirement, but a language that only x28 found is kept.

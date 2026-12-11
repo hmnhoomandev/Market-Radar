@@ -18,14 +18,14 @@ import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
 
 test('quotes and x28 phrases are highlighted word by word', () => {
   const segments = highlight('Du kennst C++ und  Java-Script. Teamfähigkeit!', [
-    { quote: 'kennst C++', source: 'ai' }, { quote: 'java script', source: 'x28' }, { quote: 'C++ und', source: 'x28' }, { quote: null, source: 'ai' },
+    { quote: 'kennst C++', source: 'ai' }, { quote: 'java script', source: 'source' }, { quote: 'C++ und', source: 'source' }, { quote: null, source: 'ai' },
   ]);
-  assert.deepEqual(segments.map(segment => [segment.text, segment.ai, segment.x28]), [
+  assert.deepEqual(segments.map(segment => [segment.text, segment.ai, segment.source]), [
     ['Du ', false, false], ['kennst ', true, false], ['C++', true, true], [' und', false, true], ['  ', false, false],
     ['Java-Script', false, true], ['. Teamfähigkeit!', false, false],
   ]);
-  const words = highlight('Erfahrung mit JavaScript und R.', [{ quote: 'R', source: 'ai' }, { quote: 'Java', source: 'x28' }]);
-  assert.deepEqual(words.filter(segment => segment.ai || segment.x28).map(segment => segment.text), ['R'], 'whole words only');
+  const words = highlight('Erfahrung mit JavaScript und R.', [{ quote: 'R', source: 'ai' }, { quote: 'Java', source: 'source' }]);
+  assert.deepEqual(words.filter(segment => segment.ai || segment.source).map(segment => segment.text), ['R'], 'whole words only');
 });
 
 const posting = (id: string, title: string, company: number, text: string, language = 'de') => ({
@@ -93,22 +93,22 @@ test('a spot check: sample, posting, verdicts and accuracy for x28 and each mode
   await runEnrichment(db, { ai: other, apply: false });
 
   // x28 calls the developer job non-IT and names Java and SQL: the IT status becomes a conflict.
-  await db.query("UPDATE radar_job_fields SET x28_value = 'false' WHERE job_id = 'x28:4001' AND field = 'is_it'");
+  await db.query("UPDATE radar_job_fields SET source_value = 'false' WHERE job_id = 'x28:4001' AND field = 'is_it'");
   // A skill of kind language (as ESCO has them) belongs to the languages list, not to the skills.
   await db.query("INSERT INTO radar_skills(id, uri, origin, label_en, kind) VALUES ('esco:german', 'urn:test:german', 'esco', 'German', 'language')");
   await db.query(`INSERT INTO radar_job_skills(job_id, skill_id, origin, evidence) VALUES
-    ('x28:4001', 'tech:java', 'x28', 'Java'), ('x28:4001', 'tech:sql', 'x28', 'SQL'), ('x28:4001', 'esco:german', 'x28', 'Deutsch')`);
+    ('x28:4001', 'tech:java', 'source', 'Java'), ('x28:4001', 'tech:sql', 'source', 'SQL'), ('x28:4001', 'esco:german', 'source', 'Deutsch')`);
   await applyResolution(db, ['x28:4001'], { families: await readFamilies(db), entry: await readEntryTerms() });
 
   const sample = await reviewSample(db, 'tester');
   assert.equal(sample.model, 'fake/a');
   assert.deepEqual(sample.entries.map(entry => [entry.job_id, entry.stratum, entry.reviewed]), [
-    ['x28:4001', 'IT status: x28 and AI disagree', false], ['x28:4002', 'Not in German', false],
+    ['x28:4001', 'IT status: source and AI disagree', false], ['x28:4002', 'Not in German', false],
   ], 'the posting without a usable answer is left out');
 
   const view = (await reviewPosting(db, 'x28:4001'))!;
-  assert.deepEqual([view.fields.is_it.x28, view.fields.is_it.ai, view.fields.entry_level.ai], [false, true, true]);
-  assert.deepEqual(view.lists.skills.map(item => [item.id, Boolean(item.ai), Boolean(item.x28)]),
+  assert.deepEqual([view.fields.is_it.source, view.fields.is_it.ai, view.fields.entry_level.ai], [false, true, true]);
+  assert.deepEqual(view.lists.skills.map(item => [item.id, Boolean(item.ai), Boolean(item.source)]),
     [['tech:java', true, true], ['tech:python', true, false], ['tech:sql', false, true]]);
   assert.deepEqual(view.lists.languages.map(item => [item.id, item.ai?.min_level]), [['de', 'C1']]);
   assert.equal(view.previous, null);
@@ -125,11 +125,11 @@ test('a spot check: sample, posting, verdicts and accuracy for x28 and each mode
   const verdicts = (await db.query<{ field: string; item: string; subject: string; verdict: string }>(
     "SELECT field, item, subject, verdict FROM radar_spot_checks WHERE job_id = 'x28:4001' ORDER BY field, item, subject")).rows.map(row => `${row.field} ${row.item} ${row.subject} ${row.verdict}`);
   assert.deepEqual(verdicts, [
-    'education_level null ai right', 'entry_level true ai right', 'entry_level true x28 missed', 'experience_min_years null ai right',
-    'is_it true ai right', 'is_it true x28 wrong', 'languages de ai right', 'languages de x28 missed', 'remote null ai right',
-    'role_family "rf:software-developer" ai right', 'role_family "rf:software-developer" x28 missed',
-    'skills tech:java ai right', 'skills tech:java x28 right', 'skills tech:python ai right', 'skills tech:python x28 missed', 'skills tech:sql x28 wrong',
-    'soft_skills soft:teamwork ai right', 'soft_skills soft:teamwork x28 missed',
+    'education_level null ai right', 'entry_level true ai right', 'entry_level true source missed', 'experience_min_years null ai right',
+    'is_it true ai right', 'is_it true source wrong', 'languages de ai right', 'languages de source missed', 'remote null ai right',
+    'role_family "rf:software-developer" ai right', 'role_family "rf:software-developer" source missed',
+    'skills tech:java ai right', 'skills tech:java source right', 'skills tech:python ai right', 'skills tech:python source missed', 'skills tech:sql source wrong',
+    'soft_skills soft:teamwork ai right', 'soft_skills soft:teamwork source missed',
   ]);
   const again = (await reviewPosting(db, 'x28:4001', 'tester'))!;
   assert.deepEqual(again.previous, { values: input.values, wrong: ['skills:tech:sql'] });
@@ -145,9 +145,9 @@ test('a spot check: sample, posting, verdicts and accuracy for x28 and each mode
   assert.equal(evaluation.reviewed_jobs, 1);
   assert.deepEqual(evaluation.reviewers.sort(), ['another', 'tester']);
   const value = (field: string) => evaluation.values.find(row => row.field === field)!;
-  assert.deepEqual([value('is_it').ai.accuracy, value('is_it').x28?.accuracy, value('remote').x28], [1, 0, null]);
+  assert.deepEqual([value('is_it').ai.accuracy, value('is_it').source?.accuracy, value('remote').source], [1, 0, null]);
   const skills = evaluation.lists.find(row => row.field === 'skills')!;
-  assert.deepEqual([skills.ai.precision, skills.ai.recall, skills.x28.precision, skills.x28.recall], [1, 1, 0.5, 0.5]);
+  assert.deepEqual([skills.ai.precision, skills.ai.recall, skills.source.precision, skills.source.recall], [1, 1, 0.5, 0.5]);
   const scored = Object.fromEntries(evaluation.models.map(model => [model.model, model]));
   assert.deepEqual(Object.keys(scored), ['fake/a', 'fake/b']);
   assert.equal(scored['fake/a'].values.is_it.accuracy, 1);

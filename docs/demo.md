@@ -39,7 +39,7 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 
 ## 4. One posting, and where each value comes from (2 min)
 
-- In **Jobs**, the selected posting stays beside the list while it scrolls. Each value carries one small origin label (**AI**, **x28**, **x28 + AI**, **Rule**); hover it for the words in the posting that back it, or switch on **Show quotes** to see them all. A dot marks required skills and languages; hover one for its quote.
+- In **Jobs**, the selected posting stays beside the list while it scrolls. Each value carries one small origin label (**AI**, **Source**, **Source + AI**, **Rule**); hover it for the words in the posting that back it, or switch on **Show quotes** to see them all. A dot marks required skills and languages; hover one for its quote.
 - **Also counted under … broader skills** (ⓘ) names the broader skills a tool implies (Docker → Containers & orchestration), which is why a job counts in a category.
 - **Read the text ↓** opens the posting text with the quotes marked; hover a mark for the value it backs. x28 gives tag phrases rather than quotes, so on real postings about half of the x28 values find their words in the text.
 
@@ -52,7 +52,7 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 ## 6. Staff see the real market (2 min)
 
 - Switch to the signed-in window: the badge turns green, **Real data · x28 sample · 286 jobs**, as of 1 Dec 2026. The pages and charts are the same.
-- Open a posting: staff also get **Open original ↗**. Look for a value where x28 and the AI disagree: its label carries an amber dot, and the tip says what x28 said and that the AI's reading is used.
+- Open a posting: staff also get **Open original ↗**. Look for a value where the source and the AI disagree: its label carries an amber dot, and the tip says what the source said and that the AI's reading is used.
 - Say clearly: the x28 file is a test sample (200 junior-filtered and 157 general postings), so its shares describe the sample, not the Swiss market.
 
 ## 7. The team's own pages (2 min)

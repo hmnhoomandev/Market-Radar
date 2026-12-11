@@ -33,7 +33,7 @@ async function relations() {
 }
 
 test('migration files are applied in number order and numbers must be unique', async context => {
-  assert.deepEqual((await migrationFiles()).map(file => basename(file)), ['001.sql', '002_reference.sql', '003_pipeline.sql', '004_reports.sql', '005_context.sql', '006_levels.sql']);
+  assert.deepEqual((await migrationFiles()).map(file => basename(file)), ['001.sql', '002_reference.sql', '003_pipeline.sql', '004_reports.sql', '005_context.sql', '006_levels.sql', '007_neutral_names.sql']);
   const directory = await mkdtemp(join(tmpdir(), 'market-radar-migrations-'));
   context.after(() => rm(directory, { recursive: true, force: true }));
   for (const name of ['010_b.sql', '002_a.sql', 'notes.sql', '2_short.sql', '003_Upper.sql']) await writeFile(join(directory, name), '');
@@ -155,9 +155,9 @@ test('schema contract on a fresh database', async context => {
 
     await statements(`
       INSERT INTO radar_job_languages(job_id,language,origin,min_level,requirement,evidence) VALUES
-        ('x28:10','de','x28','B2','unknown','Deutsch'),
+        ('x28:10','de','source','B2','unknown','Deutsch'),
         ('x28:10','de','ai',null,'required','sehr gute Deutschkenntnisse'),
-        ('x28:10','en','x28','B2','unknown','Englisch'),
+        ('x28:10','en','source','B2','unknown','Englisch'),
         ('x28:10','en','ai','C1','preferred','English is a plus'),
         ('x28:10','fr','manual','A2','preferred',null),
         ('x28:10','fr','ai','C1','required','français');
@@ -166,8 +166,8 @@ test('schema contract on a fresh database', async context => {
       'SELECT language,min_level,requirement,resolved_origin,origins FROM radar_job_languages_resolved ORDER BY language');
     assert.deepEqual(languages.rows.map(row => ({ ...row })), [
       // The AI gives no level, so the x28 level fills the gap; the AI's requirement wins.
-      { language: 'de', min_level: 'B2', requirement: 'required', resolved_origin: 'ai', origins: ['ai', 'x28'] },
-      { language: 'en', min_level: 'C1', requirement: 'preferred', resolved_origin: 'ai', origins: ['ai', 'x28'] },
+      { language: 'de', min_level: 'B2', requirement: 'required', resolved_origin: 'ai', origins: ['ai', 'source'] },
+      { language: 'en', min_level: 'C1', requirement: 'preferred', resolved_origin: 'ai', origins: ['ai', 'source'] },
       // A manual value beats the AI.
       { language: 'fr', min_level: 'A2', requirement: 'preferred', resolved_origin: 'manual', origins: ['manual', 'ai'] },
     ]);
