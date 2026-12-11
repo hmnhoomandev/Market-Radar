@@ -1,0 +1,27 @@
+.room { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: end; gap: 1.5rem; padding: clamp(1.1rem, 4vw, 2.6rem); color: #f8fff9; background: #123a30; border-radius: 15px; }
+.hero h2 { color: inherit; font-size: clamp(2rem, 5vw, 4.5rem); line-height: .96; letter-spacing: -.055em; margin: .35rem 0 .8rem; }
+.hero p { margin: 0; max-width: 55ch; }
+.eyebrow { text-transform: uppercase; letter-spacing: .15em; color: #c7e4ce; font-size: .72rem; font-weight: 700; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; margin: 0; }
+.metrics div { display: flex; flex-direction: column-reverse; justify-content: start; border-top: 1px solid #93bdab; padding-top: .5rem; }
+.metrics dt { font-size: .73rem; line-height: 1.3; }
+.metrics dd { margin: 0; font-size: clamp(1.45rem, 4vw, 2.4rem); font-weight: 650; line-height: 1.1; }
+.toolbar { background: #f2f6f3; padding: .85rem 1rem; border-radius: 10px; color: #223c32; }
+.filters { display: flex; align-items: end; flex-wrap: wrap; gap: .6rem; }
+.filters label { display: grid; gap: .22rem; min-width: 0; font-size: .78rem; font-weight: 600; }
+.filters select { max-width: min(100%, 14rem); }
+.filters .check { display: flex; align-items: center; min-height: 2rem; }
+.stories, .sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .7rem; }
+.story, .source { border: 1px solid #cddbd1; background: #fff; color: #19372d; padding: 1rem; border-radius: 10px; }
+.story h3, .source h3 { margin: .3rem 0 .55rem; line-height: 1.24; font-size: 1.05rem; }
+.story h3 a, .source h3 a { color: inherit; text-decoration: none; }
+.story h3 a:hover, .source h3 a:hover { text-decoration: underline; }
+.story p, .source p { margin: .35rem 0; }
+.meta { font-size: .78rem; color: #445e52; }
+.tag, .priority { display: inline-block; margin: .38rem .4rem 0 0; padding: .16rem .48rem; border-radius: 4px; background: #edf3ed; color: #255440; font-size: .7rem; font-weight: 650; }
+.priority { background: #e6efd4; color: #364918; }
+.directory { border: 1px solid #cadbd0; border-radius: 10px; padding: .85rem 1rem; }
+.directory summary { cursor: pointer; font-weight: 700; }
+.directory summary span { margin-inline-start: .65rem; font-size: .78rem; font-weight: 500; }
+@media (max-width: 690px) { .hero { grid-template-columns: 1fr; } }

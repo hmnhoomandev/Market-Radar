@@ -7,6 +7,7 @@ import { dayLabel, number } from '../../../lib/format';
 import { one, type Query } from '../../../lib/query';
 import { listContext, missingStarters, STARTERS, SUPPRESS_BELOW, SUPPRESSED, type ContextRecord, type ContextRow } from '../../../lib/context';
 import { addStartersAction, archiveContextAction, publishContextAction } from './actions';
+import { Newsroom } from './newsroom';
 import { RecordForm } from './record-form';
 import s from './policy.module.css';
 
@@ -26,6 +27,7 @@ export default async function Policy({ searchParams }: { searchParams: Promise<Q
   const rows = session && databaseEnabled() ? await listContext(await database(), editor) : null;
   if (!session) return <>
     <PageHead title="People & policy" info={INFO} />
+    <Newsroom query={query} />
     <div className={s.columns}>
       <Panel title="Population statistics">
         {STARTERS.filter(item => item.category === 'statistic').map(item =>
@@ -48,6 +50,7 @@ export default async function Policy({ searchParams }: { searchParams: Promise<Q
 
   return <>
     <PageHead title="People & policy" info={INFO} />
+    <Newsroom query={query} />
     {error && <p className="notice" role="alert">{error}</p>}
     {status && <p className="notice" role="status" data-tone="ok">{status}</p>}
     {session && !rows && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
