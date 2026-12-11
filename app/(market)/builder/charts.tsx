@@ -70,7 +70,7 @@ export function GroupedBars({ table, filter, count, top, sort }: { table: Builde
   return <>
     <Legend items={columns.map(column => column.label)} />
     <ol className={s.groups}>
-      {rows.map(row => <li key={row.key}>
+      {rows.map(row => <li key={row.key} data-radar-row={row.label}>
         <span className={s.groupLabel}>{row.label}<small>{jobsLabel(row.jobs)}</small></span>
         <span className={s.groupBars}>
           {columns.map((column, index) => {
@@ -107,7 +107,7 @@ export function StackedBars({ table, filter, top, sort }: { table: BuilderTable;
         const parts = [...columns.map((column, index) => ({ key: column.key, label: column.label, n: cell.n(row, column), colour: SEGMENTS[index], column })),
           { key: '', label: 'Other', n: rest(row), colour: OTHER_COLOUR, column: null }].filter(part => part.n > 0);
         const sum = parts.reduce((total, part) => total + part.n, 0);
-        return <li key={row.key}>
+        return <li key={row.key} data-radar-row={row.label}>
           <span className={s.groupLabel}>{row.label}<small>{jobsLabel(row.jobs)}</small></span>
           <span className={s.stack} aria-label={`${row.label}: ${parts.map(part => `${part.label} ${Math.round((part.n / sum) * 100)}%`).join(', ')}`}>
             {parts.map(part => {
@@ -193,7 +193,7 @@ export function BuilderMap({ table, filter }: { table: BuilderTable; filter: Fil
 export function Legend({ items, line = false }: { items: string[]; line?: boolean }) {
   if (items.length < 2) return null;
   return <ul className={s.legend} aria-label="Legend">
-    {items.map((item, index) => <li key={item}><i data-line={String(line)} style={{ background: SERIES[index] }} aria-hidden="true" />{item}</li>)}
+    {items.map((item, index) => <li key={item} data-radar-row={item}><i data-line={String(line)} style={{ background: SERIES[index] }} aria-hidden="true" />{item}</li>)}
   </ul>;
 }
 
@@ -214,9 +214,9 @@ export function HeatMap({ table, filter, count, top, sort }: { table: BuilderTab
     <table className={s.heat}>
       <caption className="sr-only">{dimensions[table.x].label} by {dimensions[table.by!].label.toLowerCase()}</caption>
       <thead><tr><th scope="col"><span className="sr-only">{dimensions[table.x].label}</span></th>
-        {columns.map(column => <th key={column.key} scope="col" title={column.label}>{column.label}</th>)}</tr></thead>
+        {columns.map(column => <th key={column.key} scope="col" title={column.label} data-radar-row={column.label}>{column.label}</th>)}</tr></thead>
       <tbody>
-        {rows.map(row => <tr key={row.key}>
+        {rows.map(row => <tr key={row.key} data-radar-row={row.label}>
           <th scope="row" title={row.label}>{row.label}</th>
           {columns.map(column => {
             const n = cell.n(row, column);
@@ -353,7 +353,7 @@ export function GroupTable({ table, filter, limit, sort = 'jobs' }: { table: Bui
           const base = table.by ? entry.x.jobs : table.total;
           const href = jobsHref(filter, table.x, entry.x.key, entry.y && table.by ? { dimension: table.by, key: entry.y.key } : undefined);
           const label = `${entry.x.label}${entry.y ? ` · ${entry.y.label}` : ''}`;
-          return <tr key={`${entry.x.key}|${entry.y?.key ?? ''}`} data-link={String(Boolean(href))}>
+          return <tr key={`${entry.x.key}|${entry.y?.key ?? ''}`} data-link={String(Boolean(href))} data-radar-row={entry.x.label}>
             <td>{href ? <Link href={href} className={s.rowLink} aria-label={`${label}: open ${jobsLabel(entry.count)}`} {...linkProps}>{entry.x.label}</Link> : entry.x.label}</td>
             {table.by && <td>{entry.y?.label}</td>}
             <td className={s.num}>{number(entry.count)}</td><td className={s.num}>{percent(entry.count / Math.max(1, base), base)}</td>

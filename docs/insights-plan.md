@@ -88,7 +88,7 @@ Later on 2026-12-10 the user added phase C to the same run: an AI Radar chat in 
 
 ## 5. Later
 
-- **Phase D: voice** through ElevenLabs, inside the AI Radar panel (redesign-plan.md §4, phase 4).
+- **Phase D: voice** through ElevenLabs. On 2026-12-10 it became a larger plan of its own, with AI Radar on its own page and three modes: [radar-plan.md](radar-plan.md).
 - Parked:
   - e-mail delivery of the brief;
   - file intake (I13);

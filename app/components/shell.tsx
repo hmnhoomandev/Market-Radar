@@ -1,15 +1,18 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { staffSession, editorEnabled } from '../../lib/auth/session';
+import { EMBED_HEADER } from '../../lib/embed';
 import { radarEnabled } from '../../lib/radar/guard';
 import { AppFrame, type NavGroup } from './sidebar';
 
-function navigation(): NavGroup[] {
+function navigation(radar: boolean): NavGroup[] {
   const market: NavGroup = { name: 'Market', items: [
     { label: 'Overview', href: '/', icon: 'overview' },
     { label: 'Builder', href: '/builder', icon: 'builder' },
     { label: 'Jobs', href: '/jobs', icon: 'jobs' },
     { label: 'Brief', href: '/brief', icon: 'brief' },
+    // AI Radar's own page (docs/radar-plan.md E1), when the server has a model key.
+    ...(radar ? [{ label: 'AI Radar', href: '/radar', icon: 'radar' } as const] : []),
   ] };
   const team: NavGroup = { name: 'Team', items: [
     { label: 'Saved reports', href: '/reports', icon: 'bookmark' },
@@ -19,11 +22,11 @@ function navigation(): NavGroup[] {
 }
 
 export async function Shell({ children }: { children: ReactNode }) {
-  const [session, store] = await Promise.all([staffSession(), cookies()]);
+  const [session, store, sent] = await Promise.all([staffSession(), cookies(), headers()]);
   const who = session ? (session.id === 'local' ? 'Local editor' : `Staff · ${session.role}`) : null;
-  // AI Radar answers from the same data as the pages: real for staff, demo for guests (docs/insights-plan.md I16).
-  const radar = radarEnabled() ? (session ? 'real' : 'demo') : null;
-  return <AppFrame groups={navigation()} who={who} signInAvailable={editorEnabled()} collapsed={store.get('radar_sidebar')?.value === 'collapsed'} radar={radar}>
+  const radar = radarEnabled();
+  return <AppFrame groups={navigation(radar)} who={who} signInAvailable={editorEnabled()} collapsed={store.get('radar_sidebar')?.value === 'collapsed'} radar={radar}
+    embed={sent.get(EMBED_HEADER) === '1'}>
     {children}
   </AppFrame>;
 }

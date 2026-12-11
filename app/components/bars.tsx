@@ -38,7 +38,7 @@ export function Bars({ rows, base, caption, anySelected = false, scale, top = 8 
         'data-muted': String(anySelected && !row.selected && !row.other),
         'data-other': String(Boolean(row.other)),
       };
-      return <li key={row.key} data-extra={String(index >= top && !row.selected)}>
+      return <li key={row.key} data-extra={String(index >= top && !row.selected)} data-radar-row={typeof row.label === 'string' ? row.label : undefined}>
         {row.href ? <Link href={row.href} {...linkProps} {...props}>{inner}</Link> : <div {...props}>{inner}</div>}
       </li>;
     })}

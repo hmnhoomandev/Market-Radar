@@ -44,7 +44,7 @@ function Sparkline({ values }: { values: number[] }) {
 function Kpi({ label, info, value, sub, delta, href, on, children }: {
   label: string; info: React.ReactNode; value: string; sub: string; delta: React.ReactNode; href?: string; on?: boolean; children?: React.ReactNode;
 }) {
-  return <div className={s.kpi} data-link={String(Boolean(href))} data-on={String(Boolean(on))}>
+  return <div className={s.kpi} data-link={String(Boolean(href))} data-on={String(Boolean(on))} data-radar-row={label}>
     <div className={s.kpiLabel}>{href ? <Link href={href} {...linkProps} className={s.kpiLink}>{label}</Link> : label}<Info label={`About “${label}”`}>{info}</Info></div>
     <div className={s.kpiRow}><strong>{value}</strong>{children}</div>
     <small>{sub}</small>
@@ -56,7 +56,7 @@ export function KeyFigures({ filter, metrics }: { filter: Filter; metrics: Metri
   const { jobs, employers, entry, reach, periods } = metrics.highlights.data;
   const compared = `${periodLabel(periods.now.from, periods.now.to)} is compared with ${periodLabel(periods.before.from, periods.before.to)}${periods.selected ? ', the period of the same length before the selected one' : ''}.`;
   const caveat = <p>{compared} {SNAPSHOT_CAVEAT}</p>;
-  return <section className={s.kpis} aria-label="Key figures">
+  return <section className={s.kpis} aria-label="Key figures" data-radar="key-figures">
     <Kpi label="IT jobs" value={number(jobs.total)} sub="in this selection"
       delta={<Delta value={percentChange(jobs.created)} unit="%" before={periods.before} />}
       info={<><p>IT postings that are online and not duplicates; the filters above change this number. The line shows new postings per month.</p>
@@ -93,11 +93,11 @@ function Insight({ icon, title, info, main, href, selected, detail, next, more }
       <Info label={`About “${title}”`}>{info}</Info>
       {more && <Link className={s.insightMore} href={more.href} title={more.title} prefetch={false}>{more.label}</Link>}
     </header>
-    {href ? <Link className={s.insightMain} href={href} {...linkProps}>{main}<Icon name="arrow" size={16} className={s.insightGo} /></Link>
-      : <span className={s.insightMain} data-empty="true">{main}</span>}
+    {href ? <Link className={s.insightMain} href={href} {...linkProps} data-radar-row={main}>{main}<Icon name="arrow" size={16} className={s.insightGo} /></Link>
+      : <span className={s.insightMain} data-empty="true" data-radar-row={main}>{main}</span>}
     <p className={s.insightDetail}>{detail}</p>
     {next && next.length > 0 && <p className={s.insightNext}>Next:{' '}
-      {next.map((item, index) => <span key={item.href}>{index > 0 && ', '}<Link href={item.href} {...linkProps}>{item.label}</Link> <small>{item.value}</small></span>)}</p>}
+      {next.map((item, index) => <span key={item.href} data-radar-row={item.label}>{index > 0 && ', '}<Link href={item.href} {...linkProps}>{item.label}</Link> <small>{item.value}</small></span>)}</p>}
   </article>;
 }
 
@@ -114,7 +114,7 @@ export function InsightCards({ filter, metrics }: { filter: Filter; metrics: Met
   const builder = (query: Record<string, string>, change: (next: Filter) => void = () => {}) => filterHref(BUILDER_PATH, filter, change, query);
   const learnMore = builder({ x: 'plang', by: 'entry', view: 'heat', count: 'column' });
   const employersMore = builder({ x: 'company', view: 'bars' }, next => { next.entry = true; next.excludeAgencies = true; });
-  return <section className={s.insights} aria-label="Insights">
+  return <section className={s.insights} aria-label="Insights" data-radar="insights">
     <Insight icon="learn" title="What to learn"
       info={<><p>The programming language or tool that {who} in this selection ask for most often. The second line compares its share there with its share in all jobs of the selection.</p>
         {filter.skill.length > 0 && <p>Skills already in the filter are left out, so this is what to learn next to them.</p>}
