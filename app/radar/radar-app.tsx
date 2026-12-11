@@ -93,7 +93,6 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const [frame, setFrame] = useState<TourFrame | null>(null);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const menuBox = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
@@ -122,10 +121,18 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   useEffect(() => {
     try { sessionStorage.setItem(STORE, JSON.stringify({ data, messages: messages.slice(-24) } satisfies Stored)); } catch { /* storage full or off */ }
   }, [data, messages]);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages]);
+  // Only the messages scroll, never the page: on a phone the page holds the stage above the chat, which must stay in view.
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [messages]);
   // While an answer is spoken, the word being said stays in view (the figures below it may push it out).
-  useEffect(() => { box.current?.querySelector('mark')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [spoken]);
-  useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => {
+    const list = box.current;
+    const mark = list?.querySelector('mark');
+    if (!list || !mark) return;
+    const [outer, inner] = [list.getBoundingClientRect(), mark.getBoundingClientRect()];
+    if (inner.top < outer.top || inner.bottom > outer.bottom) list.scrollBy({ top: inner.top - outer.top - outer.height / 3, behavior: 'smooth' });
+  }, [spoken]);
+  // The question box takes the focus with a mouse; on a touch screen that would open the keyboard over the page.
+  useEffect(() => { if (window.matchMedia('(pointer: fine)').matches) input.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     if (!menu) return;
     const close = (event: MouseEvent | globalThis.KeyboardEvent) => {
@@ -480,7 +487,6 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
                 <Icon name="arrow" size={12} />{question}</button>)}
             </div>}
           </div>)}
-        <div ref={end} />
       </div>
 
       <form className={s.ask} onSubmit={submit}>

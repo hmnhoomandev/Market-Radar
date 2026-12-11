@@ -133,7 +133,8 @@ export class GrainWorld {
     const data = this.data;
     const e = this.engine;
     if (!data || !e.width) return;
-    if (kind !== 'resize') this.changedAt = performance.now() + (kind === 'enter' ? 1300 : 900);
+    // Labels fade in once a new scene has landed; a new cue keeps them (their places stay where they were).
+    if (kind === 'enter') this.changedAt = performance.now() + 1300;
     const places = this.byPlace();
     const placed = new Set<number>();
     const put = (index: number, x: number, y: number, r: number, order: number, count: number) => {
@@ -276,7 +277,7 @@ export class GrainWorld {
         if (data.scene !== 'groups') {
           litNames.forEach((name, line) => {
             const where = data.sides.length ? { side: i } : {};
-            e.label(`${short(name, 22)}: ${number(grainCount(data, name, where))} of ${number(count)}`, spot.x, spot.bottom,
+            e.label(`${short(name, 32)}: ${number(grainCount(data, name, where))} of ${number(count)}`, spot.x, spot.bottom,
               { color: accent, alpha, size: 12, weight: 600, dy: 32 + line * 15 });
           });
         }

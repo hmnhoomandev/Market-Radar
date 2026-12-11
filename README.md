@@ -2,7 +2,7 @@
 
 Market Radar shows the Swiss IT job market: where the jobs are, which roles and skills employers ask for, which languages they need and how open they are to beginners. Signed-in Powercoders staff see real data, an x28 sample of Swiss job postings that we clean, map to ESCO and check with AI. Guests see invented demo data in the same charts, clearly labelled.
 
-This branch (`feature/restructure`) rebuilds the app around one data model. What changed compared with `main` is in `docs/changes-from-main.md`.
+This branch (`feature/ai-radar`) gives AI Radar its own page with three modes and a voice; what it changes is in `docs/ai-radar-for-human.md`. The rebuild around one data model before it (`feature/restructure`, merged into `main`) is described in `docs/changes-from-main.md`.
 
 ## Pages
 
@@ -16,7 +16,7 @@ This branch (`feature/restructure`) rebuilds the app around one data model. What
 | `/policy` | everyone | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
 | `/quality` | everyone | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
-| `/radar` | everyone | AI Radar: questions in any language, typed or spoken, answered from the same data, with the charts behind each answer and read aloud. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
+| `/radar` | everyone | AI Radar: questions in any language, typed or spoken, answered from the same data and read aloud. Three modes: **Tour** shows the site's own pages beside the chat and lights what the answer names; **Grains** tells the answer with one grain per job; **Chat** answers in text with the charts. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
 | `/settings` | everyone | Account, the data you see and the menu |
 | `/signin` | staff environments | Staff sign-in when configured |
 
@@ -59,8 +59,9 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 | File | What it covers |
 | --- | --- |
 | `docs/architecture.md` | Data flow, the two databases, the shared filter, code layout, design, privacy |
-| `docs/demo.md` | A 17-minute demo script |
-| `docs/changes-from-main.md` | What this branch changed compared with `main`, and open questions |
+| `docs/demo.md` | A 20-minute demo script |
+| `docs/ai-radar-for-human.md` | What `feature/ai-radar` changes in AI Radar, its settings, the decisions Claude took and open questions |
+| `docs/changes-from-main.md` | What `feature/restructure` changed compared with the earlier `main`, and open questions |
 | `docs/data-model.md` | Tables, field rules and how x28, AI and manual values resolve |
 | `docs/metrics.md` | Exact definitions of the dashboard metrics |
 | `docs/restructure-plan.md` | The plan behind this branch, its decisions and steps |
