@@ -11,9 +11,9 @@ This branch (`feature/restructure`) rebuilds the app around one data model. What
 | `/` Overview | everyone | Key figures with their change, insight cards for the team, a canton map and panels that filter each other; the filter lives in the URL |
 | `/builder` | everyone | Your own question: one or two dimensions as bars, stacked bars, heat map, profile, map, trend or table; every group opens its jobs |
 | `/jobs` | everyone | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from and the text with its quotes marked |
-| `/brief` | everyone | The brief for coaches: one month of a selection on one sheet, to print or copy as text |
+| `/brief` | everyone | Market Pulse: recent demand and policy headlines, plus the printable monthly coaching sheet |
 | `/reports` | everyone | Saved Overview and Builder views. Demo reports stay in the visitor’s browser. Staff reports are shared with the team. |
-| `/policy` | everyone | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
+| `/policy` | everyone | Official headlines, source directory for 26 cantons, population statistics and regulations. Staff editors manage reviewed records. |
 | `/quality` | everyone | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
 | AI Radar | everyone | A chat behind a button on every page: questions in any language, answered from the same data, with the charts behind each answer. It appears when `OPENROUTER_API_KEY` is set |
@@ -70,3 +70,5 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 ## Checks and deployment
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before every commit. The `Dockerfile` builds the app without local files or secrets, and `compose.production.yml` starts it on the host's loopback interface. Set `DATABASE_URL` and a high-entropy `SESSION_SECRET` in the private environment file, and never set `LOCAL_HTTP` in production. `/health` is a liveness probe.
+
+[Policy Watch and Market Pulse setup](docs/policy-market-pulse.md) covers the source adapters, daily schedule and email configuration.

@@ -1,0 +1,87 @@
+name: Policy Watch
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+      timezone: Europe/Zurich
+  workflow_dispatch:
+
+concurrency:
+  group: policy-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read the previous public snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view policy-feed --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release download policy-feed --repo "$GITHUB_REPOSITORY" --pattern policy-snapshot.json --output lib/policy/snapshot.json --clobber
+          fi
+      - name: Refresh official source indexes
+        run: python3 scripts/collect-policy.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: policy-snapshot
+          path: lib/policy/snapshot.json
+      - name: Publish the public snapshot
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view policy-feed --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create policy-feed --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "People & Policy public index" --notes "Rolling metadata from public publishers. See People & Policy for source-level coverage."
+          fi
+          cp lib/policy/snapshot.json /tmp/policy-snapshot.json
+          gh release upload policy-feed /tmp/policy-snapshot.json --repo "$GITHUB_REPOSITORY" --clobber
+
+  digest:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || vars.PULSE_MANUAL_TEST == '1')
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: policy-snapshot
+          path: lib/policy
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Generate or deliver Market Pulse
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          PULSE_DELIVERY_DATABASE_URL: ${{ secrets.PULSE_DELIVERY_DATABASE_URL }}
+          PULSE_RECIPIENTS: ${{ secrets.PULSE_RECIPIENTS }}
+          PULSE_TEST_RECIPIENT: ${{ secrets.PULSE_TEST_RECIPIENT }}
+          PULSE_FROM: ${{ secrets.PULSE_FROM }}
+          DATABASE_URL: ${{ secrets.PULSE_MARKET_DATABASE_URL }}
+          PULSE_BASE_URL: ${{ vars.PULSE_BASE_URL }}
+          PULSE_FREQUENCY: ${{ vars.PULSE_FREQUENCY }}
+          PULSE_PAUSED: ${{ vars.PULSE_PAUSED }}
+          PULSE_DATASET: ${{ vars.PULSE_DATASET }}
+          PULSE_APPROVE_STAFF_DATA: ${{ vars.PULSE_APPROVE_STAFF_DATA }}
+          PULSE_FILTERS: ${{ vars.PULSE_FILTERS }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            npm run pulse -- --test
+          else
+            npm run pulse
+          fi

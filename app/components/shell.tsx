@@ -9,7 +9,7 @@ function navigation(): NavGroup[] {
     { label: 'Overview', href: '/', icon: 'overview' },
     { label: 'Builder', href: '/builder', icon: 'builder' },
     { label: 'Jobs', href: '/jobs', icon: 'jobs' },
-    { label: 'Brief', href: '/brief', icon: 'brief' },
+    { label: 'Market Pulse', href: '/brief', icon: 'brief' },
   ] };
   const team: NavGroup = { name: 'Team', items: [
     { label: 'Saved reports', href: '/reports', icon: 'bookmark' },

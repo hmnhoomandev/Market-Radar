@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import s from './brief.module.css';
+import { pulseMessage } from '../../../lib/metrics/pulse-message';
+import { Pulse } from './pulse';
+import { pulseMetric, pulseText, readEdition } from '../../../lib/metrics/pulse';
+import { latestPolicySnapshot, policyHighlights, policyText } from '../../../lib/policy/news';
 import { BriefActions, MonthSelect } from './actions';
 import { Bars } from '../../components/bars';
 import { AddFilters, FilterChips, filterFlags } from '../../components/filters';
@@ -9,15 +13,15 @@ import { PageHead } from '../../components/page-head';
 import { Panel } from '../../components/panel';
 import { currentDataset } from '../../../lib/data/dataset';
 import { dayLabel, monthLabel, number, percent } from '../../../lib/format';
-import { url, type Query } from '../../../lib/query';
+import { one, url, type Query } from '../../../lib/query';
 import { BRIEF_CAVEAT, BRIEF_PATH, briefMetric, briefText, capitalized, type BriefData, type BriefRow } from '../../../lib/metrics/brief';
 import { clearAll, filterChips, filterHref, filterOptions, OVERVIEW_PATH, type FilterChange } from '../../../lib/metrics/explorer';
 import { filterQuery, readFilter } from '../../../lib/metrics/filter';
 import { percentChange, pointChange } from '../../../lib/metrics/insights';
 import { JOBS_PATH } from '../../../lib/metrics/jobs';
 
-const INFO = 'One page about a selection for one month, to print or to paste into a message to learners or colleagues. '
-  + 'It uses the same postings and rules as the Overview; by default it shows the last complete month.';
+const INFO = 'A quick read on recent online demand and official policy headlines, followed by a monthly coaching report. '
+  + 'The market window ends at the latest available posting snapshot.';
 
 /**
  * The brief for coaches (docs/insights-plan.md I12): the key figures of one month, what the jobs ask for and who
@@ -27,26 +31,34 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
   const query = await searchParams;
   const { kind, db } = await currentDataset();
   if (!db) return <>
-    <PageHead title="Brief for coaches" info={INFO} data />
+    <PageHead title="Market Pulse" info={INFO} data />
     <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>
       <p className="empty">The postings could not be opened on this server.</p>
     </Panel>
   </>;
   const filter = await readFilter(db, query);
-  const data = await briefMetric(db, filter);
-  const link = (change: FilterChange) => filterHref(BRIEF_PATH, filter, change);
+  const edition = readEdition(one(query, 'edition'));
+  const [data, pulse, archive] = await Promise.all([briefMetric(db, filter), pulseMetric(db, filter, edition), latestPolicySnapshot()]);
+  const headlines = policyHighlights(30, 3, archive);
+  const text = [pulseText(pulse), policyText(headlines), briefText(data)].filter(Boolean).join('\n\n');
+  const link = (change: FilterChange) => filterHref(BRIEF_PATH, filter, change, { edition });
   const chips = await filterChips(db, filter, link);
   const options = await filterOptions(db);
   const months = data.months.map(month => ({ value: month, label: monthLabel(month), href: link(next => { next.from = month; next.to = month; }) }));
   const scope = filterQuery({ ...filter, from: data.period.from, to: data.period.to });
 
   return <>
-    <PageHead title="Brief for coaches" info={INFO} data><BriefActions text={briefText(data)} /></PageHead>
+    <PageHead title="Market Pulse" info={INFO} data><BriefActions text={text} /></PageHead>
+    <Pulse data={pulse} edition={edition} query={query} headlines={headlines} />
+    <details className={s.email} data-print="hide">
+      <summary>Email preview</summary>
+      <pre>{pulseMessage({ real: kind === 'real', pulse, monthly: data, headlines })}</pre>
+    </details>
     <section className={s.bar} aria-label="Filters" data-print="hide">
       <label className={s.month}><span>Month</span>
         <MonthSelect value={data.period.from === data.period.to ? data.period.from : data.period.label} options={months} /></label>
       <noscript><nav className={s.months} aria-label="Months">{months.map(month => <a key={month.value} href={month.href}>{month.label}</a>)}</nav></noscript>
-      <AddFilters action={BRIEF_PATH} keep={filterQuery(filter)} filter={filter} options={options} keys={['canton', 'role', 'occ', 'skill']} />
+      <AddFilters action={BRIEF_PATH} keep={{ ...filterQuery(filter), edition }} filter={filter} options={options} keys={['canton', 'role', 'occ', 'skill']} />
       <FilterChips chips={chips} flags={filterFlags(filter, link)} clearHref={link(clearAll)} />
     </section>
     <Sheet data={data} links={<>

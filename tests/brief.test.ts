@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, demoDatabase } from '../lib/data/db';
 import { BRIEF_CAVEAT, briefMetric, briefPeriod, briefText } from '../lib/metrics/brief';
+import { pulseMetric } from '../lib/metrics/pulse';
 import { emptyFilter } from '../lib/metrics/filter';
 import { jobList, readJobsState } from '../lib/metrics/jobs';
 import { buildDemo } from '../lib/sources/demo';
@@ -57,6 +58,20 @@ test('the brief follows the month and the filter, and its text says the same', a
   assert.match(zurich.selection, /Zürich · open to beginners/);
   const zurichJobs = await jobList(db, { ...emptyFilter(), canton: ['ZH'], entry: true, from: '2026-10', to: '2026-10' }, readJobsState({}));
   assert.equal(zurich.figures.jobs.total, zurichJobs.total);
+
+  const pulse = await pulseMetric(db, emptyFilter(), 'ten-day');
+  assert.ok(pulse);
+  assert.equal(pulse.end, '2026-12-09');
+  assert.equal(pulse.start, '2026-11-30');
+  assert.equal(pulse.daily.length, 10);
+  const totals = await db.query<{ jobs: number; prior: number }>(`SELECT
+    count(*) FILTER (WHERE created_at AT TIME ZONE 'Europe/Zurich' >= '2026-11-30'::date)::int AS jobs,
+    count(*) FILTER (WHERE created_at AT TIME ZONE 'Europe/Zurich' < '2026-11-30'::date)::int AS prior
+    FROM radar_universe WHERE (created_at AT TIME ZONE 'Europe/Zurich')::date BETWEEN '2026-11-20' AND '2026-12-09'`);
+  assert.equal(pulse.jobs, totals.rows[0].jobs);
+  assert.equal(pulse.previous, totals.rows[0].prior);
+  const cityPulse = await pulseMetric(db, { ...emptyFilter(), canton: ['ZH'] }, 'ten-day');
+  assert.ok(cityPulse && cityPulse.jobs <= pulse.jobs);
 
   const text = briefText(brief);
   assert.match(text, /^Market Radar brief · Nov 2026 · all IT jobs/);
