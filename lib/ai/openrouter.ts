@@ -59,6 +59,18 @@ export function addUsage(total: Usage, part: Usage) {
 /** The configured model: OPENROUTER_MODEL, otherwise the default. */
 export const configuredModel = () => process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
 
+export type KeyStatus = { limit: number | null; remaining: number | null; used: number };
+
+/** The spending limit of the key and what is left of it: numbers only, the key itself is never shown. */
+export async function keyStatus(options: { apiKey?: string; fetch?: typeof fetch } = {}): Promise<KeyStatus> {
+  const apiKey = options.apiKey ?? process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set: add it to .env.local.');
+  const response = await (options.fetch ?? fetch)(`${BASE_URL}/key`, { headers: { Authorization: `Bearer ${apiKey}` } });
+  if (!response.ok) throw new OpenRouterError(`HTTP ${response.status} when reading the key's limit`, response.status, false);
+  const data = ((await response.json()) as { data?: { limit?: number | null; limit_remaining?: number | null; usage?: number } }).data ?? {};
+  return { limit: data.limit ?? null, remaining: data.limit_remaining ?? null, used: data.usage ?? 0 };
+}
+
 export function openRouterClient(options: OpenRouterOptions = {}) {
   const apiKey = options.apiKey ?? process.env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set: add it to .env.local.');

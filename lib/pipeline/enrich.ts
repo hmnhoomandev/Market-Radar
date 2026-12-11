@@ -44,6 +44,41 @@ export async function enrichmentSetup(db: Connection, configDirectory?: string):
   return { context, reference };
 }
 
+/** What one text costs when nothing is known about the model yet (Haiku 5.5 cost about USD 0.0013 a text in the first runs). */
+export const ASSUMED_COST_PER_TEXT = 0.0015;
+
+export type Estimate = {
+  model: string;
+  prompt_version: string;
+  /** Distinct texts of the stored postings. */
+  texts: number;
+  /** Texts this model has already answered for this prompt: they cost nothing. */
+  answered: number;
+  /** Texts the run would ask about, after the limit. */
+  to_read: number;
+  per_text_usd: number;
+  /** `history`: the average of what this model's valid answers cost so far; `assumed`: it has none yet. */
+  basis: 'history' | 'assumed';
+  estimated_usd: number;
+};
+
+/** How many texts a run would read and what that would cost, without asking the model anything. */
+export async function estimateEnrichment(db: Connection, model: string, options: { force?: boolean; limit?: number } = {}): Promise<Estimate> {
+  const texts = await postingTexts(db);
+  const cached = new Set((await db.query<{ text_hash: string }>(
+    'SELECT text_hash FROM radar_enrichments WHERE model = $1 AND prompt_version = $2 AND valid', [model, ENRICH_PROMPT_VERSION])).rows.map(row => row.text_hash));
+  const pending = texts.filter(text => options.force || !cached.has(text.hash)).length;
+  const toRead = Math.min(pending, options.limit ?? Infinity);
+  const history = (await db.query<{ n: number; average: string | null }>(
+    'SELECT count(*)::int AS n, avg(cost_usd) AS average FROM radar_enrichments WHERE model = $1 AND valid AND cost_usd IS NOT NULL', [model])).rows[0];
+  const basis = history.n > 0 && history.average !== null ? 'history' : 'assumed';
+  const perText = basis === 'history' ? Number(history.average) : ASSUMED_COST_PER_TEXT;
+  return {
+    model, prompt_version: ENRICH_PROMPT_VERSION, texts: texts.length, answered: texts.length - texts.filter(text => !cached.has(text.hash)).length,
+    to_read: toRead, per_text_usd: perText, basis, estimated_usd: Math.round(toRead * perText * 1e4) / 1e4,
+  };
+}
+
 /** The model whose answers are the AI values now: the one of the last successful run that applied answers. */
 export async function appliedModel(db: Connection) {
   const row = (await db.query<{ model: string }>(

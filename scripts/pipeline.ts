@@ -7,11 +7,14 @@
 //   npm run pipeline -- coverage                                 show how far the tag map covers the loaded tags
 //   npm run pipeline -- review x28 <file> [--min-jobs N]         write the current map as a CSV worksheet for review;
 //                                                                reviewed rows go to config/x28-tag-map.csv
-//   npm run pipeline -- enrich [--model M] [--limit N] [--force] [--no-apply] [--concurrency N]
+//   npm run pipeline -- enrich [--model M] [--limit N] [--force] [--no-apply] [--concurrency N] [--estimate] [--yes]
 //                                                                AI enrichment (step 6): ask the model about every text
 //                                                                not answered yet, then apply its answers (unless
 //                                                                --no-apply, to compare models without using them;
-//                                                                --limit 0 applies stored answers without asking)
+//                                                                --limit 0 applies stored answers without asking).
+//                                                                It first prints how many texts it would read and about what
+//                                                                that costs, and checks the key's remaining limit; --estimate
+//                                                                stops there, and more than 25 texts need --yes
 //   npm run pipeline -- models                                   compare the models' stored answers
 // The AI step needs OPENROUTER_API_KEY in .env.local; OPENROUTER_MODEL overrides the default model.
 // Needs a database: DATABASE_URL, or LOCAL_DATABASE=1 for the embedded one (stop `next dev` first: the
@@ -22,7 +25,7 @@ import { closeDatabase, database, refreshStatistics } from '../lib/data/db';
 
 const usage = 'Usage: npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | status | map x28 [--no-ai] [--refresh] [--model M]'
   + ' | coverage | review x28 <file> [--min-jobs N]'
-  + ' | enrich [--model M] [--limit N] [--force] [--no-apply] [--concurrency N] | models';
+  + ' | enrich [--model M] [--limit N] [--force] [--no-apply] [--concurrency N] [--estimate] [--yes] | models';
 
 async function main() {
   const args = process.argv.slice(2);
@@ -48,6 +51,8 @@ async function main() {
   const noAi = flag('--no-ai');
   const refresh = flag('--refresh');
   const preview = flag('--preview');
+  const estimateOnly = flag('--estimate');
+  const yes = flag('--yes');
   const [command, source, file] = args;
   if (command === 'ingest' && source === 'x28' && file) {
     const { readX28File } = await import('../lib/sources/x28/adapter');
@@ -82,19 +87,34 @@ async function main() {
     for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
     console.log(`x28 mapping finished in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
   } else if (command === 'enrich' && !source) {
-    const { runEnrichment } = await import('../lib/pipeline/enrich');
-    const { configuredModel, emptyUsage, openRouterClient } = await import('../lib/ai/openrouter');
+    const { estimateEnrichment, runEnrichment } = await import('../lib/pipeline/enrich');
+    const { configuredModel, emptyUsage, keyStatus, openRouterClient } = await import('../lib/ai/openrouter');
     const count = (name: string, value: string | undefined, min: number) => {
       if (value === undefined) return undefined;
       if (!/^\d+$/.test(value) || Number(value) < min) throw new Error(`${name} needs a whole number of ${min} or more.`);
       return Number(value);
     };
     const maxTexts = count('--limit', limit, 0);
+    const db = await database();
+    // What the run would read and cost, before anything is asked. A run over more than 25 texts has to be confirmed with --yes.
+    const estimate = await estimateEnrichment(db, model ?? configuredModel(), { force, limit: maxTexts });
+    console.log(`${estimate.model}, prompt ${estimate.prompt_version}: ${estimate.texts} texts, ${estimate.answered} answered before, ${estimate.to_read} to read; `
+      + `about USD ${estimate.estimated_usd.toFixed(2)} (${estimate.per_text_usd.toFixed(4)} a text, ${estimate.basis === 'history' ? "from this model's earlier answers" : 'assumed, no earlier answers'}).`);
+    if (estimateOnly) return;
     // --limit 0 only applies stored answers, so it needs no key.
+    if (maxTexts !== 0 && estimate.to_read > 0) {
+      const { limit: keyLimit, remaining } = await keyStatus();
+      console.log(remaining === null ? 'The key has no spending limit.' : `The key has USD ${remaining.toFixed(2)} left of its limit of USD ${keyLimit?.toFixed(2)}.`);
+      if (remaining !== null && estimate.estimated_usd > remaining) throw new Error('The estimate is more than the key has left: raise the limit, or read fewer texts with --limit.');
+      if (estimate.to_read > 25 && !yes) {
+        console.log('Nothing was asked. Run again with --yes to read these texts, or with --limit N to read fewer.');
+        process.exitCode = 1;
+        return;
+      }
+    }
     const ai = maxTexts === 0
       ? { model: model ?? configuredModel(), usage: emptyUsage(), chat: async () => { throw new Error('No requests with --limit 0.'); } }
       : openRouterClient({ model });
-    const db = await database();
     const started = Date.now();
     const { report } = await runEnrichment(db, {
       ai, apply: !noApply, force, log: message => console.log(message), limit: maxTexts, concurrency: count('--concurrency', concurrency, 1),

@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, database } from '../lib/data/db';
 import { enrichSchema, systemPrompt } from '../lib/ai/enrich-job';
-import { emptyUsage, OpenRouterError, type ChatRequest, type OpenRouterClient } from '../lib/ai/openrouter';
+import { emptyUsage, keyStatus, OpenRouterError, type ChatRequest, type OpenRouterClient } from '../lib/ai/openrouter';
 import { quoteMatcher, verifyEnrichment, type Reference } from '../lib/ai/verify';
-import { compareModels, enrichmentSetup, runEnrichment } from '../lib/pipeline/enrich';
+import { ASSUMED_COST_PER_TEXT, compareModels, enrichmentSetup, estimateEnrichment, runEnrichment } from '../lib/pipeline/enrich';
 import { ingestX28 } from '../lib/pipeline/load';
 import { enrichmentStatus } from '../lib/pipeline/status';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
@@ -265,6 +265,16 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   assert.equal(pairs[0].fields.remote, 2 / 3);
   assert.equal(pairs[0].fields.is_it, 2 / 3, 'the first model has no is_it for the nurse');
 
+  // The estimate counts only what is not answered yet, and prices a text from what this model's answers cost so far.
+  const known = await estimateEnrichment(db, 'fake/model');
+  assert.deepEqual([known.texts, known.answered, known.to_read, known.basis, known.estimated_usd], [3, 3, 0, 'history', 0]);
+  assert.ok(known.per_text_usd > 0);
+  const forced = await estimateEnrichment(db, 'fake/model', { force: true, limit: 2 });
+  assert.equal(forced.to_read, 2);
+  assert.equal(forced.estimated_usd, Math.round(2 * known.per_text_usd * 1e4) / 1e4);
+  const fresh = await estimateEnrichment(db, 'fake/never-asked');
+  assert.deepEqual([fresh.answered, fresh.to_read, fresh.basis, fresh.per_text_usd, fresh.estimated_usd], [0, 3, 'assumed', ASSUMED_COST_PER_TEXT, 0.0045]);
+
   // --force asks again and keeps one valid answer per text.
   await runEnrichment(db, { ai, force: true, limit: 1 });
   assert.deepEqual((await db.query("SELECT text_hash FROM radar_enrichments WHERE model = 'fake/model' AND valid GROUP BY text_hash HAVING count(*) > 1")).rows, []);
@@ -298,4 +308,12 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   assert.equal(status.texts, 3);
   assert.equal(status.issues.invalid_ai, 1);
   assert.ok(status.fields.some(field => field.field === 'remote' && field.ai_only === 2));
+});
+
+test('the key limit is read as numbers, and a refusal or a missing key is an error', async () => {
+  const answers = (body: unknown, status = 200) => async () => new Response(JSON.stringify(body), { status });
+  assert.deepEqual(await keyStatus({ apiKey: 'test-key-not-real', fetch: answers({ data: { limit: 10, limit_remaining: 7.5, usage: 2.5 } }) }), { limit: 10, remaining: 7.5, used: 2.5 });
+  assert.deepEqual(await keyStatus({ apiKey: 'test-key-not-real', fetch: answers({ data: { limit: null, limit_remaining: null, usage: 1 } }) }), { limit: null, remaining: null, used: 1 });
+  await assert.rejects(keyStatus({ apiKey: 'test-key-not-real', fetch: answers({}, 401) }), /HTTP 401/);
+  await assert.rejects(keyStatus({ apiKey: '' }), /OPENROUTER_API_KEY/);
 });
