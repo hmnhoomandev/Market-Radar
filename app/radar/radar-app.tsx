@@ -464,8 +464,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const charted = messages.find(message => message.id === chartsOf) ?? lastAnswer;
 
   return <div className={s.layout} data-mode={settings.mode} ref={layout}>
-    {settings.mode === 'chat' && <FigureStage figures={charted?.figures ?? []} waiting={busy} />}
-    {settings.mode === 'tour' && <Stage view={frame?.view ?? home} rows={settings.highlight ? frame?.rows ?? [] : []} preload={preload} />}
+    {settings.mode === 'chat' && <FigureStage key={charted?.id} figures={charted?.figures ?? []} waiting={busy} />}
+    {settings.mode === 'tour' && <Stage view={frame?.view ?? home} rows={settings.highlight ? frame?.rows ?? [] : []} preload={preload} turn={latest?.id} />}
     {settings.mode === 'grains' && <GrainStage href={frame?.view?.grains ?? homeGrains} title={frame?.view?.grains ? frame.view.title : home.title}
       rows={settings.highlight && frame?.view?.grains ? frame.rows : []} preload={grainPreload} />}
     <section className={s.chat} aria-label="AI Radar chat">

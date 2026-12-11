@@ -40,7 +40,10 @@ function reveal(window: Window, elements: Element[]) {
   window.scrollTo({ top: Math.max(0, top + window.scrollY - space), behavior: 'smooth' });
 }
 
-/** Marks the panel and the rows in a framed page, and scrolls to the rows, or with `arrive` to the panel. */
+/**
+ * Marks the panel and the rows in a framed page, and scrolls to the rows. With `arrive`, or with no row named, the
+ * panel is shown from its start: the top of the page when the whole panel fits there.
+ */
 function light(frame: HTMLIFrameElement | null | undefined, target: string, rows: string[], arrive: boolean) {
   const document = frame?.contentDocument;
   const window = frame?.contentWindow;
@@ -66,11 +69,14 @@ function light(frame: HTMLIFrameElement | null | undefined, target: string, rows
   }
   const visible = lit.filter(element => element.getClientRects().length);
   if (visible.length) reveal(window, visible);
-  // A new page or panel is shown from its top; between two named rows the page stays where it is.
-  else if (arrive && spot) window.scrollTo({ top: Math.max(0, spot.getBoundingClientRect().top + window.scrollY - 16), behavior: 'smooth' });
+  else if (spot && (arrive || !rows.length)) {
+    const box = spot.getBoundingClientRect();
+    const fits = box.bottom + window.scrollY <= window.innerHeight - 12;
+    window.scrollTo({ top: fits ? 0 : Math.max(0, box.top + window.scrollY - 16), behavior: 'smooth' });
+  }
 }
 
-export function Stage({ view, rows, preload }: { view: TourView; rows: string[]; preload: string[] }) {
+export function Stage({ view, rows, preload, turn }: { view: TourView; rows: string[]; preload: string[]; turn?: number }) {
   const [loaded, setLoaded] = useState<string[]>([]);
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const pages = [...new Set([view.href, ...preload])].slice(0, KEEP);
@@ -85,13 +91,15 @@ export function Stage({ view, rows, preload }: { view: TourView; rows: string[];
     if (!ready) return;
     const frame = frames.current.get(view.href);
     const list = lit ? lit.split('\n') : [];
-    const place = `${view.href} ${view.target}`;
+    const place = `${turn} ${view.href} ${view.target}`;
     const arrive = arrived.current !== place;
+    // A page kept loaded still stands where it was last scrolled to: a new view starts at the top.
+    if (arrive) frame?.contentWindow?.scrollTo({ top: 0, behavior: 'instant' });
     light(frame, view.target, list, arrive);
     // A page may still be drawing (fonts, the map): mark again a moment later.
     const again = window.setTimeout(() => { light(frame, view.target, list, arrive); arrived.current = place; }, 400);
     return () => window.clearTimeout(again);
-  }, [ready, view.href, view.target, lit]);
+  }, [ready, view.href, view.target, lit, turn]);
 
   return <section className={s.stage} aria-label="Tour: the page AI Radar talks about">
     <div className={s.stageBar}>
