@@ -227,7 +227,7 @@ a.bar:hover { background: var(--hover); }
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: calc(100vh - 140px); }
   .stage { height: 42vh; min-height: 260px; }
   /* The page scrolls: the stage on top, then the chat at a usable height. */
-  .layout { height: auto; grid-template-rows: auto auto; }
+  .layout { height: auto; grid-template-rows: auto auto; scroll-margin-top: 64px; }
   .chat { height: min(80vh, 680px); }
   /* In Chat the stage appears once there is something to show. */
   .stage[data-empty] { display: none; }

@@ -16,7 +16,7 @@ This branch (`feature/ai-radar`) gives AI Radar its own page with three modes an
 | `/policy` | everyone | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
 | `/quality` | everyone | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
-| `/radar` | everyone | AI Radar: questions in any language, typed or spoken, answered from the same data and read aloud. Three modes: **Tour** shows the site's own pages beside the chat and lights what the answer names; **Grains** tells the answer with one grain per job; **Chat** answers in text with the charts. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
+| `/radar` | everyone | AI Radar: questions in any language, typed or dictated (the text appears while you speak), answered from the same data and read aloud. The chat is on the right, what it talks about on the left. Three modes: **Tour** shows the site's own pages and lights what the answer names; **Grains** tells the answer with one grain per job, as bars or on the map of the cantons; **Chat** answers in text with the charts beside it. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
 | `/settings` | everyone | Account, the data you see and the menu |
 | `/signin` | staff environments | Staff sign-in when configured |
 
@@ -68,6 +68,7 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 | `docs/redesign-plan.md` | The redesign: review findings, design decisions, steps and the later phases |
 | `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, the AI Radar chat, then Human's features (saved reports, the brief, People & policy) |
 | `docs/radar-plan.md` | AI Radar on its own page: modes, voice, answer quality, Tour and Grains |
+| `docs/radar-refine-plan.md` | AI Radar after the user first tried it: live dictation, the layout, whole numbers, highlights in Tour, bars and canton map in Grains |
 | `docs/radar-eval.md` | How AI Radar's answers are checked (`npm run radar-eval`), the results, and the model choice |
 | `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 

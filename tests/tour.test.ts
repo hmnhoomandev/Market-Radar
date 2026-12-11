@@ -63,6 +63,8 @@ test('a lit row gives way to the next named one; rows named together stay lit to
   }];
   assert.deepEqual(tourFrames(scriptText(steps), steps, [cantons]).map(frame => frame.rows),
     [[], ['Zürich'], ['Zürich', 'Genève'], ['Bern']]);
+  const listed: ScriptStep[] = [{ say: 'Zürich (274), Genève (22).', figure: 'figure-1', cues: [{ word: 'Zürich', row: 'Zürich' }, { word: 'Genève', row: 'Genève' }] }];
+  assert.deepEqual(tourFrames(scriptText(listed), listed, [cantons]).map(frame => frame.rows), [[], ['Zürich'], ['Genève']], 'a number between two names');
 });
 
 test('an answer without a script shows its first figure with a page; without figures, nothing', () => {

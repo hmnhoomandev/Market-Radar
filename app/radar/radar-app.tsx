@@ -100,6 +100,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const [frame, setFrame] = useState<TourFrame | null>(null);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const layout = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const menuBox = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
@@ -328,6 +329,11 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
             frames = touring ? tourFrames(event.text, steps, got) : [];
             update(answer.id, message => ({ ...message, text: event.text, draft: '', status: null, voice: speak ? 'waiting' : null, frames }));
             if (frames.length) setFrame(frames[0]);
+            // On a phone the stage is above the chat: it comes back into view, whole, for the answer.
+            if (window.matchMedia('(max-width: 900px)').matches) {
+              input.current?.blur();
+              layout.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
             if (frames.length && !speak) playSilently({ id: answer.id, text: event.text, frames });
           } else if (event.type === 'speech') {
             if (event.audio) {
@@ -457,7 +463,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const lastAnswer = messages.findLast(message => message.role === 'assistant');
   const charted = messages.find(message => message.id === chartsOf) ?? lastAnswer;
 
-  return <div className={s.layout} data-mode={settings.mode}>
+  return <div className={s.layout} data-mode={settings.mode} ref={layout}>
     {settings.mode === 'chat' && <FigureStage figures={charted?.figures ?? []} waiting={busy} />}
     {settings.mode === 'tour' && <Stage view={frame?.view ?? home} rows={settings.highlight ? frame?.rows ?? [] : []} preload={preload} />}
     {settings.mode === 'grains' && <GrainStage href={frame?.view?.grains ?? homeGrains} title={frame?.view?.grains ? frame.view.title : home.title}

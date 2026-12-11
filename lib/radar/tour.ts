@@ -37,7 +37,7 @@ function cueOffset(word: string, say: string) {
  * The frames of an answer. A script's answer is its steps' sentences, one per line (scriptText): each step starts a
  * frame with its figure's view and nothing lit, and each cue lights its row from its word on, until the next named
  * row or the end of the sentence (docs/radar-refine-plan.md F6). Rows named within TOGETHER words of each other
- * ("Python and SQL") stay lit together. Without a script the first figure is shown for the whole answer.
+ * ("Python and SQL"), with no number between them, stay lit together. Without a script the first figure is shown for the whole answer.
  */
 const TOGETHER = 2;
 
@@ -57,15 +57,17 @@ export function tourFrames(text: string, steps: ScriptStep[] | null, figures: Fi
     const view = figureView(step.figure ? byId.get(step.figure) : undefined);
     frames.push({ word: wordAt(plan, from), step: index, view, rows: [] });
     const cues = step.cues
-      .map(cue => ({ row: cue.row, at: cueOffset(cue.word, step.say) }))
-      .filter((cue): cue is { row: string; at: number } => cue.row !== null && cue.at >= 0)
+      .map(cue => { const at = cueOffset(cue.word, step.say); return { row: cue.row, at, end: at + cue.word.length }; })
+      .filter((cue): cue is { row: string; at: number; end: number } => cue.row !== null && cue.at >= 0)
       .sort((a, b) => a.at - b.at);
     let lit: string[] = [];
-    let last = -Infinity;
+    let last = -Infinity, ended = 0;
     for (const cue of cues) {
       const word = wordAt(plan, from + cue.at);
-      const near = word - last <= TOGETHER;
+      // A number between two names makes them two items of a list ("Vaud (90), Bern (77)").
+      const near = word - last <= TOGETHER && !/\d/.test(step.say.slice(ended, cue.at));
       last = word;
+      ended = cue.end;
       if (near && lit.includes(cue.row)) continue;
       lit = near ? [...lit, cue.row] : [cue.row];
       frames.push({ word, step: index, view, rows: lit });

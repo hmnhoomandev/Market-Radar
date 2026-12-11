@@ -40,7 +40,7 @@ On 2026-12-11 the user tried AI Radar from `feature/ai-radar` (steps 1–9 of [r
 | 4 | Tour highlights and scrolling (F6, F7), with tests. | ✅ |
 | 5 | Live dictation (F1, F2), with a fake ElevenLabs in tests and a short real check in Russian, German and English. The realtime docs publish no language list, so the check decides the model.<br>*Claude:* checked with three spoken test sentences: `scribe_v3_live` showed its first words after 0.5 to 0.9 s and got all three right; `scribe_v2_realtime` took 2.3 s. So `scribe_v3_live`. | ✅ |
 | 6 | Grains: horizontal bars and the canton map (F8, F9), with the count test extended. | ✅ |
-| 7 | A few real Haiku questions in the three modes, desktop and phone; docs updated. | |
+| 7 | A few real Haiku questions in the three modes, desktop and phone; docs updated.<br>*Claude:* five questions as a guest. Numbers were whole, highlights followed the speech, no lit row was out of view. Two faults found and fixed: names in a list ("Vaud (90), Bern (77)") stayed lit together; on a phone the stage was out of view when the answer came. One spoken Tour answer took 41 s (others 4 to 17 s) while the connection was failing; cause not known. | ✅ |
 
 ## 4. Limits that stay
 
