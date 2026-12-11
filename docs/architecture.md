@@ -69,6 +69,7 @@ A chat that answers questions about the market from the same data (docs/insights
 - **Shown answers and follow-ups** (`lib/radar/script.ts`, docs/radar-plan.md E7): in Tour and Grains the model also has a `present` tool and answers with a script of up to 6 steps. Each step is one sentence, the id of a figure of this answer to show, and up to 2 cues (a word of the sentence and a row of the figure). The script is checked like a text answer and more: numbers from the tool results only, figures that exist, cue words in their sentence. A failed script gets one retry, then the answer is written as text. In Chat the answer's last line holds the follow-up questions (`>> …`); the server splits it off, and the page shows the questions as buttons under the last answer.
 - **Model:** OpenRouter with `data_collection: deny`. The model is `RADAR_MODEL`, by default `anthropic/claude-haiku-5.5`. The route streams progress, figures and the answer as lines of JSON. The answer's text streams too (`delta`); text the model writes before it calls tools is dropped again (`reset`), and the final `answer` replaces the pieces. A streamed request is retried only until its first text.
 - **Tour** (`app/radar/stage.tsx`, `lib/radar/tour.ts`, docs/radar-plan.md E11): beside the chat, a frame shows the page each figure names in its `view`: the Builder with the same question (cantons on its map), or the Overview's key figures, "What to learn" card or rising and falling panel, always with the answer's filter. The frame loads the page with `?embed=1`; `proxy.ts` turns that into a header, and the layout then draws the page without the menu and the AI Radar button. Pages mark what can be shown with `data-radar` (a panel) and `data-radar-row` (a bar, canton, card, heat-map row or column). While the answer is spoken, each step's page shows with its panel in a spotlight, and each cue lights its row when its word is said; without a voice the same runs at a reading pace. The pages of an answer load ahead, at most five. "Tell me about this selection" asks about the page the user came from, in the browser's language.
+- **Grains** (`app/radar/grain-stage.tsx`, `app/radar/_grains/`, `lib/radar/grains.ts`, `lib/radar/grain-data.ts`, docs/radar-plan.md E10): beside the chat, a canvas shows one grain per job of the figure each step names. Each figure says where its jobs are (`/api/radar/grains` with the figure's filter and scene); the route reads them with the same SQL as the figure's metric and sends each job's title, its place in the scene, its side and the figure rows it counts under. Scenes: one cloud (key figures, and skills or languages lit inside it), the canton map, groups, months as columns, and two halves (beginner jobs beside the others; the earlier period beside the later one). A cue lights its row's grains, and the numbers on the canvas are counted from the grains; `tests/grains.test.ts` checks they equal the tools' numbers. Grains keep their job between steps, so a step moves the same grains. The engine is HackPowercoder's grain world, adapted (arcs, calm easing, camera, labels that do not overlap). The tip shows a job's title; a click opens the job.
 - **Voice** (`lib/voice/elevenlabs.ts`, `lib/radar/speech.ts`, `lib/radar/voice.ts`), when `ELEVENLABS_API_KEY` is set:
   - a spoken question is recorded in the browser (push to talk, at most 30 s) and goes to `/api/radar/transcribe`, which sends it to ElevenLabs Scribe v3 and returns the text. Guests have the same limits as for questions, counted apart, so a question asked by voice counts once;
   - with "Speak the answers" on, the route speaks the finished answer with one ElevenLabs call (`eleven_v4_turbo`, `/with-timestamps`) and sends the MP3 and the start and end of each word as a last `speech` event. Only the server's own answer is spoken; the browser cannot send text to be read. A stopped answer is not spoken;
@@ -84,8 +85,8 @@ app/
   (data)/       quality/, review/, reports/, policy/: staff pages
   components/   sidebar shell, page head, panel, ranked bars, ⓘ tips, filter chips, data badge, source line, small client controls
   style.css     design tokens and the shared parts; each page adds its own module CSS
-  radar/        the AI Radar page: the chat, the figures of an answer and the Tour's stage
-  api/radar/    the AI Radar route
+  radar/        the AI Radar page: the chat, the figures of an answer, the Tour's stage and the Grains canvas
+  api/radar/    the AI Radar route, speech to text, and the jobs of a figure as grains
   signin/, settings/
 lib/
   auth/         sessions and staff accounts
@@ -97,7 +98,7 @@ lib/
   metrics/      filter, Overview metrics, key figures and insights, Builder, job lists, quote marks, the brief
   reports.ts    saved reports
   context.ts    People & policy: reference and statistic rules, the review workflow
-  radar/        AI Radar: the tools over the metrics, the loop, the limits, the script check, the Tour's frames, what is spoken
+  radar/        AI Radar: the tools over the metrics, the loop, the limits, the script check, the Tour's frames, the grains, what is spoken
   embed.ts      `?embed=1`: a page drawn for the Tour's frame
   voice/        the ElevenLabs client: speech to text and text to speech
   geo/          canton shapes for the map, generated by scripts/canton-map.ts

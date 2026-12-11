@@ -15,6 +15,8 @@ type FigureBase = {
   links: { label: string; href: string }[];
   /** Where the Tour shows it (docs/radar-plan.md E11): a page with the same numbers, and the `data-radar` panel on it. */
   view?: { href: string; target: string };
+  /** Where Grains reads the figure's jobs (docs/radar-plan.md E10, lib/radar/grains.ts). */
+  grains?: string;
 };
 
 /** A figure under an answer: the result of one tool call, drawn small, with links to check it. */

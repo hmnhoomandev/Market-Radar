@@ -1,20 +1,21 @@
-// AI Radar's Tour (docs/radar-plan.md E2, E11): while an answer is spoken, the stage shows the page of each step's
-// figure and lights the rows its cue words name. This file turns a script into frames keyed by spoken words, and
-// estimates word times when there is no audio (E8). No server imports: the page uses it.
+// AI Radar's Tour and Grains (docs/radar-plan.md E2, E10, E11): while an answer is spoken, the stage shows each
+// step's figure (its page in Tour, its jobs as grains in Grains) and lights the rows its cue words name. This file
+// turns a script into frames keyed by spoken words, and estimates word times when there is no audio (E8). No
+// server imports: the page uses it.
 
 import type { ScriptStep } from './script';
 import { wordIn } from './script';
 import { speechPlan, type SpeechPlan } from './speech';
 import type { Figure } from './types';
 
-/** What the stage shows: a page of the site, the panel in the spotlight, and the rows lit on it. */
-export type TourView = { href: string; target: string; title: string };
+/** What the stage shows: a page of the site and the panel in the spotlight (Tour), or where its jobs are (Grains). */
+export type TourView = { href: string; target: string; title: string; grains?: string };
 /** From the spoken word `word` on, the stage shows `view` with `rows` lit. */
 export type TourFrame = { word: number; step: number; view: TourView | null; rows: string[] };
 
 /** The view of a figure, or null when it has none. */
 export const figureView = (figure: Figure | undefined): TourView | null =>
-  figure?.view ? { href: figure.view.href, target: figure.view.target, title: figure.title } : null;
+  figure?.view ? { href: figure.view.href, target: figure.view.target, title: figure.title, ...(figure.grains ? { grains: figure.grains } : {}) } : null;
 
 /** The first word that ends after a place in the text (the word at that place, or the next one). */
 const wordAt = (plan: SpeechPlan, offset: number) => {

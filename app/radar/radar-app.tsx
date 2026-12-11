@@ -15,6 +15,8 @@ import { RADAR_LIMITS, RADAR_PATH, RECORDING_SECONDS, TRANSCRIBE_PATH, type Figu
 import { VOICES, voiceByKey, voiceSample } from '../../lib/voice/voices';
 import { Icon } from '../components/icons';
 import { FigureCard, RichText } from './figures';
+import { pageGrains } from '../../lib/radar/grains';
+import { GrainStage } from './grain-stage';
 import { Stage } from './stage';
 import s from './radar.module.css';
 
@@ -44,7 +46,7 @@ const MODES: { key: Mode; label: string; hint: string }[] = [
   { key: 'chat', label: 'Chat', hint: 'Text answers with small charts' },
 ];
 /** The modes that work in this version; the others are shown as coming. */
-const READY = new Set<Mode>(['chat', 'tour']);
+const READY = new Set<Mode>(['chat', 'tour', 'grains']);
 const DEFAULTS: Settings = { mode: 'chat', speak: true, highlight: true, voice: null };
 const GENDERS = [{ key: 'female', label: 'Female voices' }, { key: 'male', label: 'Male voices' }] as const;
 const EXAMPLES = [
@@ -264,7 +266,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     const history = messages.filter(message => !message.error && !message.status && message.text)
       .map(message => ({ role: message.role, text: message.text })).slice(-RADAR_LIMITS.history);
     const blank = { draft: '', error: false, voice: null, note: null, script: null, frames: [], followUps: [] };
-    const touring = settings.mode === 'tour';
+    const touring = settings.mode !== 'chat';
     const got: Figure[] = [];
     let steps: ScriptStep[] | null = null;
     let frames: TourFrame[] = [];
@@ -412,6 +414,9 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const home: TourView = selection && here ? { href: here.page, target: '', title: `Here: ${here.label}` } : { href: '/', target: '', title: 'Overview: all IT jobs' };
   const latest = messages.findLast(message => message.frames.length > 0);
   const preload = [...new Set((latest?.frames ?? []).flatMap(item => (item.view ? [item.view.href] : [])))];
+  // The Grains stage: the answer's figure, or before any answer the jobs of the page the user came from.
+  const homeGrains = pageGrains(home.href);
+  const grainPreload = [...new Set((latest?.frames ?? []).flatMap(item => (item.view?.grains ? [item.view.grains] : [])))];
 
   return <div className={s.layout} data-mode={settings.mode}>
     <section className={s.chat} aria-label="AI Radar chat">
@@ -452,6 +457,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
         {!messages.length && <div className={s.welcome}>
           <p>Ask about the Swiss IT job market in your language{voice ? ', typed or spoken' : ''}. I answer from the {data === 'demo' ? 'demo' : 'real'} job data on this site and show the charts behind each answer.</p>
           {settings.mode === 'tour' && <p>In Tour I open the site&apos;s own pages beside the chat while I answer, and point at what I talk about.</p>}
+          {settings.mode === 'grains' && <p>In Grains every job is a grain. While I answer, the grains gather by what I talk about; point at one to see its job.</p>}
           <div className={s.examples}>
             {EXAMPLES.map(example => <button type="button" key={example} className={s.example} onClick={() => void ask(example)}>{example}</button>)}
           </div>
@@ -464,7 +470,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
             {message.voice === 'waiting' && <p className={s.status}><i aria-hidden="true" />Preparing the voice…</p>}
             {message.voice === 'ready' && <button type="button" className={s.listen} onClick={() => (playing === message.id ? stopVoice() : void play(message.id))}
               aria-pressed={playing === message.id}><Icon name={playing === message.id ? 'stop' : 'speaker'} size={14} />{playing === message.id ? 'Stop' : 'Listen'}</button>}
-            {settings.mode === 'tour' && message.frames.length > 0 && message.voice !== 'ready' && message.voice !== 'waiting' && <button type="button" className={s.listen}
+            {settings.mode !== 'chat' && message.frames.length > 0 && message.voice !== 'ready' && message.voice !== 'waiting' && <button type="button" className={s.listen}
               onClick={() => (playing === message.id ? stopVoice() : playSilently(message))} aria-pressed={playing === message.id}>
               <Icon name={playing === message.id ? 'stop' : 'play'} size={14} />{playing === message.id ? 'Stop' : 'Show again'}</button>}
             {message.note && <p className={s.note}>{message.note}</p>}
@@ -504,5 +510,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
       </form>
     </section>
     {settings.mode === 'tour' && <Stage view={frame?.view ?? home} rows={settings.highlight ? frame?.rows ?? [] : []} preload={preload} />}
+    {settings.mode === 'grains' && <GrainStage href={frame?.view?.grains ?? homeGrains} title={frame?.view?.grains ? frame.view.title : home.title}
+      rows={settings.highlight && frame?.view?.grains ? frame.rows : []} preload={grainPreload} />}
   </div>;
 }

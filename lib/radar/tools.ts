@@ -14,6 +14,7 @@ import { SNAPSHOT_CAVEAT, trendsMetric, type Source, type TrendRow } from '../me
 import { highlightsMetric, insightsMetric, percentChange, pointChange, PROGRAMMING, SQL, technologyLabel } from '../metrics/insights';
 import { JOBS_PATH } from '../metrics/jobs';
 import type { Query } from '../query';
+import { GRAINS_PATH, type GrainScene } from './grains';
 import type { FigureDraft } from './types';
 
 export type ToolContext = { db: Connection; source: Source };
@@ -105,6 +106,8 @@ const note = (context: ToolContext, selection: string, base: number) =>
 const builderHref = (filter: Filter, state: Partial<BuilderState> & Pick<BuilderState, 'x'>) =>
   filterHref(BUILDER_PATH, filter, undefined, builderQuery({ by: null, view: 'bars', count: 'jobs', top: null, sort: 'jobs', ...state }));
 const jobsLink = (filter: Filter) => ({ label: 'Show jobs', href: filterHref(JOBS_PATH, filter) });
+/** Where Grains reads the jobs of a figure (lib/radar/grain-data.ts). */
+const grainsHref = (filter: Filter, scene: GrainScene, x?: DimensionKey | null) => filterHref(GRAINS_PATH, filter, undefined, { grains: scene, x: x ?? undefined });
 
 // find_values ------------------------------------------------------------------------------------------------
 
@@ -252,6 +255,7 @@ async function keyFigures(context: ToolContext, args: Record<string, unknown>): 
     ],
     links: [{ label: 'Open the Overview', href: filterHref(OVERVIEW_PATH, filter) }, jobsLink(filter)],
     view: { href: filterHref(OVERVIEW_PATH, filter), target: 'key-figures' },
+    grains: grainsHref(filter, 'all'),
   };
   return {
     result: {
@@ -291,6 +295,7 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
   const links = [{ label: 'Open in Builder', href: builderHref(filter, { x, by, view: by ? 'heat' : 'bars', count: by ? 'share' : 'jobs' }) }, jobsLink(filter)];
   // The Tour shows cantons on the Builder's map, everything else as in the link.
   const view = { href: x === 'canton' && !by ? builderHref(filter, { x, view: 'map' }) : links[0].href, target: 'result' };
+  const grains = grainsHref(filter, x === 'canton' ? 'map' : 'groups', x);
   if (!by) {
     return {
       result: {
@@ -301,7 +306,7 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
       figures: [{
         kind: 'bars', title, note: note(context, selection, table.total), unit: 'jobs', more: Math.max(0, table.rows.length - rows.length),
         rows: rows.map(row => ({ label: row.label, value: row.jobs, share: share(row.jobs, table.total), href: jobsOf(row.key) })),
-        links, view,
+        links, view, grains,
       }],
     };
   }
@@ -328,7 +333,7 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
           return { jobs, share: row.jobs >= MIN_BASE_SHARE ? share(jobs, row.jobs) : null, href: jobs ? jobsOf(row.key, { dimension: by, key: column.key }) : null };
         }),
       })),
-      links, view,
+      links, view, grains,
     }],
   };
 }
@@ -351,6 +356,7 @@ async function trend(context: ToolContext, args: Record<string, unknown>): Promi
       series: data.dimension ? data.series.map(series => ({ label: series.label, counts: series.counts })) : [{ label: 'All jobs', counts: data.totals }],
       links: [{ label: 'Open in Builder', href: builderHref(filter, data.dimension ? { x: data.dimension, view: 'trend' } : { x: 'month' }) }, jobsLink(filter)],
       view: { href: builderHref(filter, data.dimension ? { x: data.dimension, view: 'trend' } : { x: 'month' }), target: 'result' },
+      grains: grainsHref(filter, 'months', data.dimension),
     }],
   };
 }
@@ -380,6 +386,7 @@ async function whatToLearn(context: ToolContext, args: Record<string, unknown>):
       ],
       // The Overview's "What to learn" card is the same metric (insightsMetric) for the same filter.
       view: { href: filterHref(OVERVIEW_PATH, filter), target: 'insights' },
+      grains: grainsHref(filter, 'skill'),
     }] : [],
   };
 }
@@ -408,6 +415,7 @@ async function risingAndFalling(context: ToolContext, args: Record<string, unkno
       rows: skills.map(row => ({ label: row.label, value: Math.round(row.change * 1000) / 10, share: row.p1, href: null })),
       links: [{ label: 'Open the Overview', href: filterHref(OVERVIEW_PATH, filter) + '#trends' }],
       view: { href: filterHref(OVERVIEW_PATH, filter), target: 'trends' },
+      grains: grainsHref(filter, 'compare'),
     }] : [],
   };
 }
