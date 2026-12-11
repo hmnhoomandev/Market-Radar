@@ -112,7 +112,8 @@ const builderHref = (filter: Filter, state: Partial<BuilderState> & Pick<Builder
   filterHref(BUILDER_PATH, filter, undefined, builderQuery({ by: null, view: 'bars', count: 'jobs', top: null, sort: 'jobs', ...state }));
 const jobsLink = (filter: Filter) => ({ label: 'Show jobs', href: filterHref(JOBS_PATH, filter) });
 /** Where Grains reads the jobs of a figure (lib/radar/grain-data.ts). */
-const grainsHref = (filter: Filter, scene: GrainScene, x?: DimensionKey | null) => filterHref(GRAINS_PATH, filter, undefined, { grains: scene, x: x ?? undefined });
+const grainsHref = (filter: Filter, scene: GrainScene, x?: DimensionKey | null, top?: number) =>
+  filterHref(GRAINS_PATH, filter, undefined, { grains: scene, x: x ?? undefined, top: top ? String(top) : undefined });
 
 // find_values ------------------------------------------------------------------------------------------------
 
@@ -300,7 +301,7 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
   const links = [{ label: 'Open in Builder', href: builderHref(filter, { x, by, view: by ? 'heat' : 'bars', count: by ? 'share' : 'jobs' }) }, jobsLink(filter)];
   // The Tour shows cantons on the Builder's map, everything else as in the link.
   const view = { href: x === 'canton' && !by ? builderHref(filter, { x, view: 'map' }) : links[0].href, target: 'result' };
-  const grains = grainsHref(filter, x === 'canton' ? 'map' : 'groups', x);
+  const grains = x === 'canton' && !by ? grainsHref(filter, 'map', x) : grainsHref(filter, 'groups', x, by ? Math.min(top, 10) : top);
   if (!by) {
     return {
       result: {

@@ -6,10 +6,10 @@ import type { Connection } from '../data/db';
 import { monthLabel, periodLabel } from '../format';
 import { dimensionMembers, dimensions, isDimension, pickGroups, trendMonthList, type DimensionKey } from '../metrics/builder';
 import { hardSkillRowsSql, jobsCte, monthSql, Params, reachableSql, readFilter, type Dimension, type Filter } from '../metrics/filter';
-import { metricSource, trendPeriods } from '../metrics/index';
-import { technologyLabel, technologySql } from '../metrics/insights';
+import { metricSource, trendPeriods, trendsMetric } from '../metrics/index';
+import { insightsMetric, technologyLabel, technologySql } from '../metrics/insights';
 import { one, type Query } from '../query';
-import { GRAIN_GROUPS, GRAIN_LIMIT, isGrainScene, OTHER_PLACE, type GrainData, type GrainJob, type GrainPlace, type GrainScene } from './grains';
+import { GRAIN_LIMIT, isGrainScene, OTHER_PLACE, type GrainData, type GrainJob, type GrainPlace, type GrainScene } from './grains';
 
 /** Each label once, as an index. */
 class Labels {
@@ -65,17 +65,21 @@ async function allJobs(db: Connection, filter: Filter) {
   return finish('all', [{ key: 'all', label: 'IT jobs' }], [], labels, jobs);
 }
 
-/**
- * Count by one dimension: the largest groups each in a place (cantons on the map), the jobs lit under every group
- * they count in. Where a job has several values (skills, languages) a place could hold only some of a group's jobs,
- * so those jobs stay in one cloud and a group shows as its jobs lit there.
- */
-async function groupedJobs(db: Connection, filter: Filter, x: DimensionKey, scene: 'map' | 'groups') {
-  const { groups, members } = await dimensionMembers(db, filter, x);
-  const cloud = scene === 'groups' && dimensions[x].multi;
-  const shown = scene === 'map' ? groups : cloud ? [] : pickGroups(x, groups, GRAIN_GROUPS, 'jobs');
-  const places: GrainPlace[] = shown.map(group => ({ key: group.key, label: group.label }));
-  const placeOf = new Map(shown.map((group, index) => [group.key, index]));
+/** Gives every grain of a job its own id: the first keeps the job's, so it flies over from the scene before. */
+function grainIds() {
+  const seen = new Map<string, number>();
+  return (job: string) => {
+    const times = seen.get(job) ?? 0;
+    seen.set(job, times + 1);
+    return times ? { id: `${job}#${times + 1}`, job } : { id: job };
+  };
+}
+
+/** Cantons on the map: each job at one canton, lit under every canton it counts in. */
+async function mapJobs(db: Connection, filter: Filter) {
+  const { groups, members } = await dimensionMembers(db, filter, 'canton');
+  const places: GrainPlace[] = groups.map(group => ({ key: group.key, label: group.label }));
+  const placeOf = new Map(groups.map((group, index) => [group.key, index]));
   const labelOf = new Map(groups.map(group => [group.key, group.label]));
   const keys = new Map<string, string[]>();
   for (const member of members) keys.set(member.job, [...(keys.get(member.job) ?? []), member.key]);
@@ -83,14 +87,32 @@ async function groupedJobs(db: Connection, filter: Filter, x: DimensionKey, scen
   let others = false;
   const jobs = (await jobRows(db, filter, [])).map(row => {
     const own = keys.get(row.id) ?? [];
-    // A job with several values (cantons, skills) stands at the first of its places, in the order of the places.
-    const at = cloud ? 0 : Math.min(...own.map(key => placeOf.get(key) ?? Infinity));
+    // A job in several cantons stands at the first of them, in the order of the places.
+    const at = Math.min(...own.map(key => placeOf.get(key) ?? Infinity));
     if (!Number.isFinite(at)) others = true;
     return { id: row.id, title: row.title, at: Number.isFinite(at) ? at : places.length, side: 0, lit: own.map(key => labels.of(labelOf.get(key) ?? key)) };
   });
-  if (cloud) return finish('all', [{ key: 'all', label: 'IT jobs' }], [], labels, jobs);
-  if (others) places.push({ key: OTHER_PLACE, label: scene === 'map' ? 'Elsewhere' : 'Other jobs' });
-  return finish(scene, places, [], labels, jobs);
+  if (others) places.push({ key: OTHER_PLACE, label: 'Elsewhere' });
+  return finish('map', places, [], labels, jobs);
+}
+
+/** Bars: a grain for each job of each of the rows, in the rows' order. */
+function bars(rows: GrainPlace[], members: { id: string; title: string; keys: Set<string> }[], base: number, repeats: boolean) {
+  const labels = new Labels();
+  const idOf = grainIds();
+  const jobs = rows.flatMap((place, at) => members.filter(job => job.keys.has(place.key))
+    .map(job => ({ ...idOf(job.id), title: job.title, at, side: 0, lit: [labels.of(place.label)] })));
+  return { ...finish('groups', rows, [], labels, jobs), base, repeats };
+}
+
+/** Count by one dimension: a bar for each row of the figure, picked as the tool picks them. */
+async function groupedJobs(db: Connection, filter: Filter, x: DimensionKey, top: number) {
+  const { groups, members } = await dimensionMembers(db, filter, x);
+  const keys = new Map<string, Set<string>>();
+  for (const member of members) keys.set(member.job, (keys.get(member.job) ?? new Set<string>()).add(member.key));
+  const jobs = await jobRows(db, filter, []);
+  const rows = pickGroups(x, groups, top, 'jobs').map(group => ({ key: group.key, label: group.label }));
+  return bars(rows, jobs.map(job => ({ id: job.id, title: job.title, keys: keys.get(job.id) ?? new Set<string>() })), jobs.length, dimensions[x].multi);
 }
 
 /** Jobs per created month: one place per month of the trend, the jobs of other months left out. */
@@ -111,24 +133,19 @@ async function monthJobs(db: Connection, filter: Filter, x: DimensionKey | null)
   return finish('months', months.map(month => ({ key: month, label: monthLabel(month) })), [], labels, jobs);
 }
 
-/** What to learn: beginner jobs beside the other jobs of the selection, lit under each technology they ask for. */
+/** What to learn: a bar for each technology of the figure, of the beginner jobs that ask for it. */
 async function skillJobs(db: Connection, filter: Filter) {
   const ignore: Dimension[] = ['entry', 'reach'];
   const beginner = `j.is_entry_level IS TRUE${filter.reach ? ` AND ${reachableSql('j')}` : ''}`;
-  const rows = await jobRows<{ beginner: boolean }>(db, filter, ignore, () => `(${beginner}) AS beginner`);
+  const rows = (await jobRows<{ beginner: boolean }>(db, filter, ignore, () => `(${beginner}) AS beginner`)).filter(row => row.beginner);
   const technologies = byJob((await labelRows<{ job_id: string; id: string; label: string }>(db, filter, ignore, `SELECT DISTINCT h.job_id, k.id,
     k.label_en AS label FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE ${technologySql('both')}`))
     .map(row => ({ job_id: row.job_id, label: technologyLabel(row.id, row.label) })));
-  const labels = new Labels();
-  const sides = ['Beginner jobs', 'Other jobs'];
-  const jobs = rows.map(row => {
-    const side = row.beginner ? 0 : 1;
-    return { id: row.id, title: row.title, at: side, side, lit: (technologies.get(row.id) ?? []).map(label => labels.of(label)) };
-  });
-  return finish('skill', sides.map((label, index) => ({ key: String(index), label })), sides, labels, jobs);
+  const shown = (await insightsMetric(db, filter)).data.learn.rows.map(row => ({ key: row.label, label: row.label }));
+  return bars(shown, rows.map(row => ({ id: row.id, title: row.title, keys: new Set(technologies.get(row.id) ?? []) })), rows.length, true);
 }
 
-/** What rises and falls: the postings of the earlier period beside those of the later one, lit under each skill. */
+/** What rises and falls: for each skill of the figure, the postings of the earlier period and of the later one. */
 async function compareJobs(db: Connection, filter: Filter) {
   const { p0, p1 } = trendPeriods((await metricSource(db)).asOf, filter.trendMonths);
   const ignore: Dimension[] = ['period'];
@@ -137,17 +154,22 @@ async function compareJobs(db: Connection, filter: Filter) {
     WHEN ${monthSql('j')} BETWEEN ${params.add(p1.from)} AND ${params.add(p1.to)} THEN 1 END AS period`);
   const skills = byJob(await labelRows<{ job_id: string; label: string }>(db, filter, ignore, `SELECT DISTINCT h.job_id, k.label_en AS label
     FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE k.level = 'skill'`));
-  const labels = new Labels();
+  const trends = (await trendsMetric(db, filter)).data;
+  // The rows of the figure (lib/radar/tools.ts): every rising skill and the first three falling ones.
+  const shown = trends.status === 'ok' ? [...trends.skills.rising, ...trends.skills.falling.slice(0, 3)].map(row => row.label) : [];
   const sides = [periodLabel(p0.from, p0.to), periodLabel(p1.from, p1.to)];
-  const jobs = rows.flatMap(row => (row.period === null ? [] : [{
-    id: row.id, title: row.title, at: row.period, side: row.period, lit: (skills.get(row.id) ?? []).map(label => labels.of(label)),
-  }]));
-  return finish('compare', sides.map((label, index) => ({ key: String(index), label })), sides, labels, jobs);
+  const labels = new Labels();
+  const idOf = grainIds();
+  const jobs = shown.flatMap((skill, index) => [0, 1].flatMap(side => rows
+    .filter(row => row.period === side && skills.get(row.id)?.includes(skill))
+    .map(row => ({ ...idOf(row.id), title: row.title, at: index * 2 + side, side, lit: [labels.of(skill)] }))));
+  const places = shown.flatMap(skill => sides.map((_, side) => ({ key: `${skill}:${side}`, label: skill })));
+  return { ...finish('compare', places, sides, labels, jobs), totals: [0, 1].map(side => rows.filter(row => row.period === side).length) };
 }
 
 /**
- * The grains of a figure, from its URL (the figure's filter, `grains` = the scene, `x` = the dimension), or a
- * message when the URL asks for something unknown.
+ * The grains of a figure, from its URL (the figure's filter, `grains` = the scene, `x` = the dimension, `top` = how
+ * many bars), or a message when the URL asks for something unknown.
  */
 export async function grainData(db: Connection, query: Query): Promise<GrainData | string> {
   const scene = one(query, 'grains');
@@ -157,8 +179,8 @@ export async function grainData(db: Connection, query: Query): Promise<GrainData
   const filter = await readFilter(db, query);
   switch (scene) {
     case 'all': return allJobs(db, filter);
-    case 'map': return groupedJobs(db, filter, 'canton', 'map');
-    case 'groups': return x ? groupedJobs(db, filter, x, 'groups') : 'Groups need a dimension.';
+    case 'map': return mapJobs(db, filter);
+    case 'groups': return x ? groupedJobs(db, filter, x, Math.min(25, Math.max(3, Math.round(Number(one(query, 'top')) || 10)))) : 'Groups need a dimension.';
     case 'months': return monthJobs(db, filter, x);
     case 'skill': return skillJobs(db, filter);
     case 'compare': return compareJobs(db, filter);

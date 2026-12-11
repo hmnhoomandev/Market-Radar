@@ -87,3 +87,47 @@ export function columnGrid(region: Box, columns: number, tallest: number, perRow
   const top = (n: number) => baseY - Math.ceil(Math.max(n, 1) / perRow) * pitch;
   return { colW, pitch, baseY, colX, slot, top };
 }
+
+type Ring = [number, number][];
+
+/** The rings of a path made of absolute M, L and Z commands, as the canton shapes are. */
+const rings = (d: string): Ring[] => d.split('M').filter(Boolean)
+  .map(part => part.replace(/Z/g, '').split('L').map(pair => pair.split(',').map(Number) as [number, number]));
+
+/** Whether a point lies inside the shape (even-odd, so holes are outside). */
+function inShape(shape: Ring[], x: number, y: number) {
+  let inside = false;
+  for (const ring of shape) {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/**
+ * Places for `count` grains inside a shape (docs/radar-refine-plan.md F9), `maxStep` apart or closer when they do
+ * not fit, nearest the centre first: with a large `maxStep` the grains spread over the whole canton.
+ */
+export function fillShape(d: string, centre: { x: number; y: number }, count: number, maxStep: number): { step: number; points: { x: number; y: number }[] } {
+  const shape = rings(d);
+  const xs = shape.flatMap(ring => ring.map(point => point[0]));
+  const ys = shape.flatMap(ring => ring.map(point => point[1]));
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  let step = maxStep;
+  let points: { x: number; y: number }[] = [];
+  for (;;) {
+    points = [];
+    const row = step * 0.87;
+    for (let j = 0, y = top + row / 2; y < bottom; j++, y += row) {
+      for (let x = left + step / 2 + (j % 2) * (step / 2); x < right; x += step) if (inShape(shape, x, y)) points.push({ x, y });
+    }
+    if (points.length >= count || step < 0.8) break;
+    step *= 0.9;
+  }
+  const away = (point: { x: number; y: number }) => Math.hypot(point.x - centre.x, point.y - centre.y);
+  points.sort((a, b) => away(a) - away(b));
+  while (points.length < count) points.push(points[points.length % Math.max(1, points.length)] ?? { ...centre });
+  return { step, points: points.slice(0, count) };
+}

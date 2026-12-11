@@ -1,6 +1,7 @@
 'use client';
 
-// The Grains stage (docs/radar-plan.md E2, E5, E10, E12): one grain per job of the figure the answer talks about,
+// The Grains stage (docs/radar-plan.md E2, E5, E10, E12): one grain per job of the figure the answer talks about
+// (in bars, one per job in each bar),
 // rearranged while it is spoken, with the rows its cue words name lit. A grain shows its job on hover and opens it
 // in a new tab on click. The jobs of the answer's other figures load ahead, so a new step moves at once.
 
@@ -93,21 +94,24 @@ export function GrainStage({ href, title, rows, preload }: { href: string; title
     if (found) window.open(jobHref(found.id), '_blank', 'noopener');
   };
 
-  // What the canvas shows, in words: the scene and each lit row's jobs (on each side, in two halves).
+  // What the canvas shows, in words: the scene and each lit row's jobs (in each period of a comparison).
   const shown = lit ? lit.split('\n') : [];
-  const sceneWords = (grains: GrainData) => grains.sides.length ? grains.sides.join(' beside ')
-    : grains.scene === 'all' ? 'in one cloud' : `by ${grains.scene === 'map' ? 'canton' : grains.scene === 'months' ? 'month' : 'group'}`;
+  const sceneWords = (grains: GrainData) => grains.sides.length ? `${grains.sides.join(' and ')} as bars`
+    : grains.scene === 'all' ? 'in one cloud' : grains.scene === 'map' ? 'on a map by canton' : grains.scene === 'months' ? 'by month' : 'in bars';
   const count = (grains: GrainData, row: string) => grains.sides.length
-    ? grains.sides.map((side, index) => `${number(grainCount(grains, row, { side: index }))} of ${number(grains.jobs.filter(job => job.side === index).length)} ${side}`).join(', ')
+    ? grains.sides.map((side, index) => `${number(grainCount(grains, row, { side: index }))} of ${number(grains.totals?.[index] ?? 0)} ${side}`).join(', ')
     : number(grainCount(grains, row));
   const summary = data
-    ? `${number(data.jobs.length)} jobs as grains, ${sceneWords(data)}${shown.map(row => `; ${row}: ${count(data, row)}`).join('')}`
+    ? `Jobs as grains, ${sceneWords(data)}${shown.map(row => `; ${row}: ${count(data, row)}`).join('')}`
     : 'Gathering the jobs';
+  const note = (grains: GrainData) => grains.repeats ? `${number(grains.base ?? 0)} jobs · a job has a grain in each of its bars`
+    : grains.scene === 'compare' ? 'one grain per job · length shows the share'
+    : `${number(grains.base ?? grains.jobs.length)} jobs · one grain each${grains.more ? ` (and ${number(grains.more)} more)` : ''}`;
 
   return <section className={s.stage} aria-label="Grains: one grain per job">
     <div className={s.stageBar}>
       <span className={s.stageTitle}>{title}</span>
-      {data && <span className={s.stageNote}>{number(data.jobs.length)} jobs · one grain each{data.more ? ` (and ${number(data.more)} more)` : ''}</span>}
+      {data && <span className={s.stageNote}>{note(data)}</span>}
     </div>
     <div className={s.grains} ref={box}>
       <canvas ref={canvas} role="img" aria-label={summary} data-pointing={tip ? '' : undefined}

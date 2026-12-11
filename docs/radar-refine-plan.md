@@ -25,8 +25,8 @@ On 2026-12-11 the user tried AI Radar from `feature/ai-radar` (steps 1–9 of [r
 | F5 | **Whole numbers.** Tool results round shares and changes to whole numbers from 1 upwards; below 1, and for ratios ("1.4 times"), one decimal stays. Rounding in the data, not only in the prompt, keeps the number check exact. | user, details Claude |
 | F6 | **Highlights follow the speech:** a row lights from its word until the next named row or the end of the sentence, and nothing stays lit after the answer. | user |
 | F7 | **More reliable highlights:** up to 4 cues a step; a row is also found by its number in the sentence; hidden rows are opened; the active row is scrolled fully into view, inside inner scroll areas too. | Claude |
-| F8 | **Grains as horizontal bars** for groups, skills, languages, employers, what to learn and rising/falling: each bar is built of grains. Where a job has several values it has a grain in each bar, and the stage says so. | user, details Claude |
-| F9 | **Grains on the map fill the shape of each canton.** Months stay as columns; one cloud stays for the opening and the key figures. | user, details Claude |
+| F8 | **Grains as horizontal bars** for groups, skills, languages, employers, what to learn and rising/falling: each bar is built of grains, and the bars are the rows of the figure. Where a job has several values it has a grain in each bar, and the stage says so. Rising and falling: two bars per skill, whose length is the share of the period and thickness the size of the period, so that periods of different size compare fairly. | user, details Claude |
+| F9 | **Grains on the map fill the shape of each canton:** each canton's jobs are spread over its area, so a crowded canton looks dense. Months stay as columns; one cloud stays for the opening and the key figures. | user, details Claude |
 | F10 | **Less clutter:** no disclaimer under the input; placeholder "Type your question here"; below it "Or press the microphone and ask by voice." The note that ElevenLabs processes and keeps the voice moves to the microphone's tooltip and the settings. A warning about a number that failed the check stays. | user, details Claude |
 | F11 | **No "this is demo data" sentence in every answer to a guest:** the page header's "Demo data" badge says it. | Claude, agreed by the user |
 
@@ -39,7 +39,7 @@ On 2026-12-11 the user tried AI Radar from `feature/ai-radar` (steps 1–9 of [r
 | 3 | Whole numbers (F5), with tests. | ✅ |
 | 4 | Tour highlights and scrolling (F6, F7), with tests. | ✅ |
 | 5 | Live dictation (F1, F2), with a fake ElevenLabs in tests and a short real check in Russian, German and English. The realtime docs publish no language list, so the check decides the model.<br>*Claude:* checked with three spoken test sentences: `scribe_v3_live` showed its first words after 0.5 to 0.9 s and got all three right; `scribe_v2_realtime` took 2.3 s. So `scribe_v3_live`. | ✅ |
-| 6 | Grains: horizontal bars and the canton map (F8, F9), with the count test extended. | |
+| 6 | Grains: horizontal bars and the canton map (F8, F9), with the count test extended. | ✅ |
 | 7 | A few real Haiku questions in the three modes, desktop and phone; docs updated. | |
 
 ## 4. Limits that stay

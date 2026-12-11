@@ -1,40 +1,29 @@
-// The grain world of AI Radar (docs/radar-plan.md E10): places the grains of a figure's jobs by scene and lights
-// the jobs that the spoken cues name. Scenes are declarative, as in HackPowercoder's world: every change places
-// every grain again, and grains already headed to their spot keep flying. Inside a place the lit grains gather in
-// the middle (or at the bottom of a column), so a share reads as a core of the cloud. The labels count grains
-// with grainCount, the same count tests/grains.test.ts compares with the tools.
+// The grain world of AI Radar (docs/radar-plan.md E10, docs/radar-refine-plan.md F8, F9): places the grains of a
+// figure's jobs by scene (one cloud, bars, a map of filled cantons, months in columns) and lights the jobs that the
+// spoken cues name. Scenes are declarative, as in HackPowercoder's world: every change places every grain again,
+// and grains already headed to their spot keep flying. Inside a place the lit grains come first: in the middle of a
+// cloud or canton, at the bottom of a column. The labels count grains, as tests/grains.test.ts compares them with
+// the tools.
 
 import { grainCount, OTHER_PLACE, type GrainData, type GrainJob } from '../../../lib/radar/grains';
 import { clamp, Engine, noise, rgb, type Grain, type RGB, type Timing } from './engine';
-import { clusterRadius, columnGrid, packClusters, phyllotaxis, type Box } from './places';
+import { columnGrid, fillShape, packClusters, phyllotaxis, type Box } from './places';
 
 export type Geo = { width: number; height: number; cantons: { code: string; d: string; x: number; y: number; area: number }[]; lakes: string };
 type Kind = 'enter' | 'update' | 'resize';
-/** Where a place's labels sit (world coordinates): under a cloud, over a column, on a canton. */
-type Spot = { x: number; y: number; r: number; top: number; bottom: number; litTop?: number };
+/** Where a place's labels sit (world coordinates): under a cloud, over a column, on a canton, at the end of a bar. */
+type Spot = { x: number; y: number; r: number; top: number; bottom: number; litTop?: number; count?: number; left?: number };
 
 const number = (value: number) => new Intl.NumberFormat('en-US').format(value).replace(/,/g, '’');
 const short = (text: string, max = 26) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+/** A share as AI Radar says it (lib/radar/tools.ts spokenNumber): whole, with a decimal only below 1. */
+const percentOf = (count: number, base: number) => {
+  const value = (count / base) * 100;
+  return `${value >= 1 ? Math.round(value) : Math.round(value * 10) / 10}%`;
+};
 
 /** Where jobs without a canton stand on the map (bottom right, outside Switzerland), in map pixels. */
 const NO_CANTON = { x: 760, y: 515 };
-
-/** Two clouds with the same spacing, in their order: left and right, or top and bottom when that makes them larger. */
-function halves(counts: number[], region: Box, labelGap: number): { c: number; circles: { x: number; y: number; r: number }[] } {
-  const roomOf = (cell: { w: number; h: number }) => Math.min(cell.w * 0.9, cell.h - labelGap) / 2;
-  const wide = roomOf({ w: region.w / 2, h: region.h }) >= roomOf({ w: region.w, h: region.h / 2 });
-  const cell = wide ? { w: region.w / 2, h: region.h } : { w: region.w, h: region.h / 2 };
-  const room = roomOf(cell);
-  const c = clamp(room / Math.sqrt(Math.max(1, ...counts) + 0.5), 1.4, 9);
-  return {
-    c,
-    circles: counts.map((n, i) => ({
-      x: region.x + (wide ? cell.w * (i + 0.5) : cell.w / 2),
-      y: region.y + (wide ? 0 : cell.h * i) + (cell.h - labelGap) / 2,
-      r: clusterRadius(n, c),
-    })),
-  };
-}
 
 export class GrainWorld {
   engine = new Engine();
@@ -100,9 +89,11 @@ export class GrainWorld {
     const index = this.grains.indexOf(grain);
     const job = data.jobs[index];
     if (!job) return null;
-    // Where the job stands, or in one cloud the rows it counts under (its skills, beginner status).
-    const place = data.places.length > 1 ? data.places[job.at]?.label ?? '' : job.lit.slice(0, 4).map(at => data.labels[at]).join(', ');
-    return { id: job.id, title: job.title, place };
+    // Where the job stands, or in one cloud the rows it counts under (its beginner status).
+    const stands = data.places[job.at]?.label ?? '';
+    const place = data.scene === 'compare' ? `${stands} · ${data.sides[job.side]}`
+      : data.scene === 'all' ? job.lit.slice(0, 4).map(at => data.labels[at]).join(', ') : stands;
+    return { id: job.job ?? job.id, title: job.title, place };
   }
 
   private isLit(job: GrainJob): boolean {
@@ -117,8 +108,11 @@ export class GrainWorld {
 
   /** The look of a grain: all in one colour while nothing is lit; then the lit ones darker and the rest quiet. */
   private look(job: GrainJob): { color: RGB; alpha: number } {
-    if (!this.lit.length) return { color: this.colors.grain, alpha: 0.92 };
-    return this.isLit(job) ? { color: this.colors.lit, alpha: 1 } : { color: this.colors.quiet, alpha: 0.6 };
+    // In a comparison the earlier period is the lighter colour and the later one the darker.
+    const compare = this.data!.scene === 'compare';
+    const own = compare && job.side === 0 ? this.colors.grain : this.colors.lit;
+    if (!this.lit.length) return { color: compare ? own : this.colors.grain, alpha: 0.92 };
+    return this.isLit(job) ? { color: own, alpha: 1 } : { color: this.colors.quiet, alpha: 0.6 };
   }
 
   /** The jobs of each place, the lit ones first; jobs without a place are left out. */
@@ -165,28 +159,30 @@ export class GrainWorld {
       const scale = Math.min((W - 24) / geo.width, (H - 24) / geo.height);
       this.map = { scale, x: (W - geo.width * scale) / 2, y: (H - geo.height * scale) / 2 };
       const at = (x: number, y: number) => ({ x: this.map.x + x * scale, y: this.map.y + y * scale });
-      const largest = Math.max(1, ...places.map(list => list.length));
-      // The largest canton's cloud stays within about a tenth of the map's width.
-      const c = clamp((geo.width * scale * 0.06) / Math.sqrt(largest), 1.3, 5);
-      const position = new Map(geo.cantons.map(canton => [canton.code, at(canton.x, canton.y)]));
+      const shapes = new Map(geo.cantons.map(canton => [canton.code, canton]));
+      // Each canton's jobs are spread over its whole area, so that the shape shows and a crowded canton looks dense.
+      // The grains have one size, the one that fits the canton with the most jobs; a tiny crowded one uses smaller ones.
+      let widest = 0;
+      places.forEach((list, i) => { if (list.length > (places[widest]?.length ?? 0) && shapes.has(data.places[i].key)) widest = i; });
+      const most = shapes.get(data.places[widest]?.key ?? '');
+      const spacing = most ? fillShape(most.d, most, places[widest].length, 60).step : 6;
       let order = 0;
       this.spots = places.map((list, i) => {
-        const key = data.places[i].key;
-        const centre = position.get(key) ?? at(NO_CANTON.x, NO_CANTON.y);
-        const r = clusterRadius(list.length, c);
-        list.forEach((index, k) => {
-          const p = phyllotaxis(k, c, centre.x, centre.y);
-          put(index, p.x, p.y, c * 0.42, order++, total);
-        });
-        return { x: centre.x, y: centre.y, r, top: centre.y - r, bottom: centre.y + r };
+        const canton = shapes.get(data.places[i].key);
+        // Jobs without a canton stand in a round cloud beside the map.
+        const filled = canton ? fillShape(canton.d, canton, list.length, 60)
+          : { step: spacing, points: list.map((_, k) => phyllotaxis(k, spacing * 0.6, NO_CANTON.x, NO_CANTON.y)) };
+        const points = filled.points.map(point => at(point.x, point.y));
+        list.forEach((index, k) => put(index, points[k].x, points[k].y, Math.min(spacing, filled.step) * scale * 0.5, order++, total));
+        const centre = at(canton?.x ?? NO_CANTON.x, canton?.y ?? NO_CANTON.y);
+        return { x: centre.x, y: centre.y, r: 0, top: centre.y, bottom: centre.y };
       });
-    } else {
-      // all, groups, skill, compare: round clouds, a label under each. Two halves stand in their order (earlier or
-      // beginner jobs first), side by side or one above the other on a narrow stage; groups are packed around the middle.
+    } else if (data.scene === 'groups' || data.scene === 'compare') {
+      this.bars(places, put);
+    } else if (data.scene === 'all') {
+      // One round cloud of all jobs, with its labels under it.
       const region: Box = { x: 12, y: 30, w: W - 24, h: H - 44 };
-      const counts = places.map(list => list.length);
-      const labelGap = data.scene === 'all' ? 34 : data.sides.length ? 40 + 15 * this.lit.length : 40;
-      const pack = data.sides.length === 2 ? halves(counts, region, labelGap) : packClusters(counts, region, { cMax: 9, cMin: 1.4, labelGap });
+      const pack = packClusters(places.map(list => list.length), region, { cMax: 9, cMin: 1.4, labelGap: 34 });
       let order = 0;
       this.spots = places.map((list, i) => {
         const circle = pack.circles[i];
@@ -203,6 +199,46 @@ export class GrainWorld {
       if (!placed.has(index)) e.place(g, { x: g.x, y: g.y, alpha: 0 }, { dur: 500, delay: 100 * noise(g.seed, 15) });
     });
     e.home();
+  }
+
+  /**
+   * Horizontal bars built of grains: a bar per place, a few grains high. In a comparison each skill has two bars:
+   * their length shows the share of the period, not the count, and their thickness the size of the period.
+   */
+  private bars(places: number[][], put: (index: number, x: number, y: number, r: number, order: number, count: number) => void): void {
+    const data = this.data!;
+    const { width: W, height: H } = this.engine;
+    const compare = data.scene === 'compare';
+    const pair = compare ? 2 : 1;
+    const rows = Math.max(1, places.length / pair);
+    const left = clamp(W * 0.3, 96, 200);
+    const width = Math.max(40, W - left - 76);
+    const top = compare ? 36 : 12;
+    const rowH = Math.min(compare ? 80 : 56, (H - top - 8) / rows);
+    const barH = (rowH * 0.78) / pair;
+    // The share (or count) a bar stands for; the longest takes the whole width of a comparison.
+    const size = (i: number) => (compare ? places[i].length / Math.max(1, data.totals?.[i % 2] ?? 1) : places[i].length);
+    const longest = Math.max(1e-9, ...places.map((_, i) => size(i)));
+    // As many grains on top of each other as makes them largest.
+    const most = Math.max(1, ...places.map(list => list.length));
+    const pitchFor = (high: number) => Math.min(barH / high, width / Math.ceil(most / high), 9);
+    let high = 1;
+    for (let n = 2; n <= 12; n++) if (pitchFor(n) > pitchFor(high)) high = n;
+    // A comparison: the grains of a period that make a bar of the longest share fill the width, as large as they fit.
+    const periods = (data.totals ?? []).map(total => total * longest);
+    const pitch = compare ? Math.min(9, Math.sqrt((barH * width) / Math.max(1, ...periods))) : pitchFor(high);
+    let order = 0;
+    this.spots = places.map((list, i) => {
+      const y = top + Math.floor(i / pair) * rowH + (rowH - barH * pair) / 2 + (i % pair) * barH;
+      const deep = compare ? Math.max(1, Math.floor((periods[i % 2] * pitch) / width)) : high;
+      const columns = Math.ceil(list.length / deep);
+      // In a comparison the bar's length is its share.
+      const length = compare ? (size(i) / longest) * width : columns * pitch;
+      const step = columns ? length / columns : pitch;
+      list.forEach((index, k) => put(index, left + (Math.floor(k / deep) + 0.5) * step, y + (k % deep + 0.5) * pitch + (barH - deep * pitch) / 2,
+        Math.max(0.9, Math.min(pitch, step) * 0.42), order++, data.jobs.length));
+      return { x: left + length, y: y + barH / 2, r: 0, top: y, bottom: y + barH, count: list.length, left };
+    });
   }
 
   /** Labels fade in once the grains have landed. */
@@ -261,30 +297,44 @@ export class GrainWorld {
         const count = place.key === OTHER_PLACE ? countAt(i, false) : grainCount(data, place.label);
         if (!lit && count < largest * 0.04) return;
         const name = place.key.length === 2 ? place.key : short(place.label, 14);
-        e.label(`${name} ${number(count)}`, spot.x, spot.top, { color: lit ? accent : ink, alpha, size: lit ? 13 : 11, weight: lit ? 700 : 600, dy: -4 });
+        e.label(`${name} ${number(count)}`, spot.x, spot.y, { color: lit ? accent : ink, alpha, size: lit ? 13 : 11, weight: lit ? 700 : 600, dy: 4 });
       });
+    } else if (data.scene === 'groups' || data.scene === 'compare') {
+      const compare = data.scene === 'compare';
+      data.places.forEach((place, i) => {
+        const spot = this.spots[i];
+        if (!spot || spot.left === undefined) return;
+        const lit = this.lit.includes(data.labels.indexOf(place.label));
+        const base = compare ? data.totals?.[i % 2] : data.base;
+        // The name once per row: in a comparison between its two bars.
+        if (!compare || i % 2 === 0) {
+          e.label(short(place.label, Math.floor((spot.left - 12) / 6.4)), spot.left - 8, compare ? spot.bottom : spot.y,
+            { color: lit ? accent : ink, alpha, size: lit ? 13 : 12, weight: lit ? 700 : 500, align: 'right', dy: 4 });
+        }
+        const share = base ? percentOf(spot.count ?? 0, base) : '';
+        e.label(compare ? share : `${number(spot.count ?? 0)}${share ? ` · ${share}` : ''}`, spot.x + 7, spot.y,
+          { color: lit ? accent : compare && i % 2 === 0 ? muted : ink, alpha, size: lit ? 12.5 : 11.5, weight: lit ? 700 : 600, align: 'left', dy: 4 });
+      });
+      // Which bar is which period.
+      if (compare) {
+        const [x, y] = this.toWorld(12, 18);
+        e.label(`Light: ${data.sides[0]}  ·  dark: ${data.sides[1]}`, x, y, { color: muted, alpha, size: 12, weight: 600, align: 'left' });
+      }
     } else {
       data.places.forEach((place, i) => {
         const spot = this.spots[i];
         if (!spot) return;
-        const own = data.labels.indexOf(place.label);
-        const lit = own >= 0 && this.lit.includes(own);
-        // A group's number is its row in the figure; a side's or the rest's is the grains standing there.
-        const count = data.scene === 'groups' && place.key !== OTHER_PLACE ? grainCount(data, place.label) : countAt(i, false);
-        const title = data.scene === 'all' ? `${number(count)} jobs` : `${short(place.label)} · ${number(count)}`;
-        e.label(title, spot.x, spot.bottom, { color: lit ? accent : ink, alpha, size: lit ? 13 : 12, weight: lit ? 700 : 600, dy: 16 });
-        // In one cloud and in two halves, each lit row's grains as "x of y" under the place.
-        if (data.scene !== 'groups') {
-          litNames.forEach((name, line) => {
-            const where = data.sides.length ? { side: i } : {};
-            e.label(`${short(name, 32)}: ${number(grainCount(data, name, where))} of ${number(count)}`, spot.x, spot.bottom,
-              { color: accent, alpha, size: 12, weight: 600, dy: 32 + line * 15 });
-          });
-        }
+        const count = countAt(i, false);
+        e.label(`${number(count)} jobs`, spot.x, spot.bottom, { color: ink, alpha, size: 12, weight: 600, dy: 16 });
+        // Each lit row's grains as "x of y" under the cloud.
+        litNames.forEach((name, line) => {
+          e.label(`${short(name, 32)}: ${number(grainCount(data, name))} of ${number(count)}`, spot.x, spot.bottom,
+            { color: accent, alpha, size: 12, weight: 600, dy: 32 + line * 15 });
+        });
       });
     }
-    // Rows lit across places (a skill in several groups, a role in the months): their count at the top left.
-    if (litNames.length && (data.scene === 'groups' || data.scene === 'months' || data.scene === 'map')) {
+    // Rows lit across places (a role in the months, a canton on the map): their count at the top left.
+    if (litNames.length && (data.scene === 'months' || data.scene === 'map')) {
       const [x0, y0] = [12, 18];
       litNames.forEach((name, line) => {
         const [wx, wy] = this.toWorld(x0, y0 + line * 16);
