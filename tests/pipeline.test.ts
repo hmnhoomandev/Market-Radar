@@ -14,7 +14,8 @@ import { findDuplicates } from '../lib/pipeline/rules/duplicates';
 import { entryTerms, readEntryTerms, titleSignal } from '../lib/pipeline/rules/entry-level';
 import { isStale, qualityFlags, zurichDate } from '../lib/pipeline/rules/flags';
 import { jobLocations } from '../lib/pipeline/rules/locations';
-import { adaptX28 } from '../lib/sources/x28/adapter';
+import { htmlToText } from '../lib/sources/html';
+import { adaptX28, parseX28Records } from '../lib/sources/x28/adapter';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
 import { normalize } from '../lib/taxonomy/normalize';
 
@@ -82,6 +83,73 @@ test('the adapter flattens an x28 posting and rejects unusable records', () => {
   const languages = distinctTags(job.tags).filter(tag => tag.type === 'LANGUAGE_SKILL');
   assert.deepEqual(languages.map(tag => [tag.id, tag.level]), [['de', 'NATIVE'], ['en', 'GOOD']]);
   assert.equal(canonicalJson({ b: 1, a: [{ d: 2, c: null }] }), canonicalJson({ a: [{ c: null, d: 2 }], b: 1 }));
+});
+
+// The archive shape: one posting per line, camel-case keys, HTML text, a closing date in the field `deleted`.
+const archived = (overrides: Record<string, unknown> = {}) => ({
+  id: '2001', origin: 'WEBSITE', source: 'CRAWLER', duplicateGroup: 'group-1', title: 'Service Desk Agent 80-100%', location: 'Bern',
+  url: 'https://example.test/2001', content: '<p>Dein Verantwortungsbereich</p><ul><li>Tickets bearbeiten</li><li>Kunden beraten &amp; schulen</li></ul>',
+  temporary: false, homeOffice: true, created: '2026-03-02 08:30:00.123 UTC', updated: '2026-03-05 10:00:00 UTC', deleted: '2026-04-01 06:00:00.5 UTC',
+  language: 'de',
+  company: { id: '601', name: 'Beispiel Service AG', uid: 'CHE000000002', recruitmentAgency: false, size: { id: '57000003', name: 'Mittel' },
+    metaData: [{ type: 'MARKET', id: '56000001', name: 'International' }, { type: 'INDUSTRY', id: '65000001', name: 'Informatik' }] },
+  workQuota: { minimum: '80', maximum: '100' }, seniority: 'INTERN', educations: [],
+  locations: [{ country: 'CH', province: 'BE', district: 'Bern', postalCode: '3000' }, { country: 'LI', province: 'LI', district: 'Vaduz', postalCode: '9490' }],
+  metaData: [
+    { type: 'JOB', source: 'TITLE', id: '11001045', name: 'IT-Supporter', phrase: 'Service Desk' },
+    { type: 'SKILL', source: 'CONTENT', id: '25000001', name: 'Kundenberatung', phrase: 'Kunden beraten' },
+    { type: 'EDUCATION', source: 'CONTENT', id: '77001498', name: 'Lehre', phrase: 'Lehre' },
+    { type: 'JOB_CLUSTER', source: 'TITLE', id: '15000043', name: 'IT-Support-Jobs', phrase: 'Service Desk' },
+  ],
+  type: 'JOB_CLUSTER', source_1: 'TITLE', id_1: '15000043', name: 'IT-Support-Jobs', phrase: 'Service Desk',
+  ...overrides,
+});
+
+test('the adapter reads the archive shape as well: camel-case keys, HTML text, a closing date', () => {
+  const adapted = adaptX28(archived());
+  assert.ok(adapted.job);
+  const { job } = adapted;
+  assert.equal(job.id, 'x28:2001');
+  assert.equal(job.createdAt, '2026-03-02T08:30:00.123Z');
+  assert.equal(job.updatedAt, '2026-03-05T10:00:00.000Z');
+  assert.equal(job.deleted, false);
+  assert.equal(job.closedAt, '2026-04-01T06:00:00.500Z');
+  assert.equal(job.text, 'Dein Verantwortungsbereich\n\n- Tickets bearbeiten\n- Kunden beraten & schulen');
+  assert.deepEqual(job.cantons, ['BE', 'LI']);
+  assert.deepEqual([job.workloadMin, job.workloadMax], [80, 100]);
+  assert.equal(job.company.sizeClass, 'medium');
+  assert.equal(job.company.market, 'international');
+  assert.deepEqual(job.company.industryIds, ['65000001']);
+  assert.equal(job.company.agencyFlag, false);
+  assert.equal(job.seniority, 'INTERN');
+  assert.equal(job.junior, null);
+  assert.deepEqual(job.tags.map(tag => tag.type), ['JOB', 'SKILL', 'JOB_CLUSTER']);
+  assert.deepEqual(adapted.warnings, [], 'an EDUCATION tag is skipped without a warning');
+
+  // The language word "undefined" is no language; a true `deleted` still means removed.
+  assert.equal(adaptX28(archived({ language: 'undefined' })).job?.language, null);
+  const removed = adaptX28(archived({ deleted: true })).job;
+  assert.deepEqual([removed?.deleted, removed?.closedAt], [true, null]);
+  assert.equal(adaptX28(archived({ deleted: undefined, seniority: 'junior' })).job?.junior, true);
+  assert.equal(adaptX28(archived({ deleted: undefined })).job?.closedAt, null);
+});
+
+test('an x28 file is a JSON array, an object, one posting or one posting per line', () => {
+  const [first, second] = [posting({ id: 'a1' }), posting({ id: 'a2' })];
+  assert.deepEqual(parseX28Records(JSON.stringify([first, second])).length, 2);
+  assert.equal(parseX28Records(JSON.stringify({ jobs: [first] })).length, 1);
+  assert.equal(parseX28Records(JSON.stringify(first)).length, 1);
+  const lines = '﻿' + [archived({ id: 'b1' }), archived({ id: 'b2' }), archived({ id: 'b3' })].map(record => JSON.stringify(record)).join('\r\n') + '\r\n\r\n';
+  assert.deepEqual(parseX28Records(lines).map(record => (record as { id: string }).id), ['b1', 'b2', 'b3']);
+  assert.throws(() => parseX28Records(''), /empty/);
+  assert.throws(() => parseX28Records('{"id":"1"}\nnot json'), /Line 2/);
+  assert.throws(() => parseX28Records(JSON.stringify({ title: 'no id, no list', other: 1 })), /must hold/);
+});
+
+test('HTML text becomes plain text', () => {
+  assert.equal(htmlToText('<p>Ein Satz.</p><p>Noch einer&nbsp;mit &Uuml;mlaut &#8211; und &#x41;</p>'), 'Ein Satz.\nNoch einer mit Ümlaut – und A');
+  assert.equal(htmlToText('Zeile<br/>Zwei<script>alert(1)</script><ul><li>a</li><li>b</li></ul>'), 'Zeile\nZwei\n- a\n- b');
+  assert.equal(htmlToText('a &unknown; b &lt;tag&gt;'), 'a &unknown; b <tag>');
 });
 
 test('rules: locations, agencies, duplicates and flags', () => {

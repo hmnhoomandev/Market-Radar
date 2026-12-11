@@ -307,9 +307,9 @@ The resolve step lives in `lib/pipeline/resolve.ts` and runs from step 4 on, wit
 | x28 field | Target |
 |---|---|
 | `id` | `radar_jobs.external_id`, id `x28:<id>` |
-| `title`, `url`, `created`, `updated`, `deleted` | `radar_jobs` |
+| `title`, `url`, `created`, `updated`, `deleted` | `radar_jobs`. A boolean `deleted: true` is a removed posting. In the archive `deleted` is the date the posting closed: it is read as `closedAt` (stored from step 3 of docs/data-pipeline-plan.md) and the job still counts |
 | `language` | x28 value of `posting_language` |
-| `plaincontent` | PII stripped → `text_clean` 🔒; the original stays only in `radar_raw_records` |
+| `plaincontent` (the first sample) or `content` (the archive, HTML turned into text by `lib/sources/html.ts`) | PII stripped → `text_clean` 🔒; the original stays only in `radar_raw_records` |
 | `company.id`, `name`, `uid`, `recruitmentagency`, `size`, `metadata` (INDUSTRY, MARKET) | `radar_companies` |
 | `company.addresses` | not used: a company address is not a job location |
 | `geolocations[]` | `radar_job_locations`, one row per distinct `province` |
@@ -325,6 +325,9 @@ The resolve step lives in `lib/pipeline/resolve.ts` and runs from step 4 on, wit
 | `seniority` | x28 value of `entry_level` |
 | `sample` | `radar_jobs.sample` |
 | `origin` (WEBSITE, PORTAL, UNKNOWN) | not used |
+| `metadata` EDUCATION (archive only) | skipped; the education level comes from the AI |
+
+The adapter reads two shapes of the same export (docs/data-pipeline-plan.md step 2): a JSON array with lower-case names (the first sample), and one posting per line with camel-case names (`workQuota`, `metaData`, `locations`, `recruitmentAgency`; the archive). Keys are compared in lower case. A language word `undefined` is no language.
 
 Observation to confirm with x28: SKILL tag ids below 1,000 (94 distinct in the sample, for example 213 "Teamfähigkeit") are x28's list of soft skills, and the larger ids are competences. Step 5 maps 90 of the 94 to our soft-skill catalogue; "Selbstverwirklichung", "Fachkompetenz", "Hygienebewusstsein" and "Nachhaltigkeitsorientierung" have no counterpart (reviewed, no concept).
 
