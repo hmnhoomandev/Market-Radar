@@ -272,6 +272,7 @@ export async function applyEnrichments(db: Connection, model: string, configDire
       field('is_it', answer.is_it?.value, answer.is_it?.quote ?? null);
       field('role_family', answer.role_family?.value, answer.role_family?.quote ?? null);
       field('entry_level', answer.entry_level.value, answer.entry_level.quote);
+      field('seniority', answer.seniority?.value, answer.seniority?.quote ?? null);
       field('experience_min_years', answer.experience_min_years?.value, answer.experience_min_years?.quote ?? null);
       field('education_level', answer.education_level?.value, answer.education_level?.quote ?? null);
       field('remote', answer.remote?.value, answer.remote?.quote ?? null);

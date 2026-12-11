@@ -8,7 +8,7 @@
 // reads both.
 
 import { readFile } from 'node:fs/promises';
-import type { Market, Sample, SizeClass, X28TagType } from '../../domain/vocabulary';
+import type { Market, Sample, Seniority, SizeClass, X28TagType } from '../../domain/vocabulary';
 import { samples, x28TagTypes } from '../../domain/vocabulary';
 import { htmlToText } from '../html';
 
@@ -41,7 +41,9 @@ export type X28Job = {
   sample: Sample | null;
   /** x28's own level word (JUNIOR, INTERN, TRAINEE, ASSISTANT), upper case; null when it says none. */
   seniority: string | null;
-  /** x28 seniority JUNIOR. Null means unknown, never "not junior". */
+  /** x28's level word as one of our finer labels (JUNIOR, INTERN, TRAINEE, ASSISTANT); null when it says none. */
+  level: Seniority | null;
+  /** True for every junior-group label (junior, intern, trainee, assistant). Null means unknown, never "not junior". */
   junior: boolean | null;
   /** The original text, as plain text. It can contain personal data and must be cleaned before it is stored or sent anywhere. */
   text: string;
@@ -58,6 +60,8 @@ export type AdaptResult = { job: X28Job; warnings: string[] } | { job: null; err
 const sizes: Record<string, SizeClass> = { 57000001: 'micro', 57000002: 'small', 57000003: 'medium', 57000004: 'large' };
 const marketIds: Record<string, Market> = { 56000001: 'international', 56000002: 'national', 56000003: 'regional' };
 /** Tag types x28 sends that the model has no use for (yet): skipped without a warning per tag. */
+/** x28's level words and the finer labels they give (data-pipeline-plan §5). Only entry levels occur in the x28 exports so far. */
+const levels: Record<string, Seniority> = { JUNIOR: 'junior', INTERN: 'intern', TRAINEE: 'trainee', ASSISTANT: 'assistant' };
 const IGNORED_TAG_TYPES = new Set(['EDUCATION']);
 
 type Json = Record<string, unknown>;
@@ -148,7 +152,8 @@ export function adaptX28(source: unknown): AdaptResult {
       language: language && !['undefined', 'null', 'none'].includes(language) ? language : null,
       sample,
       seniority,
-      junior: seniority === 'JUNIOR' ? true : null,
+      level: seniority ? levels[seniority] ?? null : null,
+      junior: seniority && levels[seniority] ? true : null,
       text: body,
       company: {
         sourceId: companyId,

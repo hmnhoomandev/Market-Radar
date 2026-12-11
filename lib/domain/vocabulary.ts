@@ -34,9 +34,15 @@ export const skillOrigins = ['x28', 'ai', 'inferred', 'manual'] as const;
 export const languageOrigins = ['x28', 'ai', 'manual'] as const;
 export const requirements = ['required', 'preferred', 'unknown'] as const;
 
-export const resolvedFields = ['is_it', 'role_family', 'occupation', 'entry_level', 'experience_min_years', 'education_level', 'remote', 'posting_language'] as const;
+export const resolvedFields = ['is_it', 'role_family', 'occupation', 'entry_level', 'seniority', 'experience_min_years', 'education_level', 'remote', 'posting_language'] as const;
 export const resolvedOrigins = ['x28', 'ai', 'manual', 'rule', 'none'] as const;
 export const fieldStatuses = ['agree', 'refined', 'ai_only', 'x28_only', 'conflict', 'none'] as const;
+
+/** The finer level of a job, and the three groups they fall into (docs/data-pipeline-plan.md §5). Not stated is null, never a group. */
+export const seniorities = ['intern', 'apprentice', 'trainee', 'assistant', 'junior', 'mid', 'senior', 'lead'] as const;
+export const seniorityGroups = ['junior', 'middle', 'senior'] as const;
+export const seniorityGroupOf = (level: typeof seniorities[number]): typeof seniorityGroups[number] =>
+  level === 'mid' ? 'middle' : level === 'senior' || level === 'lead' ? 'senior' : 'junior';
 
 export const issueKinds = ['conflict', 'invalid_ai', 'consistency', 'unmapped_tag'] as const;
 export const issueStatuses = ['open', 'resolved', 'ignored'] as const;
@@ -72,6 +78,8 @@ export type Requirement = typeof requirements[number];
 export type ResolvedField = typeof resolvedFields[number];
 export type ResolvedOrigin = typeof resolvedOrigins[number];
 export type FieldStatus = typeof fieldStatuses[number];
+export type Seniority = typeof seniorities[number];
+export type SeniorityGroup = typeof seniorityGroups[number];
 export type IssueKind = typeof issueKinds[number];
 export type IssueStatus = typeof issueStatuses[number];
 export type SpotCheckSubject = typeof spotCheckSubjects[number];

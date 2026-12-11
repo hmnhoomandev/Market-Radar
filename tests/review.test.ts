@@ -46,7 +46,7 @@ function fakeModel(model: string, answers: Record<string, unknown>): OpenRouterC
 
 const answer = (change: Record<string, unknown>) => ({
   is_it: { value: true, quote: 'Developer' }, role_family: { id: 'rf:software-developer', quote: 'Developer' },
-  entry_level: { value: 'unknown', quote: null }, experience_min_years: { value: null, quote: null }, education_level: { id: null, quote: null },
+  seniority: { value: 'unknown', quote: null }, experience_min_years: { value: null, quote: null }, education_level: { id: null, quote: null },
   remote: { value: null, quote: null }, text_language: 'de', tools: [], languages: [], soft_skills: [], ...change,
 });
 
@@ -72,7 +72,7 @@ test('a spot check: sample, posting, verdicts and accuracy for x28 and each mode
   ], { input: 'synthetic.json' });
   const applied = fakeModel('fake/a', {
     'Junior Python Developer': answer({
-      entry_level: { value: 'yes', quote: 'Junior Python Developer' },
+      seniority: { value: 'junior', quote: 'Junior Python Developer' },
       tools: [{ name: 'Python', requirement: 'required', quote: 'Du programmierst mit Python' }, { name: 'Java', requirement: 'required', quote: 'Python und Java' }],
       languages: [{ code: 'de', min_level: 'C1', requirement: 'required', quote: 'Sehr gute Deutschkenntnisse' }],
       soft_skills: [{ id: 'soft:teamwork', quote: 'Teamfähigkeit' }],

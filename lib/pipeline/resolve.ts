@@ -4,8 +4,8 @@
 // Until AI enrichment (step 6) runs, the AI values are absent and the x28 values and rules decide.
 
 import type { Connection } from '../data/db';
-import type { FieldStatus, ResolvedField, ResolvedOrigin } from '../domain/vocabulary';
-import { resolvedFields } from '../domain/vocabulary';
+import type { FieldStatus, ResolvedField, ResolvedOrigin, Seniority } from '../domain/vocabulary';
+import { resolvedFields, seniorities, seniorityGroupOf } from '../domain/vocabulary';
 import { textSignal, titleSignal, type EntryTerms } from './rules/entry-level';
 import { bulkInsert } from './sql';
 
@@ -141,9 +141,33 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
     fields.entry_level = result(value, origin, compare(x28, ai, value));
   }
 
+  // Seniority: the finer label (docs/data-pipeline-plan.md §5). A person's value wins, then the AI's, then the source's.
+  // The label never contradicts the resolved entry level, which has its own rules above: an entry level says junior,
+  // and a not-entry level says mid (or senior when the title says so). A job with no label and no entry level has no level.
+  {
+    const { x28_value, ai_value, manual_value: manual } = get('seniority');
+    const label = (value: unknown): Seniority | null => typeof value === 'string' && (seniorities as readonly string[]).includes(value) ? value as Seniority : null;
+    const group = (value: Seniority | null) => value ? seniorityGroupOf(value) : null;
+    const [source, ai] = [label(x28_value), label(ai_value)];
+    let value: Seniority | null;
+    let origin: ResolvedOrigin;
+    if (present(manual)) [value, origin] = [label(manual), 'manual'];
+    else if (ai) [value, origin] = [ai, 'ai'];
+    else if (source) [value, origin] = [source, 'x28'];
+    else [value, origin] = [null, 'none'];
+    const entry = fields.entry_level.resolved_value;
+    if (origin !== 'manual') {
+      if (entry === true && group(value) !== 'junior') [value, origin] = ['junior', 'rule'];
+      else if (entry === false && group(value) === 'junior') [value, origin] = [titleSignal(job.title, config.entry) === 'senior' ? 'senior' : 'mid', 'rule'];
+    }
+    fields.seniority = result(value, origin, compare(group(source), group(ai), group(value)));
+  }
+
   // A disagreement nobody has settled by hand becomes a conflict issue, unless a consistency issue covers it.
   for (const field of resolvedFields) {
     const { status, resolved_origin, resolved_value } = fields[field];
+    // The entry level carries the issue for a level that disagrees: one issue, not two.
+    if (field === 'seniority') continue;
     if (status !== 'conflict' || resolved_origin === 'manual' || issues.some(issue => issue.field === field)) continue;
     const { x28_value, ai_value } = get(field);
     issues.push({ kind: 'conflict', field, detail: { x28: x28_value ?? null, ai: ai_value ?? null, resolved: resolved_value, origin: resolved_origin } });
@@ -154,7 +178,7 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
 // Database side --------------------------------------------------------------------------------------
 
 const jobColumns: Record<ResolvedField, string> = {
-  is_it: 'is_it', role_family: 'role_family_id', occupation: 'occupation_id', entry_level: 'is_entry_level',
+  is_it: 'is_it', role_family: 'role_family_id', occupation: 'occupation_id', entry_level: 'is_entry_level', seniority: 'seniority',
   experience_min_years: 'experience_min_years', education_level: 'education_level_id', remote: 'remote',
   posting_language: 'posting_language',
 };
@@ -196,6 +220,7 @@ export async function applyResolution(db: Connection, jobIds: string[], config: 
       fieldUpdates.push({ job_id: input.id, field, resolved_value, resolved_origin, status });
       columns[jobColumns[field]] = resolved_value;
     }
+    columns.seniority_group = typeof columns.seniority === 'string' ? seniorityGroupOf(columns.seniority as Seniority) : null;
     jobUpdates.push(columns);
     for (const issue of resolution.issues) issues.push({ job_id: input.id, kind: issue.kind, field: issue.field, detail: issue.detail });
   }
@@ -206,10 +231,10 @@ export async function applyResolution(db: Connection, jobIds: string[], config: 
   for (let start = 0; start < jobUpdates.length; start += 1000) {
     await db.query(
       `UPDATE radar_jobs j SET is_it = t.is_it, role_family_id = t.role_family_id, occupation_id = t.occupation_id,
-         is_entry_level = t.is_entry_level, experience_min_years = t.experience_min_years,
+         is_entry_level = t.is_entry_level, seniority = t.seniority, seniority_group = t.seniority_group, experience_min_years = t.experience_min_years,
          education_level_id = t.education_level_id, remote = t.remote, posting_language = t.posting_language
        FROM jsonb_to_recordset($1::jsonb) AS t(id text, is_it boolean, role_family_id text, occupation_id text,
-         is_entry_level boolean, experience_min_years real, education_level_id text, remote text, posting_language text)
+         is_entry_level boolean, seniority text, seniority_group text, experience_min_years real, education_level_id text, remote text, posting_language text)
        WHERE j.id = t.id`, [JSON.stringify(jobUpdates.slice(start, start + 1000))]);
   }
 

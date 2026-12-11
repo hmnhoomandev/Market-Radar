@@ -27,7 +27,7 @@ const reference: Reference = {
 const answer = (change: Record<string, unknown> = {}) => ({
   is_it: { value: true, quote: 'Junior Python Developer' },
   role_family: { id: 'rf:software-developer', quote: 'Junior Python Developer' },
-  entry_level: { value: 'unknown', quote: null },
+  seniority: { value: 'unknown', quote: null },
   experience_min_years: { value: null, quote: null },
   education_level: { id: null, quote: null },
   remote: { value: null, quote: null },
@@ -50,10 +50,10 @@ test('quotes must occur in the posting; failing fields and items are dropped and
 
   const posting = { title: 'Junior Python Developer', text: 'Du arbeitest mit Python. Teamfähigkeit. Abgeschlossene Lehre. 3 Jahre Erfahrung.' };
   assert.deepEqual(verifyEnrichment([], posting, reference), { enrichment: null, errors: ['the answer is not a JSON object'] });
-  assert.deepEqual(verifyEnrichment({ is_it: null }, posting, reference).errors, ['the answer lacks role_family, entry_level, experience_min_years, education_level, remote, text_language, tools, languages, soft_skills']);
+  assert.deepEqual(verifyEnrichment({ is_it: null }, posting, reference).errors, ['the answer lacks role_family, seniority, experience_min_years, education_level, remote, text_language, tools, languages, soft_skills']);
 
   const { enrichment, errors } = verifyEnrichment(answer({
-    entry_level: { value: 'no', quote: '3 Jahre Erfahrung' },
+    seniority: { value: 'mid', quote: '3 Jahre Erfahrung' },
     experience_min_years: { value: 40, quote: '3 Jahre Erfahrung' },
     education_level: { id: 'efz', quote: 'Abgeschlossene Lehre' },
     remote: { value: 'sometimes', quote: 'Teamfähigkeit' },
@@ -66,6 +66,7 @@ test('quotes must occur in the posting; failing fields and items are dropped and
   assert.deepEqual(enrichment, {
     is_it: { value: true, quote: 'Junior Python Developer' },
     role_family: { value: 'rf:software-developer', quote: 'Junior Python Developer' },
+    seniority: { value: 'mid', quote: '3 Jahre Erfahrung' },
     entry_level: { value: false, quote: '3 Jahre Erfahrung' },
     experience_min_years: null,
     education_level: { value: 'efz', quote: 'Abgeschlossene Lehre' },
@@ -160,7 +161,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   ], { input: 'synthetic.json' });
 
   const developerAnswer = answer({
-    entry_level: { value: 'yes', quote: 'Junior Python Developer' },
+    seniority: { value: 'junior', quote: 'Junior Python Developer' },
     experience_min_years: { value: 1, quote: 'Erste Erfahrung mit SQL' },
     remote: { value: 'hybrid', quote: 'Home Office möglich' },
     tools: [
@@ -216,6 +217,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
     .map(row => [row.field, [row.ai_value, row.resolved_value, row.resolved_origin]]));
   const second = await fields('x28:3002');
   assert.deepEqual(second.entry_level, [true, true, 'ai']);
+  assert.deepEqual(second.seniority, ['junior', 'junior', 'ai']);
   assert.deepEqual(second.remote, ['hybrid', 'hybrid', 'ai']);
   assert.deepEqual(second.experience_min_years, [1, 1, 'ai']);
   assert.deepEqual(second.role_family, ['rf:software-developer', 'rf:software-developer', 'ai']);

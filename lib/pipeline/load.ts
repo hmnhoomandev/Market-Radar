@@ -184,7 +184,7 @@ async function load(db: Connection, runId: string, postings: { job: X28Job; raw:
     const reason = jobAgencyReason(companyReasons.get(job.company.id) ?? null, text ?? '', lists);
     return {
       id: job.id, source: SOURCE, external_id: job.externalId, url: job.url, title: job.title, sample: job.sample,
-      created_at: job.createdAt, updated_at: job.updatedAt, first_seen: asOf, last_seen: asOf, deleted: job.deleted,
+      created_at: job.createdAt, updated_at: job.updatedAt, closed_at: job.closedAt, first_seen: asOf, last_seen: asOf, deleted: job.deleted,
       company_id: job.company.id, workload_min: job.workloadMin, workload_max: job.workloadMax,
       via_agency: reason !== null, agency_reason: reason, text_clean: text, text_hash: text ? sha256(text) : null,
       run_id: runId, role_family_id: OTHER_IT, is_it: true,
@@ -193,16 +193,16 @@ async function load(db: Connection, runId: string, postings: { job: X28Job; raw:
   const applied = new Map<string, boolean>();
   for (let start = 0; start < jobRows.length; start += 500) {
     const { rows } = await db.query<{ id: string; inserted: boolean }>(
-      `INSERT INTO radar_jobs(id, source, external_id, url, title, sample, created_at, updated_at, first_seen, last_seen, deleted,
+      `INSERT INTO radar_jobs(id, source, external_id, url, title, sample, created_at, updated_at, closed_at, first_seen, last_seen, deleted,
          company_id, workload_min, workload_max, via_agency, agency_reason, text_clean, text_hash, run_id, role_family_id, is_it)
-       SELECT id, source, external_id, url, title, sample, created_at, updated_at, first_seen, last_seen, deleted,
+       SELECT id, source, external_id, url, title, sample, created_at, updated_at, closed_at, first_seen, last_seen, deleted,
          company_id, workload_min, workload_max, via_agency, agency_reason, text_clean, text_hash, run_id, role_family_id, is_it
        FROM jsonb_to_recordset($1::jsonb) AS t(id text, source text, external_id text, url text, title text, sample text,
-         created_at timestamptz, updated_at timestamptz, first_seen date, last_seen date, deleted boolean, company_id text,
+         created_at timestamptz, updated_at timestamptz, closed_at timestamptz, first_seen date, last_seen date, deleted boolean, company_id text,
          workload_min smallint, workload_max smallint, via_agency boolean, agency_reason text, text_clean text, text_hash text,
          run_id text, role_family_id text, is_it boolean)
        ON CONFLICT (id) DO UPDATE SET url = excluded.url, title = excluded.title, sample = excluded.sample,
-         created_at = excluded.created_at, updated_at = excluded.updated_at, deleted = excluded.deleted,
+         created_at = excluded.created_at, updated_at = excluded.updated_at, closed_at = excluded.closed_at, deleted = excluded.deleted,
          company_id = excluded.company_id, workload_min = excluded.workload_min, workload_max = excluded.workload_max,
          via_agency = excluded.via_agency, agency_reason = excluded.agency_reason, text_clean = excluded.text_clean,
          text_hash = excluded.text_hash, run_id = excluded.run_id
@@ -246,6 +246,7 @@ async function load(db: Connection, runId: string, postings: { job: X28Job; raw:
     appliedJobs.flatMap(job => [
       { job_id: job.id, field: 'posting_language', x28_value: job.language },
       { job_id: job.id, field: 'entry_level', x28_value: job.junior },
+      { job_id: job.id, field: 'seniority', x28_value: job.level },
     ]), { conflict: ['job_id', 'field'] });
   await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text']],
     appliedJobs.flatMap(job => resolvedFields.map(field => ({ job_id: job.id, field }))), { conflict: ['job_id', 'field'], update: [] });

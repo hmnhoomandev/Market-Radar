@@ -2,9 +2,10 @@
 // the PII-stripped text and answers every field with a verbatim quote; lib/ai/verify.ts checks the answer. The
 // model does not see x28's values, so that agreement with x28 means something (data-model §8).
 
+import { seniorities } from '../domain/vocabulary';
 import type { ChatMessage, OpenRouterClient } from './openrouter';
 
-export const ENRICH_PROMPT_VERSION = 'enrich-1';
+export const ENRICH_PROMPT_VERSION = 'enrich-2';
 
 export type EnrichContext = {
   families: { id: string; label: string; description: string }[];
@@ -27,7 +28,7 @@ export function enrichSchema(context: EnrichContext) {
     schema: object({
       is_it: object({ value: { type: 'boolean' }, quote: { type: 'string' } }),
       role_family: object({ id: { type: 'string', enum: context.families.map(family => family.id) }, quote: { type: 'string' } }),
-      entry_level: object({ value: { type: 'string', enum: ['yes', 'no', 'unknown'] }, quote: nullableString }),
+      seniority: object({ value: { type: 'string', enum: [...seniorities, 'unknown'] }, quote: nullableString }),
       experience_min_years: object({ value: { type: ['number', 'null'] }, quote: nullableString }),
       education_level: object({ id: nullableEnum(context.education.map(level => level.id)), quote: nullableString }),
       remote: object({ value: nullableEnum(['onsite', 'hybrid', 'remote']), quote: nullableString }),
@@ -51,7 +52,7 @@ Rules for every field:
 Fields:
 - is_it: is the job itself an IT job? IT jobs develop, run, support, secure, test or analyse IT systems, software or data, or have consulting, managing or selling IT as their main task. A job that only uses IT tools (a clerk working with Excel), or a non-IT job at an IT company, is not IT. Quote the title or the main task.
 - role_family: one id from the role families below. Non-IT jobs take rf:non-it. IT jobs that fit no specific family take rf:other-it. Quote what decided it.
-- entry_level: "yes" when someone without professional experience in the field can apply: junior, graduate, trainee, career changer (Quereinsteiger), apprenticeship graduate, or at most 1 year of experience asked. "no" when it asks for 2 or more years of experience, or for a senior, lead or head role. Otherwise "unknown" with quote null.
+- seniority: the level the posting is for. intern = an internship (Praktikum, stage). apprentice = an apprenticeship place offered (Lehrstelle, Lehre als ..., apprentissage). trainee = a trainee programme. assistant = a job called assistant that needs no experience. junior = junior, graduate, entry level, career changer (Quereinsteiger), apprenticeship graduate (Lehrabgänger), or at most 1 year of experience asked. mid = a regular professional role that asks for about 2 to 5 years of experience or says it is for professionals, with no junior or senior wording. senior = senior, expert, or more than 5 years of experience asked. lead = lead, head of, principal, or managing a team. "unknown" with quote null when nothing in the posting points to a level.
 - experience_min_years: the minimum years of professional experience asked for. "erste Erfahrung" / "first experience" = 1; "mehrjährige" / "several years" / "plusieurs années" = 3; "langjährige" / "extensive" = 5; a range takes its minimum. null when not stated.
 - education_level: the lowest qualification the posting accepts. none only when it says explicitly that no qualification is needed; eba = federal VET certificate (Attest); efz = apprenticeship (Lehre, EFZ, CFC, AFC); hf = higher professional education, federal certificate or diploma; bachelor = degree from a university or university of applied sciences; master = master or doctorate. "Lehre oder Studium" gives efz. null when not stated.
 - remote: "remote" when the job is fully remote; "hybrid" when home office or remote work is possible part of the time; "onsite" only when the posting says the work is on site without home office. null when not stated.

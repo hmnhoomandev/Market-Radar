@@ -122,7 +122,7 @@ test('the adapter reads the archive shape as well: camel-case keys, HTML text, a
   assert.deepEqual(job.company.industryIds, ['65000001']);
   assert.equal(job.company.agencyFlag, false);
   assert.equal(job.seniority, 'INTERN');
-  assert.equal(job.junior, null);
+  assert.deepEqual([job.level, job.junior], ['intern', true], 'an intern is in the junior group');
   assert.deepEqual(job.tags.map(tag => tag.type), ['JOB', 'SKILL', 'JOB_CLUSTER']);
   assert.deepEqual(adapted.warnings, [], 'an EDUCATION tag is skipped without a warning');
 
@@ -131,6 +131,9 @@ test('the adapter reads the archive shape as well: camel-case keys, HTML text, a
   const removed = adaptX28(archived({ deleted: true })).job;
   assert.deepEqual([removed?.deleted, removed?.closedAt], [true, null]);
   assert.equal(adaptX28(archived({ deleted: undefined, seniority: 'junior' })).job?.junior, true);
+  const unusual = adaptX28(archived({ seniority: 'SENIOR' })).job;
+  assert.deepEqual([unusual?.level, unusual?.junior], [null, null], 'an unknown word is no level');
+  assert.deepEqual(['TRAINEE', 'ASSISTANT'].map(word => adaptX28(archived({ seniority: word })).job?.level), ['trainee', 'assistant']);
   assert.equal(adaptX28(archived({ deleted: undefined })).job?.closedAt, null);
 });
 
@@ -263,6 +266,24 @@ test('resolve follows the precedence rules of data-model §4', async () => {
   result = resolveJob(job({ entry_level: value(true, false, true) }, { title: 'Senior Developer' }), config);
   assert.deepEqual(result.fields.entry_level, { resolved_value: true, resolved_origin: 'manual', status: 'conflict' });
   assert.deepEqual(result.issues, []);
+
+  // Seniority: the finer label follows the entry level; a person's value wins; no label and no entry level means unknown.
+  const level = (fields: JobInput['fields'], extra: Partial<JobInput> = {}) => {
+    const { value, origin } = (() => { const f = resolveJob(job(fields, extra), config).fields.seniority; return { value: f.resolved_value, origin: f.resolved_origin }; })();
+    return [value, origin];
+  };
+  assert.deepEqual(level({}), [null, 'none']);
+  assert.deepEqual(level({ seniority: value('intern') }), ['intern', 'x28']);
+  assert.deepEqual(level({ seniority: value('intern', 'trainee') }), ['trainee', 'ai']);
+  assert.deepEqual(level({ seniority: value('intern', 'trainee', 'senior') }), ['senior', 'manual']);
+  // An entry level says junior, even over an AI "mid"; the label stays when it is already in the junior group.
+  assert.deepEqual(level({ entry_level: value(true), seniority: value(null, 'mid') }), ['junior', 'rule']);
+  assert.deepEqual(level({ entry_level: value(true), seniority: value(null, 'trainee') }), ['trainee', 'ai']);
+  assert.deepEqual(level({ entry_level: value(true) }), ['junior', 'rule']);
+  // Not entry level: a junior-group label gives way to mid, or to senior when the title says so.
+  assert.deepEqual(level({ entry_level: value(null, false), seniority: value('intern') }), ['mid', 'rule']);
+  assert.deepEqual(level({ entry_level: value(null, false), seniority: value('intern') }, { title: 'Senior Developer' }), ['senior', 'rule']);
+  assert.deepEqual(level({ entry_level: value(null, false), seniority: value(null, 'lead') }), ['lead', 'ai']);
 });
 
 test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothing', async context => {

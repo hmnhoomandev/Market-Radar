@@ -196,8 +196,8 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 | Group | Columns |
 |---|---|
 | Identity | `id` PK, `source`, `external_id`, `url`, `title`, `sample` (`junior`, `general` or `both`) |
-| Dates | `created_at`, `updated_at`, `first_seen`, `last_seen` (as-of dates of runs), `deleted` |
-| Classification (resolved) | `company_id`, `occupation_id`, `role_family_id` (never null), `is_it`, `is_entry_level` (null = unknown), `posting_language` |
+| Dates | `created_at`, `updated_at`, `first_seen`, `last_seen` (as-of dates of runs), `closed_at` (the source's closing date; closed jobs stay in the history), `deleted` |
+| Classification (resolved) | `company_id`, `occupation_id`, `role_family_id` (never null), `is_it`, `is_entry_level` (null = unknown), `seniority` (finer label: `intern`, `apprentice`, `trainee`, `assistant`, `junior`, `mid`, `senior`, `lead`; null = unknown), `seniority_group` (`junior`, `middle`, `senior`, derived from the label; null = unknown), `posting_language` |
 | Conditions (resolved) | `workload_min`, `workload_max` (percent), `remote` (`onsite`, `hybrid`, `remote` or null), `experience_min_years` real, `education_level_id` |
 | Agency | `via_agency`, `agency_reason` (`x28_flag`, `agency_list` or `phrase`) |
 | Housekeeping | `duplicate_of` → `radar_jobs`, `quality_flags` text[], `text_clean` 🔒, `text_hash`, `run_id` |
@@ -287,6 +287,7 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 | `role_family` | the family of the x28 occupation | a family id from the allowed list, with a quote | manual; if `is_it` is false, `rf:non-it`; agree → that value; x28 gives a catch-all or nothing and the AI a specific family → the AI value (`refined`); the AI family refines the x28 family (`refines`, §2) → the AI value (`refined`); two other specific families → the AI value and an issue (§8 item 30); nothing at all → `rf:other-it` (origin `rule`) |
 | `occupation` | the primary JOB tag, mapped | none | primary = the first JOB tag that maps to an IT occupation, else the first that maps to any occupation: x28 also tags context words of a title as JOB ("ICT System Engineer Healthcare" carries "Pflegefachmann"), so a job is non-IT only when none of its JOB tags is IT. If the AI's family matches the family of another JOB tag of the same job, that tag becomes primary |
 | `entry_level` | `seniority = JUNIOR` → true; null → null (null never means false) | true, false or unknown, with a quote | the first rule that applies: (1) manual; (2) resolved experience ≥ 3 years → false, plus a `consistency` issue if something says true; (3) a valid AI value; (4) rules on the title and resolved fields: a senior keyword → false, experience ≤ 1 → true, an entry keyword or "Lehrabgänger" phrase → true, experience ≥ 2 → false; (5) x28 JUNIOR → true; (6) otherwise null |
+| `seniority` | the source's level word, mapped (JUNIOR → junior, INTERN → intern, TRAINEE → trainee, ASSISTANT → assistant, SENIOR → senior) | one label from the list, with a quote | manual, otherwise AI, otherwise the source; then made consistent with the resolved `entry_level`: an entry level outside the junior group becomes `junior` (rule); a not-entry level inside the junior group becomes `senior` when the title says so, else `mid` (rule). A manual value is never changed. The group is derived: intern, apprentice, trainee, assistant, junior → junior; mid → middle; senior, lead → senior |
 | `experience_min_years` | none | a number with a quote | manual, otherwise AI, otherwise null. Vague phrases have fixed values: "erste Erfahrung" / "first experience" = 1, "mehrjährige" / "several years" / "plusieurs années" = 3, "langjährige" / "extensive" = 5. A range takes its minimum |
 | `education_level` | none | the *minimum accepted* level, with a quote; `none` only when the text says so explicitly | manual, otherwise AI, otherwise null |
 | `remote` | none | `onsite`, `hybrid` or `remote`, with a quote | manual, otherwise AI, otherwise null |
@@ -322,7 +323,7 @@ The resolve step lives in `lib/pipeline/resolve.ts` and runs from step 4 on, wit
 | `metadata` JOB_EXPERIENCE, numeric id | `radar_job_skills` (hard), origin `x28`, requirement `unknown` |
 | `metadata` JOB_EXPERIENCE, `NOGA2008/…` id | not used in the MVP (176 occurrences) |
 | `metadata` LANGUAGE_SKILL | `radar_job_languages`, origin `x28`; the tag id is already the ISO code |
-| `seniority` | x28 value of `entry_level` |
+| `seniority` | x28 value of `seniority` (the finer label); `entry_level` is derived from it by the rules above |
 | `sample` | `radar_jobs.sample` |
 | `origin` (WEBSITE, PORTAL, UNKNOWN) | not used |
 | `metadata` EDUCATION (archive only) | skipped; the education level comes from the AI |
@@ -369,7 +370,7 @@ The user accepted all of them on 2026-12-09.
 2. **`radar_role_family_catalog`** is a new table, instead of extending Human's `radar_role_families`. Adding our 17 families to Human's table would change the Data Studio role list and the overview's tracked-role count, which D9 wants untouched until the merge.
 3. **`radar_skills`** gains `parent_id`, the tree used for drill-down, and `canonical_id`, which stops ESCO and catalogue concepts being counted twice. `category_id` is dropped: the category is the root of the `parent_id` chain.
 4. **`radar_jobs`:**
-   - `seniority` is dropped, because x28 only ever provides JUNIOR and `is_entry_level` covers it;
+   - `seniority` was dropped here (x28 only ever gave JUNIOR) and came back in migration 006 with `seniority_group` and `closed_at`, once the archive showed intern, trainee and assistant levels (docs/data-pipeline-plan.md step 3);
    - `via_agency`, `agency_reason` and `duplicate_of` are added;
    - the universe is a view.
 5. **`radar_job_locations`** has one row per distinct canton, with a location count; postal codes are not stored.

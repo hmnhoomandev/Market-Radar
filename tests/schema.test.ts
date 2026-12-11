@@ -33,7 +33,7 @@ async function relations() {
 }
 
 test('migration files are applied in number order and numbers must be unique', async context => {
-  assert.deepEqual((await migrationFiles()).map(file => basename(file)), ['001.sql', '002_reference.sql', '003_pipeline.sql', '004_reports.sql', '005_context.sql']);
+  assert.deepEqual((await migrationFiles()).map(file => basename(file)), ['001.sql', '002_reference.sql', '003_pipeline.sql', '004_reports.sql', '005_context.sql', '006_levels.sql']);
   const directory = await mkdtemp(join(tmpdir(), 'market-radar-migrations-'));
   context.after(() => rm(directory, { recursive: true, force: true }));
   for (const name of ['010_b.sql', '002_a.sql', 'notes.sql', '2_short.sql', '003_Upper.sql']) await writeFile(join(directory, name), '');
@@ -105,6 +105,8 @@ test('schema contract on a fresh database', async context => {
       ['radar_jobs', 'remote', vocabulary.remoteModes],
       ['radar_jobs', 'agency_reason', vocabulary.jobAgencyReasons],
       ['radar_jobs', 'quality_flags', vocabulary.qualityFlags],
+      ['radar_jobs', 'seniority', vocabulary.seniorities],
+      ['radar_jobs', 'seniority_group', vocabulary.seniorityGroups],
       ['radar_job_tags', 'tag_type', vocabulary.x28TagTypes],
       ['radar_job_skills', 'origin', vocabulary.skillOrigins],
       ['radar_job_skills', 'requirement', vocabulary.requirements],

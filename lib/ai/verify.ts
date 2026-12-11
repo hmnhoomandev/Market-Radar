@@ -2,14 +2,17 @@
 // shape, every quote appears in the posting (after normalize()), every id exists in the reference data, and the
 // answer agrees with itself. A field or item that fails is dropped and reported; the rest stays usable.
 
-import type { RemoteMode, Requirement } from '../domain/vocabulary';
+import type { RemoteMode, Requirement, Seniority } from '../domain/vocabulary';
+import { seniorities, seniorityGroupOf } from '../domain/vocabulary';
 import { normalize } from '../taxonomy/normalize';
 
 export type Quoted<T> = { value: T; quote: string };
 export type Enrichment = {
   is_it: Quoted<boolean> | null;
   role_family: Quoted<string> | null;
-  /** true, false, or null for "unknown". */
+  /** The finer level the posting asks for, or null for "unknown" (docs/data-pipeline-plan.md §5). */
+  seniority: { value: Seniority | null; quote: string | null };
+  /** Derived from the level: true for the junior group, false for the others, null for "unknown". */
   entry_level: { value: boolean | null; quote: string | null };
   experience_min_years: Quoted<number> | null;
   education_level: Quoted<string> | null;
@@ -64,7 +67,7 @@ export function quoteMatcher(title: string, body: string) {
  */
 export function verifyEnrichment(answer: unknown, posting: { title: string; text: string }, reference: Reference) {
   const errors: string[] = [];
-  const sections = ['is_it', 'role_family', 'entry_level', 'experience_min_years', 'education_level', 'remote', 'text_language', 'tools', 'languages', 'soft_skills'];
+  const sections = ['is_it', 'role_family', 'seniority', 'experience_min_years', 'education_level', 'remote', 'text_language', 'tools', 'languages', 'soft_skills'];
   if (!isObject(answer)) return { enrichment: null, errors: ['the answer is not a JSON object'] };
   const missing = sections.filter(section => !(section in answer));
   if (missing.length) return { enrichment: null, errors: [`the answer lacks ${missing.join(', ')}`] };
@@ -94,11 +97,12 @@ export function verifyEnrichment(answer: unknown, posting: { title: string; text
     family = null;
   }
 
-  const entryRaw = section('entry_level');
-  const entryValue = entryRaw.value === 'yes' ? true : entryRaw.value === 'no' ? false : null;
-  if (!['yes', 'no', 'unknown'].includes(entryRaw.value as string)) errors.push(`entry_level: unknown value ${JSON.stringify(entryRaw.value)}`);
-  const entryQuoted = quoted('entry_level', entryValue, entryRaw.quote);
-  const entry_level = entryQuoted ? { value: entryQuoted.value, quote: entryQuoted.quote } : { value: null, quote: null };
+  const levelRaw = section('seniority');
+  const levelValue = typeof levelRaw.value === 'string' && (seniorities as readonly string[]).includes(levelRaw.value) ? levelRaw.value as Seniority : null;
+  if (levelRaw.value !== 'unknown' && levelValue === null) errors.push(`seniority: unknown value ${JSON.stringify(levelRaw.value)}`);
+  const levelQuoted = quoted('seniority', levelValue, levelRaw.quote);
+  const seniority = levelQuoted ? { value: levelQuoted.value, quote: levelQuoted.quote } : { value: null, quote: null };
+  const entry_level = seniority.value === null ? { value: null, quote: null } : { value: seniorityGroupOf(seniority.value) === 'junior', quote: seniority.quote };
 
   const experienceRaw = section('experience_min_years');
   const years = typeof experienceRaw.value === 'number' && Number.isFinite(experienceRaw.value) ? experienceRaw.value : null;
@@ -145,7 +149,7 @@ export function verifyEnrichment(answer: unknown, posting: { title: string; text
   });
 
   const enrichment: Enrichment = {
-    is_it: isIt, role_family: family, entry_level, experience_min_years, education_level, remote, text_language, tools, languages, soft_skills,
+    is_it: isIt, role_family: family, seniority, entry_level, experience_min_years, education_level, remote, text_language, tools, languages, soft_skills,
   };
   return { enrichment, errors };
 }
