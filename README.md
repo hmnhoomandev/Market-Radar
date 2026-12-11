@@ -69,6 +69,7 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 | `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, the AI Radar chat, then Human's features (saved reports, the brief, People & policy) |
 | `docs/radar-plan.md` | AI Radar on its own page: modes, voice, answer quality, Tour and Grains |
 | `docs/radar-refine-plan.md` | AI Radar after the user first tried it: live dictation, the layout, whole numbers, highlights in Tour, bars and canton map in Grains |
+| `docs/data-pipeline-plan.md` | How data from several sources (x28 in two formats, CSV, TechMap, KOF) is read, checked against what we already have, filtered to IT, read by the AI and loaded: the design, the decisions and the steps |
 | `docs/radar-eval.md` | How AI Radar's answers are checked (`npm run radar-eval`), the results, and the model choice |
 | `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 
