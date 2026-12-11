@@ -156,7 +156,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   await ingestX28(db, [
     posting('3001', 'Junior Python Developer', 901, developer),
     posting('3002', 'Python Developer (Junior)', 902, developer),
-    posting('3003', 'Pflegefachfrau HF', 903, 'Pflegefachfrau HF für unsere Station. Abgeschlossene Ausbildung HF.'),
+    posting('3003', 'Fachperson Betreuung HF', 903, 'Fachperson Betreuung HF für unsere Station. Abgeschlossene Ausbildung HF.'),
     posting('3004', 'Systemtechniker', 904, 'Systemtechniker für unseren Support.'),
   ], { input: 'synthetic.json' });
 
@@ -180,8 +180,8 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
     soft_skills: [{ id: 'soft:teamwork', quote: 'Teamfähigkeit ist wichtig' }],
   });
   const nurseAnswer = answer({
-    is_it: { value: true, quote: 'Pflegefachfrau HF' },
-    role_family: { id: 'rf:non-it', quote: 'Pflegefachfrau HF' },
+    is_it: { value: true, quote: 'Fachperson Betreuung HF' },
+    role_family: { id: 'rf:non-it', quote: 'Fachperson Betreuung HF' },
     education_level: { id: 'hf', quote: 'Abgeschlossene Ausbildung HF' },
   });
   const supportAnswer = answer({
@@ -192,7 +192,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
     if (title === 'Junior Python Developer') {
       return attempt === 1 ? { ...developerAnswer, tools: [...developerAnswer.tools, { name: 'Kotlin', requirement: 'required', quote: 'Du arbeitest mit Kotlin' }] } : developerAnswer;
     }
-    if (title === 'Pflegefachfrau HF') return nurseAnswer;
+    if (title === 'Fachperson Betreuung HF') return nurseAnswer;
     if (title === 'Systemtechniker') return supportDown ? new OpenRouterError('HTTP 400: bad request', 400, false) : supportAnswer;
     throw new Error(`unexpected title ${title}`);
   });
@@ -203,7 +203,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   const first = await runEnrichment(db, { ai, concurrency: 2 });
   assert.equal(first.report.texts, 3, 'the two developer postings share one text');
   assert.deepEqual(ai.calls.map(call => `${call.title} ${call.attempt}`).sort(),
-    ['Junior Python Developer 1', 'Junior Python Developer 2', 'Pflegefachfrau HF 1', 'Pflegefachfrau HF 2', 'Systemtechniker 1']);
+    ['Fachperson Betreuung HF 1', 'Fachperson Betreuung HF 2', 'Junior Python Developer 1', 'Junior Python Developer 2', 'Systemtechniker 1']);
   assert.deepEqual([first.report.asked, first.report.retried, first.report.clean, first.report.with_errors, first.report.failed], [3, 2, 1, 1, 1]);
   assert.equal(first.report.usage.total.cost_usd, 0.01);
   const stored = (await db.query<{ job_id: string; valid: boolean; errors: string[]; cost_usd: string }>(
@@ -253,7 +253,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   // Another model is stored for comparison without touching the applied values.
   const other = fakeModel('fake/other', title => title === 'Junior Python Developer'
     ? { ...developerAnswer, remote: { value: null, quote: null }, tools: developerAnswer.tools.slice(0, 1) }
-    : title === 'Pflegefachfrau HF' ? answer({ is_it: { value: false, quote: 'Pflegefachfrau HF' }, role_family: { id: 'rf:non-it', quote: 'Pflegefachfrau HF' } }) : supportAnswer);
+    : title === 'Fachperson Betreuung HF' ? answer({ is_it: { value: false, quote: 'Fachperson Betreuung HF' }, role_family: { id: 'rf:non-it', quote: 'Fachperson Betreuung HF' } }) : supportAnswer);
   const compared = await runEnrichment(db, { ai: other, apply: false });
   assert.equal(compared.report.applied, null);
   assert.deepEqual((await fields('x28:3001')).remote, ['hybrid', 'hybrid', 'ai']);
@@ -271,10 +271,10 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   await assert.rejects(runEnrichment(db, { ai, configDirectory: join(directory, 'missing') }), /ENOENT|missing/);
 
   // A spent key stops the run: nothing is stored for the refused text, and the run is marked failed.
-  const broke = fakeModel('fake/broke', title => title === 'Pflegefachfrau HF'
+  const broke = fakeModel('fake/broke', title => title === 'Fachperson Betreuung HF'
     ? new OpenRouterError('HTTP 403: Key limit exceeded (total limit)', 403, false) : developerAnswer);
   await assert.rejects(runEnrichment(db, { ai: broke, concurrency: 1 }), /Enrichment stopped after 1 of 3 texts .*Key limit exceeded.*run again to continue/);
-  assert.deepEqual(broke.calls.map(call => call.title), ['Junior Python Developer', 'Pflegefachfrau HF'], 'no request after the refusal');
+  assert.deepEqual(broke.calls.map(call => call.title), ['Junior Python Developer', 'Fachperson Betreuung HF'], 'no request after the refusal');
   assert.equal((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM radar_enrichments WHERE model = 'fake/broke'")).rows[0].n, 1);
   assert.deepEqual((await db.query("SELECT status FROM radar_pipeline_runs WHERE kind = 'enrich' ORDER BY started_at DESC LIMIT 1")).rows, [{ status: 'failed' }]);
   // Ten failures in a row stop it too.

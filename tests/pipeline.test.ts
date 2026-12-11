@@ -314,7 +314,7 @@ test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothin
     // Same title after normalisation, same company and Zurich day, later and with a higher id: a duplicate.
     posting({ id: '1002', title: 'Junior Software Engineer (w/m/d) 80-100%', created: '2026-11-20T15:00:00.000+01:00' }),
     // Non-IT, no location, an unknown posting language, general sample.
-    posting({ id: '1003', title: 'Automechaniker', language: 'cy', seniority: null, sample: 'general', geolocations: [],
+    posting({ id: '1003', title: 'Fachperson Fahrzeugtechnik', language: 'cy', seniority: null, sample: 'general', geolocations: [],
       metadata: [{ type: 'JOB', id: '11009999', name: 'Automechaniker', source: 'TITLE', phrase: 'Automechaniker' }] }),
     // Agency by phrase, five cantons including Liechtenstein, two years old.
     posting({ id: '1004', title: 'Data Engineer', created: '2024-10-01T10:00:00.000+02:00', seniority: null, sample: 'general',

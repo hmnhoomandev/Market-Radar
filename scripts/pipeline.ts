@@ -1,5 +1,7 @@
 // Pipeline commands (docs/mvp-plan.md step 4 onwards):
-//   npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD]   load an x28 export into the raw layer and the star
+//   npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD] [--preview]
+//                                                                load an x28 export into the raw layer and the star,
+//                                                                after the intake gate; --preview only reports what would happen
 //   npm run pipeline -- status                                   show what the data holds now, every source
 //   npm run pipeline -- map x28 [--no-ai] [--refresh] [--model M] map x28 tags to concepts (step 5), then re-project
 //   npm run pipeline -- coverage                                 show how far the tag map covers the loaded tags
@@ -18,7 +20,7 @@
 
 import { closeDatabase, database, refreshStatistics } from '../lib/data/db';
 
-const usage = 'Usage: npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD] | status | map x28 [--no-ai] [--refresh] [--model M]'
+const usage = 'Usage: npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | status | map x28 [--no-ai] [--refresh] [--model M]'
   + ' | coverage | review x28 <file> [--min-jobs N]'
   + ' | enrich [--model M] [--limit N] [--force] [--no-apply] [--concurrency N] | models';
 
@@ -45,13 +47,21 @@ async function main() {
   const noApply = flag('--no-apply');
   const noAi = flag('--no-ai');
   const refresh = flag('--refresh');
+  const preview = flag('--preview');
   const [command, source, file] = args;
   if (command === 'ingest' && source === 'x28' && file) {
     const { readX28File } = await import('../lib/sources/x28/adapter');
-    const { ingestX28 } = await import('../lib/pipeline/load');
+    const { ingestX28, previewX28 } = await import('../lib/pipeline/load');
     const records = await readX28File(file);
     const db = await database();
     const started = Date.now();
+    if (preview) {
+      const { report, warnings } = await previewX28(db, records, { input: file, asOf });
+      console.log(JSON.stringify(report, null, 2));
+      for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
+      console.log(`Preview only: nothing was written (${((Date.now() - started) / 1000).toFixed(1)} s).`);
+      return;
+    }
     const { report, warnings } = await ingestX28(db, records, { input: file, asOf });
     await refreshStatistics(db);
     console.log(JSON.stringify(report, null, 2));

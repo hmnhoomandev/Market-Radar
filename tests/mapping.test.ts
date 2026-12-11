@@ -180,7 +180,7 @@ test('a mapping run: reviewed rows, lexical matches, AI choices, projection, iss
     posting('2001', 'Junior Software Engineer', [['JOB', '11001045', 'Software-Entwickler'], ['SKILL', '25219344', 'Java programmieren'], ['SKILL', '213', 'Teamfähigkeit'], onCall]),
     // A context word of the title is a JOB tag too; the IT occupation decides.
     posting('2002', 'ICT System Engineer Healthcare', [['JOB', '11000550', 'Pflegefachmann'], ['JOB', '11000811', 'Systemingenieur'], onCall]),
-    posting('2003', 'Automechaniker', [['JOB', '11001725', 'Automechaniker'], ['SKILL', '167', 'Selbstverwirklichung'], onCall]),
+    posting('2003', 'Fachperson Fahrzeugtechnik', [['JOB', '11001725', 'Automechaniker'], ['SKILL', '167', 'Selbstverwirklichung'], onCall]),
   ], { input: 'synthetic.json' });
 
   await mkdir(configDirectory);

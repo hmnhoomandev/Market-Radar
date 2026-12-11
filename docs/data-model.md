@@ -178,6 +178,15 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 - `source`, `external_id`, `payload_hash` (SHA-256 of the canonical JSON): PK;
 - `run_id`, `payload` jsonb, `fetched_at`.
 - This is the only place the original text lives.
+- Every valid record is kept, also those the intake gate turns away, so that a rejection can be judged again.
+
+**`radar_job_links`** (migration 008): the short records of the intake gate, for records that are not stored as a job of their own.
+- `source`, `external_id`: PK;
+- `outcome`: `linked` (the same job came from another source; `job_id` is the job we have), `not_it` (the title says it is not IT; `reason` names the term) or `to_check` (stored as the job `job_id` but possibly the same as `twin_id`);
+- `reason`: the rule that decided (`url`, `title`, `text`, `title: <term>`, or the sentence for a `to_check` row);
+- `url`, `title`, `company_name`, `created_at`, `first_seen`, `last_seen`, `run_id`;
+- `resolution` (`same` or `different`): what a person decided for a `to_check` row.
+- A record that is `seen` again moves `last_seen` only. The ladder and the title rules are in docs/data-pipeline-plan.md §4 and §6; `config/it-titles.csv` holds the title terms (kind `it` or `non_it`, match `word` or `stem`).
 
 ### Star schema
 
