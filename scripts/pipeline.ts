@@ -2,6 +2,10 @@
 //   npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD] [--preview]
 //                                                                load an x28 export into the raw layer and the star,
 //                                                                after the intake gate; --preview only reports what would happen
+//   npm run pipeline -- ingest csv <file> --source <name> [--name "Label"] [--it-only] [--map field=Column]... [--delimiter ;]
+//                                                                [--as-of YYYY-MM-DD] [--preview]
+//                                                                load a CSV file of another provider. The columns are matched
+//                                                                by name the first time (--map overrides) and saved for the source
 //   npm run pipeline -- status                                   show what the data holds now, every source
 //   npm run pipeline -- map x28 [--no-ai] [--refresh] [--model M] map x28 tags to concepts (step 5), then re-project
 //   npm run pipeline -- coverage                                 show how far the tag map covers the loaded tags
@@ -23,7 +27,7 @@
 
 import { closeDatabase, database, refreshStatistics } from '../lib/data/db';
 
-const usage = 'Usage: npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | status | map x28 [--no-ai] [--refresh] [--model M]'
+const usage = 'Usage: npm run pipeline -- ingest csv <file> --source <name> [--name L] [--it-only] [--map field=Column] [--delimiter ;] [--preview] | ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | status | map x28 [--no-ai] [--refresh] [--model M]'
   + ' | coverage | review x28 <file> [--min-jobs N]'
   + ' | enrich [--model M] [--limit N] [--force] [--no-apply] [--concurrency N] [--estimate] [--yes] | models';
 
@@ -51,10 +55,42 @@ async function main() {
   const noAi = flag('--no-ai');
   const refresh = flag('--refresh');
   const preview = flag('--preview');
+  const itOnly = flag('--it-only');
+  const sourceName = option('--source');
+  const label = option('--name');
+  const delimiter = option('--delimiter');
+  const maps: string[] = [];
+  for (let index = args.indexOf('--map'); index >= 0; index = args.indexOf('--map')) maps.push(...args.splice(index, 2).slice(1));
   const estimateOnly = flag('--estimate');
   const yes = flag('--yes');
   const [command, source, file] = args;
-  if (command === 'ingest' && source === 'x28' && file) {
+  if (command === 'ingest' && source === 'csv' && file) {
+    const { readFile } = await import('node:fs/promises');
+    const { basename } = await import('node:path');
+    const { adaptPlan, planCsv } = await import('../lib/pipeline/csv-ingest');
+    const { ingestJobs, previewJobs } = await import('../lib/pipeline/load-generic');
+    if (!sourceName) throw new Error('--source <name> says which source the file belongs to.');
+    const db = await database();
+    const given = maps.length ? Object.fromEntries(maps.map(item => { const [field, ...column] = item.split('='); return [field, column.join('=')]; })) : undefined;
+    const plan = await planCsv(db, await readFile(file, 'utf8'), { source: sourceName, mapping: given, delimiter });
+    console.log(`Columns (${plan.from}): ${Object.entries(plan.mapping).map(([field, column]) => `${field} <- ${column}`).join(', ') || 'none matched'}`);
+    if (plan.missing.length) throw new Error(`No column for: ${plan.missing.join(', ')}. Give one with --map field=Column.`);
+    const adapted = await adaptPlan(db, plan, sourceName);
+    const options = { input: basename(file), asOf, profile: { name: label ?? sourceName, kind: 'file' as const, itOnly, delimiter: plan.table.delimiter, mapping: plan.mapping as Record<string, string> } };
+    const started = Date.now();
+    if (preview) {
+      const { report, warnings } = await previewJobs(db, sourceName, adapted, options);
+      console.log(JSON.stringify(report, null, 2));
+      for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
+      console.log(`Preview only: nothing was written (${((Date.now() - started) / 1000).toFixed(1)} s).`);
+      return;
+    }
+    const { report, warnings } = await ingestJobs(db, sourceName, adapted, options);
+    await refreshStatistics(db);
+    console.log(JSON.stringify(report, null, 2));
+    for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
+    console.log(`${sourceName} load finished in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
+  } else if (command === 'ingest' && source === 'x28' && file) {
     const { readX28File } = await import('../lib/sources/x28/adapter');
     const { ingestX28, previewX28 } = await import('../lib/pipeline/load');
     const records = await readX28File(file);

@@ -26,6 +26,8 @@ export type JobInput = {
   fields: Partial<Record<ResolvedField, FieldValues>>;
   /** Occupations of the job's mapped JOB tags, in the source order. */
   candidates: OccupationCandidate[];
+  /** False for a source that is not IT-only: with no value at all the job does not count as IT until the AI has read it. Default true. */
+  itByDefault?: boolean;
 };
 export type FieldResult = { resolved_value: unknown; resolved_origin: ResolvedOrigin; status: FieldStatus };
 export type IssueDraft = { kind: 'conflict' | 'consistency'; field: ResolvedField; detail: Record<string, unknown> };
@@ -66,12 +68,12 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
   }
 
   // IT or not: agreement, else the single value; on a conflict the AI wins (the spot check found it more
-  // accurate, data-model §8); nothing at all → IT, because the x28 sample is tagged as IT.
+  // accurate, data-model §8); nothing at all → IT for a source that holds IT only (x28), otherwise not IT until the AI reads it.
   {
     const { source_value: src, ai_value: ai, manual_value: manual } = get('is_it');
     const [value, origin]: [unknown, ResolvedOrigin] = present(manual) ? [manual, 'manual']
       : present(src) && present(ai) && src !== ai ? [ai, 'ai']
-        : present(src) ? [src, 'source'] : present(ai) ? [ai, 'ai'] : [true, 'rule'];
+        : present(src) ? [src, 'source'] : present(ai) ? [ai, 'ai'] : [job.itByDefault ?? true, 'rule'];
     fields.is_it = result(value, origin, compare(src, ai, value));
   }
   const isIt = fields.is_it.resolved_value !== false;
@@ -191,8 +193,10 @@ export async function readFamilies(db: Connection) {
 /** Resolves the given jobs and writes the results. Returns the number of open issues it left for them. */
 export async function applyResolution(db: Connection, jobIds: string[], config: ResolveConfig) {
   if (!jobIds.length) return { jobs: 0, issues: 0 };
-  const jobs = (await db.query<{ id: string; title: string; text_clean: string | null }>(
-    'SELECT id, title, text_clean FROM radar_jobs WHERE id = ANY($1::text[])', [jobIds])).rows;
+  // A source without a profile (x28, the demo data, tests) is IT-only, as before.
+  const jobs = (await db.query<{ id: string; title: string; text_clean: string | null; it_only: boolean }>(
+    `SELECT j.id, j.title, j.text_clean, coalesce(p.it_only, true) AS it_only FROM radar_jobs j
+     LEFT JOIN radar_source_profiles p ON p.source = j.source WHERE j.id = ANY($1::text[])`, [jobIds])).rows;
   const fieldRows = (await db.query<FieldValues & { job_id: string; field: ResolvedField }>(
     'SELECT job_id, field, source_value, ai_value, manual_value FROM radar_job_fields WHERE job_id = ANY($1::text[])', [jobIds])).rows;
   const candidateRows = (await db.query<OccupationCandidate & { job_id: string }>(
@@ -205,7 +209,7 @@ export async function applyResolution(db: Connection, jobIds: string[], config: 
      WHERE t.tag_type = 'JOB' AND t.job_id = ANY($1::text[])
      ORDER BY t.job_id, c.is_it DESC, t.position`, [jobIds])).rows;
 
-  const inputs = new Map<string, JobInput>(jobs.map(job => [job.id, { id: job.id, title: job.title, text: job.text_clean, fields: {}, candidates: [] }]));
+  const inputs = new Map<string, JobInput>(jobs.map(job => [job.id, { id: job.id, title: job.title, text: job.text_clean, fields: {}, candidates: [], itByDefault: job.it_only }]));
   for (const row of fieldRows) inputs.get(row.job_id)!.fields[row.field] = row;
   for (const row of candidateRows) inputs.get(row.job_id)!.candidates.push({ occupation_id: row.occupation_id, family_id: row.family_id });
 

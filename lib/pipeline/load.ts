@@ -34,7 +34,7 @@ export function canonicalJson(value: unknown): string {
   }
   return JSON.stringify(value) ?? 'null';
 }
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
 /** One row per tag type and id: the first occurrence, except that a language keeps its highest level. */
 export function distinctTags(tags: X28Tag[]) {

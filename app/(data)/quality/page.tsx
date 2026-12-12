@@ -17,6 +17,9 @@ import { jobPath } from '../../../lib/metrics/jobs';
 import { postingGaps, type PostingGaps } from '../../../lib/metrics/insights';
 import { syncReferenceData } from './actions';
 import { SourcesSection } from './sources';
+import { AddData, ReviewUpload } from './upload';
+import { readUpload } from '../../../lib/pipeline/uploads';
+import { reviewUpload } from '../../../lib/pipeline/csv-ingest';
 import { sourcesOverview } from '../../../lib/pipeline/sources';
 
 const when = (value: Date | string | null) => value
@@ -47,8 +50,9 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   const role = staff?.role;
   const error = one(query, 'error');
   const done = one(query, 'done');
+  const uploadId = one(query, 'upload');
   const data = role && databaseEnabled()
-    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), sources: await sourcesOverview(db), tags: await tagCoverage(db), enrichment: await enrichmentStatus(db), evaluation: await evaluateSpotChecks(db), issues: await openIssues(db), gaps: await postingGaps(db) }))
+    ? await database().then(async db => ({ status: await taxonomyStatus(db), runs: await recentRuns(db, 15), jobs: await jobSummary(db), sources: await sourcesOverview(db), tags: await tagCoverage(db), enrichment: await enrichmentStatus(db), evaluation: await evaluateSpotChecks(db), issues: await openIssues(db), gaps: await postingGaps(db), upload: role === 'editor' && uploadId ? await readUpload(db, uploadId) : null }))
     : null;
   const counts = data?.status.counts;
   const esco = data?.status.versions.find(version => version.source === 'esco');
@@ -58,11 +62,15 @@ export default async function Quality({ searchParams }: { searchParams: Promise<
   return <><PageHead title="Data sources & quality" info="What came in, from which source and period, how much of it was new, and how far to trust it. This page is about the data, not the market; shares from a test sample describe the sample, not the Swiss market.">
     {role && <Link className="button" href="/review">Check postings</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
+    {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source')}. The AI reads them in the next run.</p>}
     {done === 'catalogues' && <p className="notice" role="status" data-tone="ok">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status" data-tone="ok">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
     {role && !data && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
     {data && counts && <>
       <SourcesSection overview={data.sources} />
+      {role === 'editor' && (data.upload
+        ? <ReviewUpload upload={data.upload} review={await reviewUpload(await database(), data.upload)} />
+        : <AddData known={data.sources.sources.map(row => ({ source: row.source, name: row.name }))} />)}
       <h2 className={s.sections}>Quality</h2>
       {data.jobs.jobs > 0 ? <Summary {...data} /> : <Panel title="No postings yet">
         <p className="empty">Load the x28 sample first: <code>npm run pipeline -- ingest x28 vendor-data/x28/&lt;file&gt;.json</code>, with the web server stopped.</p></Panel>}
