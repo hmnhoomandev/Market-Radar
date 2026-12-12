@@ -6,6 +6,15 @@
 //                                                                [--as-of YYYY-MM-DD] [--preview]
 //                                                                load a CSV file of another provider. The columns are matched
 //                                                                by name the first time (--map overrides) and saved for the source
+//   npm run pipeline -- fetch techmap --since YYYY-MM-DD [--pages N] [--quota N] [--title T] [--out file]
+//                                                                ask TechMap (RapidAPI, key RAPIDAPI_KEY in .env.local) for the
+//                                                                postings of Switzerland created from that day, 10 to a page,
+//                                                                and save the answers to a file (default vendor-data/techmap/).
+//                                                                Every request is counted for the month and stops at the quota
+//                                                                (default 100 = the free plan); --pages is 5 by default
+//   npm run pipeline -- ingest techmap <file> [--as-of YYYY-MM-DD] [--preview]
+//                                                                load such a file through the gate; asks nothing of the API
+//   npm run pipeline -- quota techmap                            how many requests this month has used
 //   npm run pipeline -- status                                   show what the data holds now, every source
 //   npm run pipeline -- map x28 [--no-ai] [--refresh] [--model M] map x28 tags to concepts (step 5), then re-project
 //   npm run pipeline -- coverage                                 show how far the tag map covers the loaded tags
@@ -27,7 +36,7 @@
 
 import { closeDatabase, database, refreshStatistics } from '../lib/data/db';
 
-const usage = 'Usage: npm run pipeline -- ingest csv <file> --source <name> [--name L] [--it-only] [--map field=Column] [--delimiter ;] [--preview] | ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | status | map x28 [--no-ai] [--refresh] [--model M]'
+const usage = 'Usage: npm run pipeline -- ingest csv <file> --source <name> [--name L] [--it-only] [--map field=Column] [--delimiter ;] [--preview] | ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | fetch techmap --since YYYY-MM-DD [--pages N] [--quota N] [--title T] [--out file] | ingest techmap <file> [--as-of YYYY-MM-DD] [--preview] | quota techmap | status | map x28 [--no-ai] [--refresh] [--model M]'
   + ' | coverage | review x28 <file> [--min-jobs N]'
   + ' | enrich [--model M] [--limit N] [--force] [--no-apply] [--concurrency N] [--estimate] [--yes] | models';
 
@@ -59,6 +68,11 @@ async function main() {
   const sourceName = option('--source');
   const label = option('--name');
   const delimiter = option('--delimiter');
+  const since = option('--since');
+  const pages = option('--pages');
+  const quotaOption = option('--quota');
+  const title = option('--title');
+  const out = option('--out');
   const maps: string[] = [];
   for (let index = args.indexOf('--map'); index >= 0; index = args.indexOf('--map')) maps.push(...args.splice(index, 2).slice(1));
   const estimateOnly = flag('--estimate');
@@ -90,6 +104,51 @@ async function main() {
     console.log(JSON.stringify(report, null, 2));
     for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
     console.log(`${sourceName} load finished in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
+  } else if (command === 'quota' && source === 'techmap' && !file) {
+    const { TECHMAP_MONTHLY_REQUESTS, TECHMAP_SOURCE, requestsUsed, usageMonth } = await import('../lib/sources/techmap/client');
+    const used = await requestsUsed(await database(), TECHMAP_SOURCE);
+    console.log(`TechMap, ${usageMonth()} (UTC): ${used} requests used of ${quotaOption ?? TECHMAP_MONTHLY_REQUESTS}.`);
+  } else if (command === 'fetch' && source === 'techmap' && !file) {
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    const { dirname } = await import('node:path');
+    const { fetchTechmap } = await import('../lib/sources/techmap/client');
+    if (!since) throw new Error('--since YYYY-MM-DD says from which day to ask.');
+    const key = process.env.RAPIDAPI_KEY;
+    console.log(`RAPIDAPI_KEY set: ${Boolean(key)}`);
+    if (!key) throw new Error('RAPIDAPI_KEY is not set in .env.local.');
+    const db = await database();
+    const result = await fetchTechmap(db, { key, since, maxPages: Number(pages ?? 5), quota: quotaOption === undefined ? undefined : Number(quotaOption), title });
+    console.log(`Requests sent: ${result.requests}; this month ${result.used} of ${result.quota}; postings received: ${result.postings.length}; stopped: ${result.stopped}.`);
+    if (result.postings.length) {
+      const target = out ?? `vendor-data/techmap/${new Date().toISOString().slice(0, 10)}-since-${since}.json`;
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, JSON.stringify(result.postings), 'utf8');
+      console.log(`Saved to ${target}. Load it with: ingest techmap ${target}`);
+    }
+    if (result.error) throw new Error(result.error);
+  } else if (command === 'ingest' && source === 'techmap' && file) {
+    const { readFile } = await import('node:fs/promises');
+    const { basename } = await import('node:path');
+    const { adaptTechmap } = await import('../lib/sources/techmap/adapter');
+    const { readPlaceLookup } = await import('../lib/sources/csv/lookup');
+    const { ingestJobs, previewJobs } = await import('../lib/pipeline/load-generic');
+    const { TECHMAP_SOURCE } = await import('../lib/sources/techmap/client');
+    const db = await database();
+    const adapted = adaptTechmap(JSON.parse(await readFile(file, 'utf8')), { source: TECHMAP_SOURCE, lookup: await readPlaceLookup(db) });
+    const options = { input: basename(file), asOf, profile: { name: 'TechMap', kind: 'api' as const, itOnly: false } };
+    const started = Date.now();
+    if (preview) {
+      const { report, warnings } = await previewJobs(db, TECHMAP_SOURCE, adapted, options);
+      console.log(JSON.stringify(report, null, 2));
+      for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
+      console.log(`Preview only: nothing was written (${((Date.now() - started) / 1000).toFixed(1)} s).`);
+      return;
+    }
+    const { report, warnings } = await ingestJobs(db, TECHMAP_SOURCE, adapted, options);
+    await refreshStatistics(db);
+    console.log(JSON.stringify(report, null, 2));
+    for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
+    console.log(`TechMap load finished in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
   } else if (command === 'ingest' && source === 'x28' && file) {
     const { readX28File } = await import('../lib/sources/x28/adapter');
     const { ingestX28, previewX28 } = await import('../lib/pipeline/load');

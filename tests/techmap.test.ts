@@ -1,0 +1,133 @@
+// The TechMap connector (data pipeline step 9): the reader of schema.org JobPosting objects, and the client with its
+// monthly request counter, against a fake API that never leaves the machine. Synthetic postings only (plan D12).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { closeDatabase, database } from '../lib/data/db';
+import { ingestJobs, previewJobs } from '../lib/pipeline/load-generic';
+import { placeLookup } from '../lib/sources/csv/adapter';
+import { adaptTechmap, techmapPostings } from '../lib/sources/techmap/adapter';
+import { fetchTechmap, requestsUsed, reserveRequest, usageMonth, type FetchLike } from '../lib/sources/techmap/client';
+import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
+
+const lookup = placeLookup([{ code: 'ZH', labels: ['Zürich', 'Zurich'] }, { code: 'BE', labels: ['Bern'] }, { code: 'GE', labels: ['Genève', 'Geneva'] }], []);
+const words = (seed: string) => Array.from({ length: 60 }, (_, index) => `${seed}${index}`).join(' ');
+
+const posting = (n: number, extra: Record<string, unknown> = {}) => ({
+  identifier: { '@type': 'PropertyValue', value: `tm-${n}` },
+  url: `https://tm.example.test/jobs/${n}`,
+  title: `Software Engineer ${n}`,
+  description: `<p>${words(`stelle${n}x`)}</p><ul><li>Python</li></ul>`,
+  datePosted: '2026-11-20T08:00:00Z',
+  validThrough: '2026-12-31',
+  hiringOrganization: { '@type': 'Organization', name: 'Fiktiv Systems AG' },
+  jobLocation: { '@type': 'Place', address: { addressLocality: 'Winterthur', addressRegion: 'Zürich', addressCountry: 'CH' } },
+  ...extra,
+});
+
+test('a JobPosting becomes the neutral shape; what cannot be read is listed', () => {
+  const body = { data: [
+    posting(1, { careerLevel: 'Junior', workHours: '80-100%', inLanguage: 'DE' }),
+    posting(2, { jobLocation: [{ address: { addressLocality: 'Bern' } }, { address: { addressRegion: 'Genève' } }], identifier: undefined }),
+    posting(3, { hiringOrganization: undefined }),
+    posting(4, { datePosted: 'gestern' }),
+    posting(5, { jobLocation: { address: { addressLocality: 'Nirgendwo' } }, description: undefined }),
+    'kein Objekt',
+  ] };
+  const adapted = adaptTechmap(body, { source: 'techmap', lookup });
+  assert.equal(adapted.records, 6);
+  assert.deepEqual(adapted.invalid, ['record 3: no company', 'record 4: no valid datePosted', 'record 6: not an object']);
+  const [one, two, five] = adapted.jobs.map(item => item.job);
+  assert.deepEqual([one.id, one.level, one.cantons, one.workloadMin, one.workloadMax, one.language, one.closedAt], ['techmap:tm-1', 'junior', ['ZH'], 80, 100, 'de', '2026-12-31T12:00:00.000Z']);
+  assert.match(one.text, /^stelle1x0 stelle1x1/);
+  assert.match(one.text, /- Python/, 'the HTML is turned into plain text');
+  assert.equal(one.company.id, 'techmap:fiktiv-systems-ag');
+  assert.match(two.externalId, /^[0-9a-f]{16}$/, 'no identifier: a stable id from the address');
+  assert.deepEqual(two.cantons, ['BE', 'GE'], 'one canton for each location');
+  assert.deepEqual([five.cantons, five.text], [[], '']);
+  assert.ok(adapted.warnings.some(warning => /Nirgendwo/.test(warning)));
+  assert.deepEqual(adaptTechmap([posting(7)], { source: 'techmap', lookup }).jobs.map(item => item.job.id), ['techmap:tm-7'], 'a plain array works too');
+  assert.throws(() => techmapPostings({ message: 'You are not subscribed to this API.' }), /no list of postings/);
+});
+
+/** A fake API: `pages` answers of the given sizes, in order; the requests it saw are kept. */
+function fakeApi(sizes: number[], status = 200) {
+  const seen: { url: string; headers: Record<string, string> }[] = [];
+  const fetchImpl: FetchLike = async (url, init) => {
+    seen.push({ url, headers: init.headers });
+    const size = sizes[seen.length - 1] ?? 0;
+    return { ok: status === 200, status, json: async () => ({ data: Array.from({ length: size }, (_, index) => posting(seen.length * 100 + index)) }) };
+  };
+  return { fetchImpl, seen };
+}
+
+test('the client counts every request, pages until the last page, and stops at the quota', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-techmap-'));
+  context.after(async () => {
+    await closeDatabase();
+    await rm(directory, { recursive: true, force: true });
+  });
+  process.env.LOCAL_DATABASE = '1';
+  process.env.LOCAL_DATABASE_DIR = directory;
+  const db = await database();
+  await loadCatalogues(db, await readCatalogues());
+  const now = new Date('2026-12-05T10:00:00Z');
+  const month = usageMonth(now);
+  assert.equal(month, '2026-12');
+
+  // The last page is a short one.
+  const first = fakeApi([10, 10, 4, 10]);
+  const result = await fetchTechmap(db, { key: 'fake-key', since: '2026-11-01', maxPages: 10, fetchImpl: first.fetchImpl, now });
+  assert.deepEqual([result.requests, result.postings.length, result.stopped, result.used, result.quota, result.error], [3, 24, 'end', 3, 100, null]);
+  assert.equal(first.seen.length, 3);
+  const url = new URL(first.seen[0].url);
+  assert.deepEqual([url.host, url.pathname, url.searchParams.get('countryCode'), url.searchParams.get('dateCreated'), url.searchParams.get('page')],
+    ['daily-international-job-postings.p.rapidapi.com', '/api/v2/jobs/search', 'ch', '2026-11-01', '1']);
+  assert.deepEqual(first.seen.map(item => new URL(item.url).searchParams.get('page')), ['1', '2', '3']);
+  assert.equal(first.seen[0].headers['X-RapidAPI-Key'], 'fake-key');
+  assert.equal(JSON.stringify(result).includes('fake-key'), false, 'the key is not in the result');
+
+  // The page limit of one call.
+  const limited = await fetchTechmap(db, { key: 'fake-key', since: '2026-11-01', maxPages: 2, title: 'developer', fetchImpl: fakeApi([10, 10, 10]).fetchImpl, now });
+  assert.deepEqual([limited.requests, limited.stopped, limited.used], [2, 'pages', 5]);
+
+  // The quota: the request over it is never sent.
+  const capped = fakeApi([10, 10, 10, 10]);
+  const spent = await fetchTechmap(db, { key: 'fake-key', since: '2026-11-01', maxPages: 10, quota: 7, fetchImpl: capped.fetchImpl, now });
+  assert.deepEqual([spent.requests, spent.postings.length, spent.stopped, spent.used], [2, 20, 'quota', 7]);
+  assert.equal(capped.seen.length, 2);
+  const none = fakeApi([10]);
+  assert.equal((await fetchTechmap(db, { key: 'fake-key', since: '2026-11-01', maxPages: 3, quota: 7, fetchImpl: none.fetchImpl, now })).stopped, 'quota');
+  assert.equal(none.seen.length, 0, 'nothing is sent when the quota is spent');
+
+  // Another month starts at zero; a quota of zero allows nothing.
+  assert.equal(await requestsUsed(db, 'techmap', '2027-01'), 0);
+  assert.equal(await reserveRequest(db, 'techmap', 5, '2027-01'), 1);
+  assert.equal(await reserveRequest(db, 'techmap', 0, '2027-01'), null);
+
+  // An error answer keeps the pages before it and the count; a refused key says so without the key.
+  const refused = await fetchTechmap(db, { key: 'fake-key', since: '2026-11-01', maxPages: 3, fetchImpl: fakeApi([10], 403).fetchImpl, now: new Date('2027-02-01T00:00:00Z') });
+  assert.deepEqual([refused.stopped, refused.requests, refused.used, refused.postings.length], ['error', 1, 1, 0]);
+  assert.match(refused.error!, /refused the key \(HTTP 403\)/);
+  assert.equal(refused.error!.includes('fake-key'), false);
+  const broken = await fetchTechmap(db, { key: 'fake-key', since: '2026-11-01', maxPages: 3, fetchImpl: async () => { throw new Error('socket hang up, key fake-key'); }, now: new Date('2027-03-01T00:00:00Z') });
+  assert.deepEqual([broken.stopped, broken.error, broken.used], ['error', 'TechMap could not be reached.', 1], 'a request that fails still counts');
+  await assert.rejects(fetchTechmap(db, { key: '', since: '2026-11-01', maxPages: 1 }), /No RapidAPI key/);
+  await assert.rejects(fetchTechmap(db, { key: 'k', since: '2026-13-01', maxPages: 1 }), /Invalid date/);
+  await assert.rejects(fetchTechmap(db, { key: 'k', since: '2026-11-01', maxPages: 0 }), /--pages/);
+
+  // The answers go through the same gate as every other source; the second load finds them all known.
+  const adapted = adaptTechmap(result.postings, { source: 'techmap', lookup });
+  const options = { input: 'techmap.json', asOf: '2026-12-05', profile: { name: 'TechMap', kind: 'api' as const, itOnly: false } };
+  const preview = await previewJobs(db, 'techmap', adapted, options);
+  assert.equal(preview.report.new, 24);
+  const loaded = await ingestJobs(db, 'techmap', adapted, options);
+  assert.deepEqual(loaded.report.jobs, { loaded: 24, new: 24, updated: 0, skipped_older: 0 });
+  const again = await ingestJobs(db, 'techmap', adapted, options);
+  assert.deepEqual([again.report.intake.known, again.report.intake.new], [24, 0]);
+  const profile = (await db.query<{ kind: string; name: string; it_only: boolean }>("SELECT kind, name, it_only FROM radar_source_profiles WHERE source = 'techmap'")).rows[0];
+  assert.deepEqual(profile, { kind: 'api', name: 'TechMap', it_only: false });
+});

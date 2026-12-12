@@ -384,6 +384,8 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 
 **`radar_uploads`** (migration 010): a file sent from the sources page that waits for the editor's confirmation (`source`, `name`, `it_only`, `file_name`, `content`, `delimiter`, `mapping`). It is deleted after Load or Cancel, and by the next upload once it is a day old. Editors only.
 
+**`radar_api_usage`** (migration 011): the requests an API source has used in a calendar month (UTC): `source`, `month` (`YYYY-MM`), `requests`. A connector counts a request before it sends it and stops when the month's quota is spent, so a failed request counts too and the count never falls behind what the provider bills. Today only TechMap uses it.
+
 ### Star schema
 
 **`radar_companies`**
