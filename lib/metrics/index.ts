@@ -328,12 +328,18 @@ export function zScore(k0: number, n0: number, k1: number, n1: number) {
  * M9. Role families and hard skills (skill level) whose share changed between P0 and P1, the last N complete
  * months; shown only with enough jobs and a significant change.
  */
+/** The two periods M9 compares: the last `months` complete months (p1) and as many before (p0). */
+export function trendPeriods(asOf: string | null, months: number) {
+  const asOfMonth = (asOf ?? '1970-01-01').slice(0, 7);
+  return {
+    p0: { from: addMonths(asOfMonth, -2 * months), to: addMonths(asOfMonth, -months - 1) },
+    p1: { from: addMonths(asOfMonth, -months), to: addMonths(asOfMonth, -1) },
+  };
+}
+
 export async function trendsMetric(db: Connection, filter: Filter): Promise<MetricResult<TrendsData>> {
   const source = await metricSource(db);
-  const months = filter.trendMonths;
-  const asOfMonth = (source.asOf ?? '1970-01-01').slice(0, 7);
-  const p1 = { from: addMonths(asOfMonth, -months), to: addMonths(asOfMonth, -1) };
-  const p0 = { from: addMonths(asOfMonth, -2 * months), to: addMonths(asOfMonth, -months - 1) };
+  const { p0, p1 } = trendPeriods(source.asOf, filter.trendMonths);
   const periodSql = (params: Params) => `p AS (SELECT j.*, CASE
       WHEN ${monthSql('j')} BETWEEN ${params.add(p0.from)} AND ${params.add(p0.to)} THEN 0
       WHEN ${monthSql('j')} BETWEEN ${params.add(p1.from)} AND ${params.add(p1.to)} THEN 1 END AS period FROM j)`;

@@ -112,8 +112,28 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
   width: min(var(--content), calc(100% - 64px)); margin: 0 auto; border-top: 1px solid var(--line);
   display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--faint); padding: 14px 0 22px; font-size: 12px;
 }
-/* Room below the footer, so the AI Radar button never hides its end. */
+/* The AI Radar button (docs/radar-plan.md E1), and room below the footer so it never hides its end. */
+.radar-launcher {
+  position: fixed; right: 24px; bottom: 24px; z-index: 30; gap: 8px; padding: 10px 17px 10px 14px; border-radius: 999px;
+  font-size: 13.5px; box-shadow: var(--shadow-lg); color: #fff;
+}
+.radar-launcher:hover { color: #fff; }
 .app:has(> [data-radar-launcher]) .site-footer { padding-bottom: 76px; }
+/* The AI Radar page uses the window's width for the chat and its stage. */
+.content > main.radar-page { width: min(1500px, calc(100% - 48px)); padding-bottom: 18px; }
+
+/* A page in AI Radar's Tour frame (?embed=1, docs/radar-plan.md E11): the page alone, without its head. */
+.app.embed { display: block; min-height: 0; }
+.app.embed .content > main { width: calc(100% - 28px); margin: 0 auto; padding-top: 14px; }
+.app.embed .page-head { display: none; }
+/* What the Tour points at: the panel in a spotlight, and the rows it names lit. */
+[data-radar-spot] {
+  position: relative; z-index: 6; scroll-margin: 24px;
+  box-shadow: 0 0 0 3px var(--accent-line), 0 0 0 100vmax rgba(15, 23, 42, .22) !important; transition: box-shadow .35s ease;
+}
+[data-radar-lit] { background: color-mix(in srgb, var(--accent) 14%, transparent) !important; outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 6px; scroll-margin: 60px; }
+svg [data-radar-lit] { outline: none; background: none !important; }
+svg [data-radar-lit] path { fill: var(--accent-deep) !important; stroke: #111827; stroke-width: 2.5; filter: drop-shadow(0 0 5px rgba(17, 24, 39, .5)); }
 
 .sidebar {
   position: sticky; top: 0; height: 100vh; background: var(--card); border-right: 1px solid var(--line);
@@ -337,6 +357,8 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .bar-head > :first-child, .bar-head > :nth-child(5), .bar-row > :nth-child(5) { display: none; }
   .bar-row { padding: 6px 8px; }
   .bar-label { grid-column: 1 / -1; white-space: normal; }
+  .radar-launcher { right: 14px; bottom: 14px; }
+  .content > main.radar-page { width: calc(100% - 20px); }
 }
 /* Printing (the brief for coaches, docs/insights-plan.md I12): only the page's content, on white, with the
    colours of bars kept. Anything marked data-print="hide" stays on screen only. */

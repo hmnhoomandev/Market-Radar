@@ -82,7 +82,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
     <div className={s.layout}>
       <Controls state={state} filter={filter} chips={chips} href={href} options={options} />
       <div className={s.results}>
-        <Panel className={s.result} title={title(state)} info={[explain(state, table, trend), ...howWeCount(state)]}
+        <Panel className={s.result} radar="result" title={title(state)} info={[explain(state, table, trend), ...howWeCount(state)]}
           tools={<>
             <Link className="button quiet" href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show jobs<Icon name="arrow" size={15} className="go" /></Link>
             <a className="button quiet" href={exportHref} download><Icon name="download" size={15} />CSV</a>
@@ -92,7 +92,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
           source={<SourceLine source={source} base={table?.total ?? trend?.totals.reduce((sum, n) => sum + n, 0)} extra={sourceExtra(state, table, trend)} />}>
           <Result state={state} filter={filter} table={table} trend={trend} href={href} />
         </Panel>
-        {state.view !== 'table' && hasData && <Panel title="Table" info={table ? 'Largest groups first. Every row opens its jobs.' : 'Jobs per month for each line.'}>
+        {state.view !== 'table' && hasData && <Panel title="Table" radar="table" info={table ? 'Largest groups first. Every row opens its jobs.' : 'Jobs per month for each line.'}>
           {table ? <GroupTable table={table} filter={filter} limit={25} sort={state.sort} /> : trend && <TrendTable trend={trend} />}
         </Panel>}
       </div>
