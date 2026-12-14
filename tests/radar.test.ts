@@ -2,6 +2,7 @@
 // filter checks, the figures and their links, the limits, and that no posting text or title reaches the model.
 // Generated postings only.
 
+import { phaseAfter, usualSeconds } from '../lib/radar/phases';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -470,4 +471,14 @@ test('Tour and Grains answer with a checked script: one retry, then plain text',
   assert.match(toolResults(early.model.requests[1])[1].error, /Call present alone/);
   assert.equal(early.done.script?.steps, 1);
   assert.ok(!early.events.some(event => event.type === 'followUps'), 'no follow-ups, no event');
+});
+
+test('the waiting card moves forward through its phases and knows the usual time', () => {
+  let phase = 0;
+  for (const event of ['status', 'figure', 'status'] as const) phase = phaseAfter(phase, event);
+  assert.equal(phase, 2, 'a later tool call does not take a phase back');
+  assert.equal(phaseAfter(0, 'status'), 1);
+  assert.equal(phaseAfter(0, 'delta'), 2);
+  assert.equal(usualSeconds([]), null);
+  assert.equal(usualSeconds([30, 10, 12]), 12);
 });

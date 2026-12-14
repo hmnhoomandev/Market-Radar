@@ -10,6 +10,7 @@
 // in memory only.
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { phaseAfter } from '../../lib/radar/phases';
 import { shownDraft, type ScriptStep } from '../../lib/radar/script';
 import { speechPlan } from '../../lib/radar/speech';
 import { estimatedTimes, frameAt, tourFrames, type TourFrame, type TourView } from '../../lib/radar/tour';
@@ -22,6 +23,7 @@ import { RichText } from './figures';
 import { pageGrains } from '../../lib/radar/grains';
 import { GrainStage } from './grain-stage';
 import { Stage } from './stage';
+import { rememberWait, RadarWait } from './wait';
 import { openMicrophone } from './_voice/microphone';
 import s from './radar.module.css';
 
@@ -38,6 +40,8 @@ type Settings = { mode: Mode; speak: boolean; highlight: boolean; voice: string 
 type Message = {
   id: number; role: 'user' | 'assistant'; text: string; draft: string; figures: Figure[]; status: string | null; error: boolean;
   voice: 'waiting' | 'ready' | 'none' | null; note: string | null; script: ScriptStep[] | null; frames: TourFrame[]; followUps: string[];
+  /** While waiting: the phase of the answer (lib/radar/phases.ts) and when it was asked. */
+  phase?: number; started?: number;
 };
 type Stored = { data: string; messages: Message[] };
 /** The audio of an answer and its word times; without audio (voice off or failed) the times are estimated (E8). */
@@ -306,7 +310,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     let frames: TourFrame[] = [];
     let written = '';
     const asked: Message = { ...blank, id: nextId.current++, role: 'user', text, figures: [], status: null };
-    const answer: Message = { ...blank, id: nextId.current++, role: 'assistant', text: '', figures: [], status: 'Reading the question…' };
+    const answer: Message = { ...blank, id: nextId.current++, role: 'assistant', text: '', figures: [], status: 'Reading the question…', phase: 0, started: Date.now() };
     setMessages(current => [...current, asked, answer]);
     setDraft('');
     setChartsOf(null);
@@ -335,6 +339,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
         buffer = done ? '' : lines.pop() ?? '';
         for (const line of lines.filter(Boolean)) {
           const event = JSON.parse(line) as RadarEvent;
+          update(answer.id, message => ({ ...message, phase: phaseAfter(message.phase ?? 0, event.type) }));
           if (event.type === 'status') update(answer.id, message => ({ ...message, status: event.text }));
           else if (event.type === 'delta') update(answer.id, message => ({ ...message, draft: message.draft + event.text, status: null }));
           else if (event.type === 'reset') update(answer.id, message => ({ ...message, draft: '' }));
@@ -343,6 +348,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
           else if (event.type === 'followUps') update(answer.id, message => ({ ...message, followUps: event.questions }));
           else if (event.type === 'answer') {
             answered = true;
+            rememberWait(Math.round((Date.now() - (answer.started ?? Date.now())) / 1000));
             // The Tour's frames: the stage shows the first page at once and follows the answer once it is spoken.
             written = event.text;
             frames = touring ? tourFrames(event.text, steps, got) : [];
@@ -532,7 +538,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
         {messages.map(message => message.role === 'user'
           ? <p key={message.id} className={s.question}>{message.text}</p>
           : <div key={message.id} className={s.answer} data-error={message.error || undefined}>
-            {message.status && <p className={s.status}><i aria-hidden="true" />{message.status}</p>}
+            {message.status && <RadarWait phase={message.phase ?? 0} detail={message.status} started={message.started ?? 0} onStop={stop} />}
             {(message.text || shownDraft(message.draft)) && <RichText text={message.text || shownDraft(message.draft)} mark={mark(message)} />}
             {message.voice === 'waiting' && <p className={s.status}><i aria-hidden="true" />Preparing the voice…</p>}
             {message.voice === 'ready' && <button type="button" className={s.listen} onClick={() => (playing === message.id ? stopVoice() : void play(message.id, message.frames))}
