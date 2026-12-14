@@ -13,7 +13,7 @@ import { jobSummary } from '../../../lib/pipeline/status';
 import { postingGaps } from '../../../lib/metrics/insights';
 import { attentionKinds, qualitySummary } from '../../../lib/pipeline/quality';
 import { QualityTab } from './quality-tab';
-import { SourcesSection } from './sources';
+import { LoadHistory, SourceCards } from './sources';
 import { AddData, ReviewUpload } from './upload';
 import { readUpload } from '../../../lib/pipeline/uploads';
 import { reviewUpload } from '../../../lib/pipeline/csv-ingest';
@@ -60,18 +60,20 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
       </nav>
       {tab === 'quality'
         ? <QualityTab db={db} summary={summary} list={list} editor={editor} synced={done === 'catalogues' || done === 'esco-started'} />
-        : <SourcesTab db={db} editor={editor} upload={one(query, 'upload')} />}
+        : <SourcesTab db={db} editor={editor} upload={one(query, 'upload')} add={one(query, 'add')} source={one(query, 'source')} />}
     </>}
   </>;
 }
 
-async function SourcesTab({ db, editor, upload: uploadId }: { db: Awaited<ReturnType<typeof database>>; editor: boolean; upload: string | undefined }) {
+async function SourcesTab({ db, editor, upload: uploadId, add, source }: {
+  db: Awaited<ReturnType<typeof database>>; editor: boolean; upload: string | undefined; add: string | undefined; source: string | undefined;
+}) {
   const overview = await sourcesOverview(db);
   const upload = editor && uploadId ? await readUpload(db, uploadId) : null;
   return <>
-    <SourcesSection overview={overview} />
-    {editor && (upload
-      ? <ReviewUpload upload={upload} review={await reviewUpload(db, upload)} />
-      : <AddData known={overview.sources.map(row => ({ source: row.source, name: row.name }))} />)}
+    <SourceCards sources={overview.sources} editor={editor} />
+    {editor && upload && <ReviewUpload upload={upload} review={await reviewUpload(db, upload)} />}
+    {editor && !upload && add === 'file' && <AddData key={source ?? ''} source={source} known={overview.sources.map(row => ({ source: row.source, name: row.name }))} />}
+    <LoadHistory loads={overview.loads} />
   </>;
 }

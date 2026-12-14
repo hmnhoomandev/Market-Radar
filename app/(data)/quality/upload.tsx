@@ -2,6 +2,7 @@
 // columns were matched, see what the load would do and what the AI step will cost, then confirm. Nothing is stored in the
 // job tables before the confirmation; the file waits in radar_uploads.
 
+import Link from 'next/link';
 import { Panel } from '../../components/panel';
 import { number } from '../../../lib/format';
 import { ASSUMED_COST_PER_TEXT } from '../../../lib/pipeline/enrich';
@@ -14,10 +15,11 @@ import s from './quality.module.css';
 const money = (value: number) => `$${value < 0.1 ? value.toFixed(3) : value.toFixed(2)}`;
 const fromLabel = { saved: 'The matching saved for this source.', guessed: 'Matched by the column names. Check it.', given: 'The matching you chose.' } as const;
 
-export function AddData({ known }: { known: { source: string; name: string }[] }) {
-  return <Panel title="Add data" info="Send a CSV file from a provider. You check the column matching and the preview before anything is stored. The matching is saved for the source, so its next file loads without questions.">
-    <form action={startUpload} className={s.upload} id="upload">
-      <label>Source <input name="source" required pattern="[a-z][a-z0-9_\-]{1,31}" placeholder="e.g. jobsch" list="known-sources" autoComplete="off" /></label>
+export function AddData({ known, source }: { known: { source: string; name: string }[]; source?: string }) {
+  const chosen = known.find(row => row.source === source);
+  return <Panel id="add" title={chosen ? `Upload a new ${chosen.name} file` : 'Upload a file'} tools={<Link href="/quality">Close</Link>} info="Send a CSV file from a provider. You check the column matching and the preview before anything is stored. The matching is saved for the source, so its next file loads without questions.">
+    <form action={startUpload} className={s.upload}>
+      <label>Source <input name="source" required pattern="[a-z][a-z0-9_\-]{1,31}" placeholder="e.g. jobsch" list="known-sources" autoComplete="off" defaultValue={chosen?.source} /></label>
       <datalist id="known-sources">{known.map(row => <option key={row.source} value={row.source}>{row.name}</option>)}</datalist>
       <label>Shown as <input name="name" placeholder="optional" maxLength={60} /></label>
       <label className={s.check}><input type="checkbox" name="it_only" /> Holds IT postings only</label>
@@ -35,7 +37,7 @@ export function ReviewUpload({ upload, review }: { upload: Upload; review: Revie
   const report = preview?.report;
   const fresh = report ? report.new + report.to_check : 0;
   return <Panel title={`Check ${upload.file_name}`} info="Nothing is stored yet. Change the matching or the options, press Update to see the result, and Load when it looks right.">
-    <form className={s.review} id="upload">
+    <form className={s.review} id="add">
       <input type="hidden" name="id" value={upload.id} />
       <input type="hidden" name="delimiter" value={plan.table.delimiter} />
       <p><b>{upload.source}</b> · {number(plan.table.rows.length)} rows · {fromLabel[plan.from]}</p>

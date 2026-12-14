@@ -1,7 +1,6 @@
-// What the data holds, per source (docs/data-pipeline-plan.md §11): how many jobs came in, from which period, how many
-// were new, known, linked to another source or left out as not IT, and what needs a person's look. It describes the data,
-// never the market, and shows nothing the pages for visitors do not already hold apart from the staff-only titles of
-// the short records.
+// What the data holds, per source (docs/data-pipeline-plan.md §11, docs/quality-page-plan.md): how many jobs came in and
+// from which period, and the history of the loads with what happened to their records. It describes the data, never the
+// market, and shows nothing the pages for visitors do not already hold apart from the staff-only titles left out.
 
 import type { Connection } from '../data/db';
 import type { Funnel } from './intake';
@@ -35,22 +34,20 @@ export type SourceRow = {
 
 export type LoadRow = {
   id: string; source: string; name: string; input: string | null; finished_at: string | null; started_at: string; status: string;
-  records: number | null; invalid: number | null; new_jobs: number | null; known: number | null; linked: number | null; not_it: number | null; to_check: number | null;
-};
-
-export type CheckItem = {
-  source: string; title: string; company: string | null; created_at: string | null; reason: string;
-  twin_source: string | null; twin_title: string | null; twin_created_at: string | null;
+  records: number | null; invalid: number | null; repeated: number | null; new_jobs: number | null; known: number | null; linked: number | null;
+  not_it: number | null; to_check: number | null;
+  warnings: string[];
+  /** The jobs that still carry this load (a later file with the same posting takes it over), and how many of them the AI has read. */
+  jobs: number;
+  read_by_ai: number;
+  /** Titles of the records this load turned away as not IT. */
+  not_it_titles: { title: string; reason: string }[];
 };
 
 export type SourcesOverview = {
   sources: SourceRow[];
   totals: { jobs: number; counted: number; sources: number; in_several: number; to_check: number; not_it: number };
   loads: LoadRow[];
-  /** The funnel of the latest successful load, with how many of its new jobs the AI has read. */
-  last: { source: string; name: string; input: string | null; finished_at: string | null; funnel: Funnel | null; read_by_ai: number | null } | null;
-  to_check: CheckItem[];
-  not_it: CheckItem[];
 };
 
 type IngestStats = { records?: number; invalid?: number; repeated_ids?: number; intake?: Funnel; jobs?: { new?: number; updated?: number } };
@@ -73,15 +70,25 @@ export async function sourcesOverview(db: Connection): Promise<SourcesOverview> 
      FROM radar_jobs j GROUP BY j.source`)).rows;
   const links = (await db.query<{ source: string; outcome: string; n: number }>(
     "SELECT source, outcome, count(*) FILTER (WHERE outcome <> 'to_check' OR resolution IS NULL)::int AS n FROM radar_job_links GROUP BY source, outcome")).rows;
-  const runs = (await db.query<{ id: string; source: string; input: string | null; started_at: Date; finished_at: Date | null; status: string; stats: IngestStats }>(
-    "SELECT id, source, input, started_at, finished_at, status, stats FROM radar_pipeline_runs WHERE kind = 'ingest' ORDER BY started_at DESC LIMIT 40")).rows;
+  const runs = (await db.query<{ id: string; source: string; input: string | null; started_at: Date; finished_at: Date | null; status: string; stats: IngestStats; warnings: unknown[] }>(
+    "SELECT id, source, input, started_at, finished_at, status, stats, warnings FROM radar_pipeline_runs WHERE kind = 'ingest' ORDER BY started_at DESC LIMIT 40")).rows;
+  const runIds = runs.map(run => run.id);
+  const read = new Map((await db.query<{ run_id: string; jobs: number; read_by_ai: number }>(
+    `SELECT j.run_id, count(*)::int AS jobs,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM radar_enrichments e WHERE e.text_hash = j.text_hash AND e.valid))::int AS read_by_ai
+     FROM radar_jobs j WHERE j.run_id = ANY($1::text[]) GROUP BY j.run_id`, [runIds])).rows.map(row => [row.run_id, row]));
+  const leftOut = (await db.query<{ run_id: string; title: string; reason: string }>(
+    "SELECT run_id, title, reason FROM radar_job_links WHERE outcome = 'not_it' AND run_id = ANY($1::text[]) ORDER BY title LIMIT 500", [runIds])).rows;
 
   const known = (stats: IngestStats) => stats.intake ? stats.intake.known : stats.jobs?.updated ?? null;
   const loadOf = (run: (typeof runs)[number]): LoadRow => ({
     id: run.id, source: run.source, name: describe(run.source).name, input: run.input, started_at: iso(run.started_at)!, finished_at: iso(run.finished_at),
     status: run.status, records: run.stats.records ?? null, invalid: run.stats.invalid ?? null,
     new_jobs: run.stats.intake ? run.stats.intake.new + run.stats.intake.to_check : run.stats.jobs?.new ?? null, known: known(run.stats), linked: run.stats.intake?.linked ?? null,
-    not_it: run.stats.intake?.not_it ?? null, to_check: run.stats.intake?.to_check ?? null,
+    not_it: run.stats.intake?.not_it ?? null, to_check: run.stats.intake?.to_check ?? null, repeated: run.stats.intake?.repeated ?? null,
+    warnings: (run.warnings as unknown[]).map(String).slice(0, 20),
+    jobs: read.get(run.id)?.jobs ?? 0, read_by_ai: read.get(run.id)?.read_by_ai ?? 0,
+    not_it_titles: leftOut.filter(row => row.run_id === run.id).slice(0, 50).map(({ title, reason }) => ({ title, reason })),
   });
   const loads = runs.map(loadOf);
 
@@ -101,34 +108,12 @@ export async function sourcesOverview(db: Connection): Promise<SourcesOverview> 
 
   const inSeveral = (await db.query<{ n: number }>(
     "SELECT count(DISTINCT job_id)::int AS n FROM radar_job_links WHERE outcome = 'linked' AND job_id IS NOT NULL")).rows[0].n;
-  const lastRun = runs.find(run => run.status === 'ok');
-  let readByAi: number | null = null;
-  if (lastRun) {
-    readByAi = (await db.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM radar_jobs j WHERE j.run_id = $1
-         AND EXISTS (SELECT 1 FROM radar_enrichments e WHERE e.text_hash = j.text_hash AND e.valid)`, [lastRun.id])).rows[0].n;
-  }
-
-  const items = async (outcome: 'to_check' | 'not_it', limit: number) => (await db.query<{
-    source: string; title: string; company_name: string | null; created_at: Date | null; reason: string;
-    twin_source: string | null; twin_title: string | null; twin_created_at: Date | null;
-  }>(
-    `SELECT l.source, l.title, l.company_name, l.created_at, l.reason, t.source AS twin_source, t.title AS twin_title, t.created_at AS twin_created_at
-     FROM radar_job_links l LEFT JOIN radar_jobs t ON t.id = l.twin_id
-     WHERE l.outcome = $1 AND l.resolution IS NULL ORDER BY l.last_seen DESC, l.created_at DESC LIMIT $2`, [outcome, limit])).rows.map((row): CheckItem => ({
-    source: row.source, title: row.title, company: row.company_name, created_at: iso(row.created_at), reason: row.reason,
-    twin_source: row.twin_source, twin_title: row.twin_title, twin_created_at: iso(row.twin_created_at),
-  }));
-
   return {
     sources,
     totals: {
       jobs: sources.reduce((sum, row) => sum + row.jobs, 0), counted: sources.reduce((sum, row) => sum + row.counted, 0), sources: sources.filter(row => row.jobs > 0).length,
       in_several: inSeveral, to_check: sources.reduce((sum, row) => sum + row.to_check, 0), not_it: sources.reduce((sum, row) => sum + row.not_it, 0),
     },
-    loads: loads.slice(0, 8),
-    last: lastRun ? { source: lastRun.source, name: describe(lastRun.source).name, input: lastRun.input, finished_at: iso(lastRun.finished_at), funnel: lastRun.stats.intake ?? null, read_by_ai: readByAi } : null,
-    to_check: await items('to_check', 8),
-    not_it: await items('not_it', 8),
+    loads: loads.slice(0, 10),
   };
 }

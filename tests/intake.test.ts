@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { closeDatabase, database } from '../lib/data/db';
 import { companyKey, matchKnown, REPOST_DAYS, sameCompany, shingles, textSimilarity, urlKey, type GateJob, type KnownJob } from '../lib/pipeline/intake';
 import { ingestX28, previewX28 } from '../lib/pipeline/load';
+import { attentionList } from '../lib/pipeline/quality';
 import { sourcesOverview } from '../lib/pipeline/sources';
 import { classifyTitle, readTitleRules, titleRules } from '../lib/pipeline/rules/it-titles';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
@@ -202,12 +203,12 @@ test('a load over another source: known, not IT, linked, to check and new; short
   assert.equal(x28.last_load?.known, 7);
   assert.deepEqual(overview.totals, { jobs: 5, counted: 5, sources: 2, in_several: 2, to_check: 1, not_it: 1 });
   assert.deepEqual(overview.loads.map(load => [load.source, load.records, load.new_jobs, load.known, load.linked, load.not_it]), [['x28', 8, 0, 7, 0, 0], ['x28', 8, 3, 0, 3, 1]]);
-  assert.deepEqual(overview.last?.funnel, second.report.intake);
-  assert.equal(overview.last?.read_by_ai, 0);
-  assert.deepEqual(overview.to_check.map(item => [item.title, item.twin_source, item.twin_title, item.reason]), [['Senior Software Architect', 'techmap', 'Backend Developer', 'same company, same text, another title']]);
-  assert.deepEqual(overview.not_it.map(item => [item.title, item.reason]), [['Pflegefachfrau 80-100%', 'title: pflege']]);
+  // A posting left out stays listed with the load that turned it away; the unsure match waits on the Quality tab.
+  assert.deepEqual(overview.loads.map(load => load.not_it_titles), [[], [{ title: 'Pflegefachfrau 80-100%', reason: 'title: pflege' }]]);
+  assert.equal(overview.loads[0].read_by_ai, 0);
+  assert.deepEqual((await attentionList(db, 'matches')).map(row => [row.title, row.note]), [['Senior Software Architect', 'same company, same text, another title']]);
   // A person's decision takes a record off the list.
   await db.query("UPDATE radar_job_links SET resolution = 'different' WHERE external_id = '2005'");
   const resolved = await sourcesOverview(db);
-  assert.deepEqual([resolved.to_check.length, resolved.totals.to_check], [0, 0]);
+  assert.deepEqual([(await attentionList(db, 'matches')).length, resolved.totals.to_check], [0, 0]);
 });

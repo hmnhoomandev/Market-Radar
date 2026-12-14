@@ -1,6 +1,6 @@
 # The data page, redesigned (plan)
 
-Status: approved by the user on 2026-12-14; being built. Steps 1–2 done. Mockup (private, example numbers):
+Status: approved by the user on 2026-12-14; being built. Steps 1–3 done. Mockup (private, example numbers):
 https://claude.ai/artifact/9MYDreyRa9B2jJZsE1krTR
 
 ## What is wrong today
