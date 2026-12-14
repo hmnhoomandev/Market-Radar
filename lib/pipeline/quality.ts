@@ -23,8 +23,8 @@ export type QualitySummary = {
   months: { month: string; jobs: number }[];
   /** Shares of the used jobs with the field filled, 0 to 1; null when nothing is used. */
   completeness: { place: number; text: number; workload: number; level: number } | null;
-  /** Counts of what can be acted on; `ai` includes the `unread` ones. */
-  attention: { contradictions: number; tags: number; ai: number; unread: number; total: number };
+  /** Counts of what can be acted on; `ai` includes the `unread` ones, `matches` are postings that may repeat another. */
+  attention: { contradictions: number; tags: number; ai: number; unread: number; matches: number; total: number };
 };
 
 export async function qualitySummary(db: Connection): Promise<QualitySummary> {
@@ -51,14 +51,15 @@ export async function qualitySummary(db: Connection): Promise<QualitySummary> {
     return { month, jobs: byMonth.get(month) ?? 0 };
   });
 
-  const attention = (await db.query<{ contradictions: number; tags: number; ai: number; unread: number }>(
+  const attention = (await db.query<{ contradictions: number; tags: number; ai: number; unread: number; matches: number }>(
     `SELECT
        (SELECT count(DISTINCT job_id)::int FROM radar_issues WHERE status = 'open' AND kind = 'consistency') AS contradictions,
        (SELECT count(*)::int FROM radar_issues WHERE status = 'open' AND kind = 'unmapped_tag') AS tags,
        (SELECT count(*)::int FROM (
           SELECT job_id AS id FROM radar_issues WHERE status = 'open' AND kind = 'invalid_ai' AND job_id IS NOT NULL
           UNION SELECT j.id FROM radar_jobs j WHERE ${unread}) a) AS ai,
-       (SELECT count(*)::int FROM radar_jobs j WHERE ${unread}) AS unread`)).rows[0];
+       (SELECT count(*)::int FROM radar_jobs j WHERE ${unread}) AS unread,
+       (SELECT count(*)::int FROM radar_job_links WHERE outcome = 'to_check' AND resolution IS NULL) AS matches`)).rows[0];
 
   const share = (part: number) => part / counts.used;
   return {
@@ -70,11 +71,11 @@ export async function qualitySummary(db: Connection): Promise<QualitySummary> {
     posted_in_year: months.reduce((sum, row) => sum + row.jobs, 0),
     months,
     completeness: counts.used ? { place: share(counts.place), text: share(counts.text), workload: share(counts.workload), level: share(counts.level) } : null,
-    attention: { ...attention, total: attention.contradictions + attention.tags + attention.ai },
+    attention: { ...attention, total: attention.contradictions + attention.tags + attention.ai + attention.matches },
   };
 }
 
-export const attentionKinds = ['contradictions', 'tags', 'ai'] as const;
+export const attentionKinds = ['contradictions', 'tags', 'ai', 'matches'] as const;
 export type AttentionKind = typeof attentionKinds[number];
 /** One line of a list: the posting to open (none for a tag), what it is called and why it is listed. */
 export type AttentionRow = { job_id: string | null; title: string; note: string };
@@ -92,6 +93,12 @@ function dropped(detail: Record<string, unknown>) {
 }
 
 export async function attentionList(db: Connection, kind: AttentionKind, limit = 200): Promise<AttentionRow[]> {
+  if (kind === 'matches') {
+    return (await db.query<{ job_id: string | null; title: string; reason: string }>(
+      `SELECT job_id, title, reason FROM radar_job_links WHERE outcome = 'to_check' AND resolution IS NULL
+       ORDER BY last_seen DESC, created_at DESC LIMIT $1`, [limit])).rows
+      .map(row => ({ job_id: row.job_id, title: row.title, note: row.reason }));
+  }
   if (kind === 'tags') {
     return (await db.query<{ label: string | null; field: string; jobs: number | null }>(
       `SELECT detail->>'label' AS label, field, (detail->>'jobs')::int AS jobs FROM radar_issues

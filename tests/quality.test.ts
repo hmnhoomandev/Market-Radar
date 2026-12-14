@@ -62,7 +62,7 @@ test('stored, used and why not; months of the current year; what needs a look', 
   assert.equal(summary.months[0].month, '2026-01');
   assert.deepEqual(summary.completeness, { place: 2 / 3, text: 1, workload: 1 / 3, level: 1 / 3 });
   // Unread texts: q3, q4, q5 (not q6, which is removed); with the dropped value of q2 that is four postings.
-  assert.deepEqual(summary.attention, { contradictions: 1, tags: 1, ai: 4, unread: 3, total: 6 });
+  assert.deepEqual(summary.attention, { contradictions: 1, tags: 1, ai: 4, unread: 3, matches: 0, total: 6 });
 
   const contradictions = await attentionList(db, 'contradictions');
   assert.deepEqual(contradictions.map(row => [row.job_id, row.title, row.note]), [['techmap:q1', 'Software Developer 1', 'entry level, but asks for 3 years']]);

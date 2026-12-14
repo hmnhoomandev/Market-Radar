@@ -1,54 +1,28 @@
-/* Data quality: the summary figures first, then each section folded (docs/redesign-plan.md step 6). */
+/* The data page: tabs, the Quality tab and the folded details (docs/quality-page-plan.md). */
 
-.summary {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 22px;
-}
-.card {
+.tabs {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 4px;
-  min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
 }
-.cardLabel {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--muted);
-}
-.card strong {
-  font-size: 28px;
-  line-height: 1.15;
-  letter-spacing: -.025em;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.card small {
-  font-size: 12px;
-  line-height: 1.4;
+.tabs a {
+  padding: 8px 12px;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
   color: var(--faint);
 }
-.cardLink {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: auto;
-  padding-top: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--accent);
+.tabs a[aria-current='page'] {
+  border-color: var(--accent);
+  color: var(--ink);
 }
-.cardLink:hover {
+.tabs span {
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: 12px;
   color: var(--accent-dark);
 }
 .sections {
@@ -121,15 +95,7 @@ details.fold > summary:hover {
   color: var(--ink-2);
 }
 
-@media (max-width: 1100px) {
-  .summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 @media (max-width: 650px) {
-  .summary {
-    grid-template-columns: 1fr 1fr;
-  }
   details.fold > summary,
   .body {
     padding-inline: 14px;
@@ -372,4 +338,192 @@ details.fold > summary:hover {
 .preview ul {
   margin: 6px 0 0;
   padding-left: 18px;
+}
+
+/* Stored and used: one bar, split by the reason a job is left out. */
+:global(.panel) > p.big {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+:global(.panel) > p.big small {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--faint);
+}
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 24px;
+  margin: 10px 0 12px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.stack i {
+  flex-basis: 0;
+  min-width: 3px;
+}
+.stack [data-tone='used'], .legend [data-tone='used'] { background: var(--bar); }
+.stack [data-tone='grey'], .legend [data-tone='grey'] { background: var(--bar-other); }
+.stack [data-tone='amber'], .legend [data-tone='amber'] { background: var(--demo-dot); }
+.stack [data-tone='dark'], .legend [data-tone='dark'] { background: var(--muted); }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+.legend span {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+.legend b {
+  display: block;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+/* The three questions. */
+.trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.trio > .question {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+.note {
+  font-size: 13px;
+  color: var(--muted);
+}
+.meter {
+  height: 6px;
+  margin-top: auto;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--line-soft);
+}
+.note + .meter {
+  transform: translateY(2px);
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--bar);
+}
+.months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 3px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.months li {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  height: 60px;
+  text-align: center;
+}
+.months i {
+  display: block;
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+  background: var(--bar);
+}
+.months li {
+  position: relative;
+  padding-bottom: 14px;
+}
+.months span {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  font-size: 10px;
+  color: var(--faint);
+}
+
+/* What needs a look, and the lists behind it. */
+.rows, .list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.rows li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.rows li:first-child, .list li:first-child {
+  border-top: 0;
+}
+.rows small {
+  margin-left: 4px;
+  color: var(--faint);
+}
+.rows a {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--accent);
+}
+.list {
+  max-height: 420px;
+  overflow: auto;
+}
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}
+.list a {
+  color: var(--accent);
+}
+.list small {
+  color: var(--faint);
+}
+.chipNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+.chipNav a {
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12.5px;
+}
+.chipNav a[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent-dark);
+}
+@media (max-width: 900px) {
+  .trio {
+    grid-template-columns: 1fr;
+  }
 }
