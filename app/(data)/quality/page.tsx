@@ -16,7 +16,7 @@ import { QualityTab } from './quality-tab';
 import { LoadHistory, SourceCards } from './sources';
 import { AddData, ReviewUpload } from './upload';
 import { readUpload } from '../../../lib/pipeline/uploads';
-import { reviewUpload } from '../../../lib/pipeline/csv-ingest';
+import { reviewFile } from '../../../lib/pipeline/upload-review';
 import { sourcesOverview } from '../../../lib/pipeline/sources';
 
 export default async function Data({ searchParams }: { searchParams: Promise<Query> }) {
@@ -72,7 +72,7 @@ async function SourcesTab({ db, editor, upload: uploadId, add, source }: {
   const upload = editor && uploadId ? await readUpload(db, uploadId) : null;
   return <>
     <SourceCards sources={overview.sources} editor={editor} />
-    {editor && upload && <ReviewUpload upload={upload} review={await reviewUpload(db, upload)} />}
+    {editor && upload && <ReviewUpload upload={upload} review={await reviewFile(db, upload)} />}
     {editor && !upload && add === 'file' && <AddData key={source ?? ''} source={source} known={overview.sources.map(row => ({ source: row.source, name: row.name }))} />}
     <LoadHistory loads={overview.loads} />
   </>;

@@ -28,7 +28,7 @@ export function SourceCards({ sources, editor }: { sources: SourceRow[]; editor:
     </section>)}
     {editor && <section className={`panel ${s.source} ${s.add}`} aria-label="Add data">
       <h2>Add data</h2>
-      <p className={s.note}>A file from a new provider: a CSV or TXT table.</p>
+      <p className={s.note}>A file from a new provider: JSON, CSV, Excel (.xlsx) or TXT table.</p>
       <Link className="button quiet" href={addHref()}>Upload a file</Link>
     </section>}
   </div>;

@@ -1,6 +1,6 @@
 # The data page, redesigned (plan)
 
-Status: approved by the user on 2026-12-14; being built. Steps 1–3 done. Mockup (private, example numbers):
+Status: approved by the user on 2026-12-14; being built. Steps 1–4 done. Mockup (private, example numbers):
 https://claude.ai/artifact/9MYDreyRa9B2jJZsE1krTR
 
 ## What is wrong today
@@ -48,5 +48,8 @@ the amount first. Guests keep today's demo view.
 5. The TechMap dialog (count, fetch, preview, load) on the code of `lib/sources/techmap/`.
 6. "Read with AI" from the page, in the background, with the estimate first.
 7. Check at 1366 and 390 px, keyboard, dark theme; tests, lint, docs. A local commit after each step.
+
+*Claude, step 4:* Excel is read by a small reader of our own (`lib/sources/file/xlsx.ts`), without a library: `.xlsx` only, the
+old `.xls` format is not read (save it as `.xlsx` or CSV).
 
 Not in this plan: buttons that decide a duplicate or mark a rejected record as IT, and loading on a schedule.

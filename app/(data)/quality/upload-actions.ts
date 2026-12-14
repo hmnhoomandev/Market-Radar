@@ -2,23 +2,18 @@
 import { redirect } from 'next/navigation';
 import { requireEditor } from '../../../lib/auth/session';
 import { database } from '../../../lib/data/db';
-import { adaptPlan, planCsv, readProfile } from '../../../lib/pipeline/csv-ingest';
-import { ingestJobs } from '../../../lib/pipeline/load-generic';
+import { planCsv, readProfile } from '../../../lib/pipeline/csv-ingest';
+import { loadUpload } from '../../../lib/pipeline/upload-review';
 import { deleteUpload, MAX_UPLOAD_BYTES, readUpload, saveMapping, SOURCE_NAME, storeUpload } from '../../../lib/pipeline/uploads';
 import { csvFields, type CsvMapping } from '../../../lib/sources/csv/adapter';
+import { readDataFile } from '../../../lib/sources/file/read';
 
 // Messages that were written for the editor; any other error is only logged.
-const shown = ['Match a column', 'No valid postings', 'A source name', 'A load of', 'Reference data', 'The file', 'Choose a CSV', 'That file', 'Invalid as-of'];
+const shown = ['Match a column', 'No valid', 'A source name', 'A load of', 'An x28', 'Reference data', 'The file', 'The old XLS', 'Choose a', 'That file', 'Line ', 'Invalid as-of'];
 const failure = (error: unknown) => {
   if (!(error instanceof Error) || !shown.some(prefix => error.message.startsWith(prefix))) console.error('Upload failed:', error);
   return error instanceof Error && shown.some(prefix => error.message.startsWith(prefix)) ? error.message : 'The file could not be processed. Check the server log.';
 };
-
-/** UTF-8 first; a file saved by Excel in Western European encoding is read as windows-1252. */
-function decode(bytes: ArrayBuffer) {
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, ''); }
-  catch { return new TextDecoder('windows-1252').decode(bytes); }
-}
 
 const mappingOf = (form: FormData): CsvMapping => Object.fromEntries(csvFields.flatMap(field => {
   const column = String(form.get(`map_${field}`) ?? '');
@@ -30,15 +25,18 @@ export async function startUpload(form: FormData) {
   let target = '/quality';
   try {
     const file = form.get('file');
-    if (!(file instanceof File) || file.size === 0) throw new Error('Choose a CSV file first.');
+    if (!(file instanceof File) || file.size === 0) throw new Error('Choose a file first.');
     if (file.size > MAX_UPLOAD_BYTES) throw new Error('That file is larger than 20 MB. Split it, or load it with `npm run pipeline -- ingest csv`.');
-    const source = String(form.get('source') ?? '').trim().toLowerCase();
+    const data = readDataFile(file.name, new Uint8Array(await file.arrayBuffer()));
+    // An x28 export is known by what it holds, whatever was typed as its source.
+    const source = data.format === 'x28' ? 'x28' : String(form.get('source') ?? '').trim().toLowerCase();
     if (!SOURCE_NAME.test(source)) throw new Error('A source name is 2 to 32 characters: lowercase letters, digits, - or _, starting with a letter.');
+    if (data.format === 'table' && source === 'x28') throw new Error('That file is not an x28 export. Give the new data a source name of its own.');
     const db = await database();
     const profile = await readProfile(db, source);
-    const name = String(form.get('name') ?? '').trim() || profile?.name || source;
-    const itOnly = profile ? profile.it_only : form.get('it_only') === 'on';
-    const id = await storeUpload(db, { source, name, itOnly, fileName: file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 100), content: decode(await file.arrayBuffer()) });
+    const name = data.format === 'x28' ? 'x28' : String(form.get('name') ?? '').trim() || profile?.name || source;
+    const itOnly = data.format === 'table' && (profile ? profile.it_only : form.get('it_only') === 'on');
+    const id = await storeUpload(db, { source, name, itOnly, fileName: file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 100), ...data });
     target = `/quality?upload=${id}#add`;
   } catch (error) {
     target = '/quality?error=' + encodeURIComponent(failure(error)) + '#add';
@@ -50,6 +48,7 @@ async function applyChoices(id: string, form: FormData) {
   const db = await database();
   const upload = await readUpload(db, id);
   if (!upload) throw new Error('That file is gone: uploads are kept for a day. Send it again.');
+  if (upload.format === 'x28') return { db, upload, plan: null };
   const name = String(form.get('name') ?? '').trim() || upload.name;
   const itOnly = form.get('it_only') === 'on';
   const mapping = mappingOf(form);
@@ -74,13 +73,9 @@ export async function confirmUpload(form: FormData) {
   let target: string;
   try {
     const { db, upload, plan } = await applyChoices(id, form);
-    const adapted = await adaptPlan(db, plan, upload.source);
-    const result = await ingestJobs(db, upload.source, adapted, {
-      input: upload.file_name,
-      profile: { name: upload.name, itOnly: upload.it_only, delimiter: plan.table.delimiter, mapping: plan.mapping as Record<string, string> },
-    });
+    const added = await loadUpload(db, upload, plan);
     await deleteUpload(db, id);
-    target = `/quality?done=loaded&n=${result.report.intake.new + result.report.intake.to_check}&source=${upload.source}`;
+    target = `/quality?done=loaded&n=${added}&source=${upload.source}`;
   } catch (error) {
     target = '/quality?error=' + encodeURIComponent(failure(error)) + `&upload=${id}#add`;
   }
