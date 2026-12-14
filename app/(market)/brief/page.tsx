@@ -1,23 +1,33 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import s from './brief.module.css';
+import { defaultEmailSections, emailSections, isEmailSection, pulseMessage } from '../../../lib/metrics/pulse-message';
+import { defaultPolicy, defaultPulse, monitorSettings } from '../../../lib/monitor-settings';
+import { readReportDay, swissDay } from '../../../lib/metrics/pulse-calendar';
+import { Pulse } from './pulse';
+import { pulseMetric, readEdition } from '../../../lib/metrics/pulse';
+import { latestPolicySnapshot, policyHighlights } from '../../../lib/policy/news';
 import { BriefActions, MonthSelect } from './actions';
 import { Bars } from '../../components/bars';
 import { AddFilters, FilterChips, filterFlags } from '../../components/filters';
 import { Icon } from '../../components/icons';
 import { PageHead } from '../../components/page-head';
 import { Panel } from '../../components/panel';
-import { currentDataset } from '../../../lib/data/dataset';
+import { currentDataset, openDemo } from '../../../lib/data/dataset';
 import { dayLabel, monthLabel, number, percent } from '../../../lib/format';
-import { url, type Query } from '../../../lib/query';
-import { BRIEF_CAVEAT, BRIEF_PATH, briefMetric, briefText, capitalized, type BriefData, type BriefRow } from '../../../lib/metrics/brief';
+import { many, one, url, type Query } from '../../../lib/query';
+import { BRIEF_CAVEAT, BRIEF_PATH, briefMetric, capitalized, type BriefData, type BriefRow } from '../../../lib/metrics/brief';
 import { clearAll, filterChips, filterHref, filterOptions, OVERVIEW_PATH, type FilterChange } from '../../../lib/metrics/explorer';
 import { filterQuery, readFilter } from '../../../lib/metrics/filter';
 import { percentChange, pointChange } from '../../../lib/metrics/insights';
 import { JOBS_PATH } from '../../../lib/metrics/jobs';
 
-const INFO = 'One page about a selection for one month, to print or to paste into a message to learners or colleagues. '
-  + 'It uses the same postings and rules as the Overview; by default it shows the last complete month.';
+import { sendPulseTest } from '../../settings/monitor/actions';
+import { previewDigest, testTransport } from '../../../lib/pulse-delivery';
+import { database } from '../../../lib/data/db';
+
+const INFO = 'A quick read on recent online demand and official policy headlines, followed by a monthly coaching report. '
+  + 'Daily and weekly editions use completed Zürich dates. Monthly uses the previous calendar month.';
 
 /**
  * The brief for coaches (docs/insights-plan.md I12): the key figures of one month, what the jobs ask for and who
@@ -25,28 +35,72 @@ const INFO = 'One page about a selection for one month, to print or to paste int
  */
 export default async function Brief({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const { kind, db } = await currentDataset();
+  const current = await currentDataset();
+  const { staff } = current;
+  const demoEmail = one(query, 'demoEmail') === '1' && Boolean(staff);
+  const kind = demoEmail ? 'demo' : current.kind;
+  const db = demoEmail ? await openDemo() : current.db;
   if (!db) return <>
-    <PageHead title="Brief for coaches" info={INFO} data />
+    <PageHead title="Market Pulse" info={INFO} data />
     <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>
       <p className="empty">The postings could not be opened on this server.</p>
     </Panel>
   </>;
   const filter = await readFilter(db, query);
-  const data = await briefMetric(db, filter);
-  const link = (change: FilterChange) => filterHref(BRIEF_PATH, filter, change);
+  const today = swissDay();
+  const day = readReportDay(one(query, 'asOf'), today);
+  const edition = readEdition(one(query, 'edition'));
+  const [data, pulse, archive] = await Promise.all([briefMetric(db, filter), pulseMetric(db, filter, edition, day), latestPolicySnapshot()]);
+  const rules = kind === 'real' && staff?.role === 'editor' ? await monitorSettings(db, 'policy', defaultPolicy) : undefined;
+  const headlines = pulse ? policyHighlights(pulse.days, 3, archive, pulse.end, rules) : policyHighlights(30, 3, archive, undefined, rules);
+  const settings = staff?.role === 'editor' ? await monitorSettings(await database(), 'pulse', defaultPulse) : null;
+  const requestedSections = many(query, 'section').filter(isEmailSection);
+  const sections = requestedSections.length ? requestedSections : settings?.sections ?? defaultEmailSections;
+  const message = pulseMessage({ real: kind === 'real', pulse, headlines, coaching: data, sections });
+  const view = { ...filterQuery(filter), edition, asOf: day, demoEmail: demoEmail ? '1' : undefined };
+  const viewHref = url(BRIEF_PATH, view);
+  const link = (change: FilterChange) => filterHref(BRIEF_PATH, filter, change, { edition, asOf: day === today ? undefined : day, demoEmail: view.demoEmail, section: sections });
   const chips = await filterChips(db, filter, link);
   const options = await filterOptions(db);
   const months = data.months.map(month => ({ value: month, label: monthLabel(month), href: link(next => { next.from = month; next.to = month; }) }));
   const scope = filterQuery({ ...filter, from: data.period.from, to: data.period.to });
 
   return <>
-    <PageHead title="Brief for coaches" info={INFO} data><BriefActions text={briefText(data)} /></PageHead>
+    <PageHead title="Market Pulse" info={INFO} data={!demoEmail}><BriefActions text={message.text} />
+      {demoEmail && <span className="data-badge" data-kind="demo">Demo data</span>}
+      {settings && <Link href="/settings/monitor#recipients" className="button quiet">Email recipients & schedule</Link>}
+    </PageHead>
+    <Pulse data={pulse} edition={edition} query={{ ...query, status: undefined }} headlines={headlines} />
+    <details className={s.email} id="email-preview" open={Boolean(demoEmail || requestedSections.length || one(query, 'status'))} data-print="hide">
+      <summary>Email preview</summary>
+      <p>Choose which parts of this view to include. The email uses the same reporting window, filters and data shown in this preview.</p>
+      {settings && !demoEmail && <p><Link href={url(BRIEF_PATH, view, { demoEmail: '1', section: sections }) + '#email-preview'}>Open demo view to send a test email</Link></p>}
+      <form action="/brief#email-preview" className={s.emailControls}>
+        {Object.entries(view).flatMap(([name, value]) => (Array.isArray(value) ? value : [value]).filter(Boolean)
+          .map(item => <input key={`${name}:${item}`} type="hidden" name={name} value={item} />))}
+        <fieldset><legend>Email content</legend>
+          {defaultEmailSections.map(section => <label key={section}><input type="checkbox" name="section" value={section} defaultChecked={sections.includes(section)} /> {emailSections[section]} </label>)}
+        </fieldset>
+        <button type="submit">Update email preview</button>
+      </form>
+      {one(query, 'status') && <p role="status">{one(query, 'status') === 'sent' ? 'The email service accepted the test message.' : one(query, 'status') === 'preview-changed' ? 'The report changed after you opened the preview. Check this updated preview and send it again.' : 'The test was not sent. Check the recipient, mail settings or recent delivery.'}</p>}
+      <iframe title="Market Pulse email rendering" srcDoc={message.html} sandbox="" className={s.emailFrame} />
+      {settings && demoEmail && <form action={sendPulseTest} className={s.emailControls}>
+        <input name="fromPreview" type="hidden" value="1" />
+        <input name="previewDigest" type="hidden" value={previewDigest(message.html)} />
+        <input name="view" type="hidden" value={viewHref.split('?')[1] ?? ''} />
+        <input name="frequency" type="hidden" value={edition} />
+        <input name="day" type="hidden" value={day} />
+        {sections.map(section => <input key={section} name="section" type="hidden" value={section} />)}
+        <label>Test email address <input type="email" name="to" required maxLength={254} /></label>
+        <button disabled={!testTransport()}>Send this preview</button>
+      </form>}
+    </details>
     <section className={s.bar} aria-label="Filters" data-print="hide">
       <label className={s.month}><span>Month</span>
         <MonthSelect value={data.period.from === data.period.to ? data.period.from : data.period.label} options={months} /></label>
       <noscript><nav className={s.months} aria-label="Months">{months.map(month => <a key={month.value} href={month.href}>{month.label}</a>)}</nav></noscript>
-      <AddFilters action={BRIEF_PATH} keep={filterQuery(filter)} filter={filter} options={options} keys={['canton', 'role', 'occ', 'skill']} />
+      <AddFilters action={BRIEF_PATH} keep={{ ...filterQuery(filter), edition, asOf: day === today ? undefined : day, demoEmail: view.demoEmail, section: sections }} filter={filter} options={options} keys={['canton', 'role', 'occ', 'skill']} />
       <FilterChips chips={chips} flags={filterFlags(filter, link)} clearHref={link(clearAll)} />
     </section>
     <Sheet data={data} links={<>

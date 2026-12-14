@@ -10,7 +10,7 @@ function navigation(radar: boolean): NavGroup[] {
     { label: 'Overview', href: '/', icon: 'overview' },
     { label: 'Builder', href: '/builder', icon: 'builder' },
     { label: 'Jobs', href: '/jobs', icon: 'jobs' },
-    { label: 'Brief', href: '/brief', icon: 'brief' },
+    { label: 'Market Pulse', href: '/brief', icon: 'brief' },
     // AI Radar's own page (docs/radar-plan.md E1), when the server has a model key.
     ...(radar ? [{ label: 'AI Radar', href: '/radar', icon: 'radar' } as const] : []),
   ] };

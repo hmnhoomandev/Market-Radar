@@ -1,0 +1,498 @@
+[
+  {
+    "id": "sem",
+    "name": "State Secretariat for Migration (SEM)",
+    "geo": "CH",
+    "url": "https://www.sem.admin.ch/en/press-releases",
+    "scope": "Asylum, migration, employment and federal decisions",
+    "monitor": {
+      "path": "^/(en|fr|de|it)/newnsb/[^/]+$",
+      "pages": [
+        "https://www.sem.admin.ch/en/press-releases",
+        "https://www.sem.admin.ch/fr/communiques-de-presse"
+      ]
+    }
+  },
+  {
+    "id": "sem-stats",
+    "name": "SEM · Asylum statistics",
+    "geo": "CH",
+    "url": "https://www.sem.admin.ch/en/asylum-statistics",
+    "scope": "Monthly asylum and protection statistics"
+  },
+  {
+    "id": "bfs",
+    "name": "Federal Statistical Office (FSO)",
+    "geo": "CH",
+    "url": "https://www.bfs.admin.ch/bfs/en/home/statistics/population/migration-integration.html",
+    "scope": "Population, migration and integration indicators"
+  },
+  {
+    "id": "fedlex",
+    "name": "Fedlex",
+    "geo": "CH",
+    "url": "https://www.fedlex.admin.ch/en/",
+    "scope": "Federal legislation and official publications"
+  },
+  {
+    "id": "sodk",
+    "name": "Conference of Cantonal Social Services Directors",
+    "geo": "CH",
+    "url": "https://www.sodk.ch/",
+    "scope": "Cantonal asylum and refugee coordination"
+  },
+  {
+    "id": "ag",
+    "name": "Aargau · Cantonal administration",
+    "geo": "AG",
+    "url": "https://www.ag.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.ag.ch/de/verwaltung/dvi/migration-integration",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.ag.ch/"
+      ]
+    }
+  },
+  {
+    "id": "ai",
+    "name": "Appenzell Innerrhoden · Cantonal administration",
+    "geo": "AI",
+    "url": "https://www.ai.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.ai.ch/verwaltung/justiz-polizei-und-militaerdepartement/amt-fuer-inneres/bevoelkerungsdientste",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.ai.ch/"
+      ]
+    }
+  },
+  {
+    "id": "ar",
+    "name": "Appenzell Ausserrhoden · Cantonal administration",
+    "geo": "AR",
+    "url": "https://www.ar.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.ar.ch/verwaltung/departement-inneres-und-sicherheit/amt-fuer-inneres/",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.ar.ch/"
+      ]
+    }
+  },
+  {
+    "id": "be",
+    "name": "Bern · Cantonal administration",
+    "geo": "BE",
+    "url": "https://www.be.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.migration.sid.be.ch/de/start.html",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.be.ch/"
+      ]
+    }
+  },
+  {
+    "id": "bl",
+    "name": "Basel-Landschaft · Cantonal administration",
+    "geo": "BL",
+    "url": "https://www.baselland.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.baselland.ch/politik-und-behorden/direktionen/sicherheitsdirektion/amt_fuer_migration",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.baselland.ch/"
+      ]
+    }
+  },
+  {
+    "id": "bs",
+    "name": "Basel-Stadt · Cantonal administration",
+    "geo": "BS",
+    "url": "https://www.bs.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.bdm.bs.ch/",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.bs.ch/"
+      ]
+    }
+  },
+  {
+    "id": "fr",
+    "name": "Fribourg · Cantonal administration",
+    "geo": "FR",
+    "url": "https://www.fr.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.fr.ch/dsjs/spomi",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.fr.ch/"
+      ]
+    }
+  },
+  {
+    "id": "ge",
+    "name": "Genève · Cantonal administration",
+    "geo": "GE",
+    "url": "https://www.ge.ch/actualites",
+    "scope": "Official canton portal and migration authority directory",
+    "monitor": {
+      "path": "^/(actualite|document)/[^/]+$",
+      "pages": [
+        "https://www.ge.ch/actualites"
+      ]
+    },
+    "authority": "https://www.ge.ch/organisation/office-cantonal-population-migrations-ocpm"
+  },
+  {
+    "id": "gl",
+    "name": "Glarus · Cantonal administration",
+    "geo": "GL",
+    "url": "https://www.gl.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.gl.ch/verwaltung/sicherheit-und-justiz/justiz/migration.html/1215",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.gl.ch/"
+      ]
+    }
+  },
+  {
+    "id": "gr",
+    "name": "Graubünden · Cantonal administration",
+    "geo": "GR",
+    "url": "https://www.gr.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.afm.gr.ch/",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.gr.ch/"
+      ]
+    }
+  },
+  {
+    "id": "ju",
+    "name": "Jura · Cantonal administration",
+    "geo": "JU",
+    "url": "https://www.jura.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.jura.ch/fr/Autorites/Administration/DIN/SPOP/Service-de-la-population-SPOP.html",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.jura.ch/"
+      ]
+    }
+  },
+  {
+    "id": "lu",
+    "name": "Luzern · Cantonal administration",
+    "geo": "LU",
+    "url": "https://www.lu.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.migration.lu.ch/",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.lu.ch/"
+      ]
+    }
+  },
+  {
+    "id": "ne",
+    "name": "Neuchâtel · Cantonal administration",
+    "geo": "NE",
+    "url": "https://www.ne.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.ne.ch/autorites/DEAS/SMIG/Pages/accueil.aspx",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.ne.ch/"
+      ]
+    }
+  },
+  {
+    "id": "nw",
+    "name": "Nidwalden · Cantonal administration",
+    "geo": "NW",
+    "url": "https://www.nw.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.nw.ch/migration/1146",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.nw.ch/"
+      ]
+    }
+  },
+  {
+    "id": "ow",
+    "name": "Obwalden · Cantonal administration",
+    "geo": "OW",
+    "url": "https://www.ow.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.ow.ch/fachbereiche/1822",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.ow.ch/"
+      ]
+    }
+  },
+  {
+    "id": "sg",
+    "name": "St. Gallen · Cantonal administration",
+    "geo": "SG",
+    "url": "https://www.sg.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.migrationsamt.sg.ch/",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.sg.ch/"
+      ]
+    }
+  },
+  {
+    "id": "sh",
+    "name": "Schaffhausen · Cantonal administration",
+    "geo": "SH",
+    "url": "https://www.sh.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://sh.ch/CMS/Webseite/Kanton-Schaffhausen/Beh-rde/Verwaltung/Departement-des-Innern/Migrationsamt-und-Passb-ro-3454-DE.html",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.sh.ch/"
+      ]
+    }
+  },
+  {
+    "id": "so",
+    "name": "Solothurn · Cantonal administration",
+    "geo": "SO",
+    "url": "https://www.so.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.so.ch/verwaltung/departement-des-innern/migrationsamt/",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.so.ch/"
+      ]
+    }
+  },
+  {
+    "id": "sz",
+    "name": "Schwyz · Cantonal administration",
+    "geo": "SZ",
+    "url": "https://www.sz.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.sz.ch/migration",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.sz.ch/"
+      ]
+    }
+  },
+  {
+    "id": "tg",
+    "name": "Thurgau · Cantonal administration",
+    "geo": "TG",
+    "url": "https://www.tg.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.migrationsamt.tg.ch/",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.tg.ch/"
+      ]
+    }
+  },
+  {
+    "id": "ti",
+    "name": "Ticino · Cantonal administration",
+    "geo": "TI",
+    "url": "https://www.ti.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.ti.ch/popolazione",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.ti.ch/"
+      ]
+    }
+  },
+  {
+    "id": "ur",
+    "name": "Uri · Cantonal administration",
+    "geo": "UR",
+    "url": "https://www.ur.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.ur.ch/unterinstanzen/907",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.ur.ch/"
+      ]
+    }
+  },
+  {
+    "id": "vd",
+    "name": "Vaud · Cantonal administration",
+    "geo": "VD",
+    "url": "https://www.vd.ch/actualites/communiques-de-presse-de-letat-de-vaud",
+    "scope": "Official canton portal and migration authority directory",
+    "monitor": {
+      "path": "^/actualites/communiques-de-presse-de-letat-de-vaud/detail/communique/[^/]+$",
+      "pages": [
+        "https://www.vd.ch/actualites/communiques-de-presse-de-letat-de-vaud"
+      ]
+    },
+    "authority": "https://www.vd.ch/spop"
+  },
+  {
+    "id": "vs",
+    "name": "Valais · Cantonal administration",
+    "geo": "VS",
+    "url": "https://www.vs.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.vs.ch/web/spm",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.vs.ch/"
+      ]
+    }
+  },
+  {
+    "id": "zg",
+    "name": "Zug · Cantonal administration",
+    "geo": "ZG",
+    "url": "https://www.zg.ch/",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://zg.ch/de/sicherheitsdirektion/amt-fuer-migration",
+    "monitor": {
+      "discover": true,
+      "pages": [
+        "https://www.zg.ch/"
+      ]
+    }
+  },
+  {
+    "id": "zh",
+    "name": "Zürich · Cantonal administration",
+    "geo": "ZH",
+    "url": "https://www.zh.ch/de/news-uebersicht.html",
+    "scope": "Official canton portal and migration authority directory",
+    "authority": "https://www.zh.ch/de/sicherheitsdirektion/migrationsamt.html",
+    "monitor": {
+      "path": "^/de/news-uebersicht/(medienmitteilungen|mitteilungen)/\\d{4}/\\d{2}/[^/]+\\.html$",
+      "pages": [
+        "https://www.zh.ch/de/news-uebersicht.html?page=1",
+        "https://www.zh.ch/de/news-uebersicht.html?page=2"
+      ]
+    }
+  },
+  {
+    "id": "hospice",
+    "name": "Hospice général",
+    "geo": "GE",
+    "url": "https://www.hospicegeneral.ch/actualites/?query-category=asile",
+    "scope": "Asylum support, accommodation and integration",
+    "monitor": {
+      "path": "^/actualites/[^/]+/?$",
+      "pages": [
+        "https://www.hospicegeneral.ch/actualites/?query-category=asile"
+      ]
+    }
+  },
+  {
+    "id": "geneva-city",
+    "name": "City of Geneva",
+    "geo": "GE",
+    "url": "https://www.geneve.ch/actualites",
+    "scope": "City news and integration initiatives",
+    "monitor": {
+      "path": "^/actualites/[^/]+/?$",
+      "pages": [
+        "https://www.geneve.ch/actualites"
+      ]
+    }
+  },
+  {
+    "id": "evam",
+    "name": "EVAM",
+    "geo": "VD",
+    "url": "https://www.evam.ch/actu/",
+    "scope": "Reception, language, training and employment programmes",
+    "monitor": {
+      "path": "^/[a-z0-9-]+/?$",
+      "pages": [
+        "https://www.evam.ch/actu/",
+        "https://www.evam.ch/actu/page/2/",
+        "https://www.evam.ch/actu/page/3/"
+      ]
+    }
+  },
+  {
+    "id": "lausanne",
+    "name": "City of Lausanne · BLI",
+    "geo": "VD",
+    "url": "https://www.lausanne.ch/vie-pratique/aides-assurances-sociales/immigration-et-integration.html",
+    "scope": "Municipal integration and information"
+  },
+  {
+    "id": "aoz",
+    "name": "AOZ",
+    "geo": "ZH",
+    "url": "https://aoz.ch/de/die-aoz/aktuell",
+    "scope": "Asylum support, accommodation and professional integration",
+    "monitor": {
+      "path": "^/de/die-aoz/aktuell/[^/]+/?$",
+      "pages": [
+        "https://aoz.ch/de/die-aoz/aktuell"
+      ]
+    }
+  },
+  {
+    "id": "fr-imr",
+    "name": "Fribourg · IMR",
+    "geo": "FR",
+    "url": "https://www.fr.ch/dsjs/imr/conseiller-informer-et-mettre-en-reseau",
+    "scope": "Cantonal integration programmes and referrals"
+  },
+  {
+    "id": "bern-city",
+    "name": "City of Bern · Integration",
+    "geo": "BE",
+    "url": "https://www.bern.ch/themen/auslanderinnen-und-auslander/integration-und-migration/angebote-fuer-asylsuchende-und-gefluechtete/beratungsangebote/",
+    "scope": "Local asylum, refugee and integration services"
+  },
+  {
+    "id": "ti-urar",
+    "name": "Ticino · URAR",
+    "geo": "TI",
+    "url": "https://www4.ti.ch/dss/dasf/chi-siamo/sezione-del-sostegno-sociale/ufficio-dei-richiedenti-lasilo-e-dei-rifugiati/",
+    "scope": "Asylum and refugee support and social inclusion"
+  },
+  {
+    "id": "zg-asyl",
+    "name": "Zug · Asylum Social Services",
+    "geo": "ZG",
+    "url": "https://zg.ch/en/direktion-des-innern/kantonales-sozialamt/soziale-dienste-asyl",
+    "scope": "Reception, vocational integration and accommodation"
+  }
+]

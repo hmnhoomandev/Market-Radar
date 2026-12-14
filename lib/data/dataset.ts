@@ -23,7 +23,7 @@ export const currentDataset = cache(async (): Promise<Dataset> => {
 });
 
 /** The demo database, filled on first use; null (and a log line) when it cannot be opened, so guests see a notice. */
-async function openDemo() {
+export async function openDemo() {
   try {
     const db = await demoDatabase();
     await ensureDemo(db);
