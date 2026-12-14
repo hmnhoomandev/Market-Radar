@@ -56,6 +56,15 @@ export async function recordLimit(db: Connection, source: string, headers: { get
     [source, Math.max(0, Math.floor(Number(left))), new Date(now.getTime() + Number(seconds) * 1000).toISOString()]);
 }
 
+/** The day (YYYY-MM-DD) the provider gives new requests, or null before its first answer. */
+export async function quotaResetAt(db: Connection, source: string, now: Date = new Date()) {
+  const row = (await db.query<{ reset_at: Date }>('SELECT reset_at FROM radar_api_limits WHERE source = $1', [source])).rows[0];
+  if (!row) return null;
+  let reset = new Date(row.reset_at).getTime();
+  while (reset <= now.getTime()) reset += CYCLE_MS;
+  return new Date(reset).toISOString().slice(0, 10);
+}
+
 /** The requests that can still be sent without going over the plan. */
 export async function requestsLeft(db: Connection, source: string, quota: number, now: Date = new Date()) {
   const limit = await providerLimit(db, source, quota, now);

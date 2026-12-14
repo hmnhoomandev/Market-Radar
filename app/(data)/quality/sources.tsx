@@ -4,22 +4,24 @@
 import Link from 'next/link';
 import s from './quality.module.css';
 import { Panel } from '../../components/panel';
-import { number, periodLabel } from '../../../lib/format';
+import { dayLabel, number, periodLabel } from '../../../lib/format';
+import { missingDays } from '../../../lib/pipeline/next-step';
 import type { LoadRow, SourceRow } from '../../../lib/pipeline/sources';
 
 const when = (value: string | null) => value
   ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/Zurich' }).format(new Date(value))
   : '—';
 
-const addHref = (source?: string) => `/quality?add=file${source ? `&source=${source}` : ''}#add`;
+const addHref = (source: string) => `/quality?add=file&source=${source}`;
 
-export type TechmapCard = { left: number; waiting: { id: string }[] };
+export type TechmapCard = { left: number; resetAt: string | null; loadedThrough: string | null; today: string; waiting: { id: string }[] };
 
 /** TechMap has its card before anything was loaded from it: it is where the first postings come from. */
 const unloaded: SourceRow = { source: 'techmap', name: 'TechMap', kind: 'API', jobs: 0, counted: 0, linked: 0, not_it: 0, to_check: 0, from: null, to: null, complete: null, last_load: null };
 
 export function SourceCards({ sources, editor, techmap }: { sources: SourceRow[]; editor: boolean; techmap: TechmapCard }) {
   const rows = sources.some(row => row.source === 'techmap') ? sources : [...sources, unloaded];
+  const gap = missingDays(techmap.loadedThrough, techmap.today);
   return <div className={s.cards}>
     {rows.map(row => <section className={`panel ${s.source}`} key={row.source} aria-label={row.name}>
       <h2>{row.name} <small>· {row.kind}</small></h2>
@@ -29,17 +31,18 @@ export function SourceCards({ sources, editor, techmap }: { sources: SourceRow[]
         {row.last_load
           ? <>Last load {when(row.last_load.finished_at)}{row.last_load.new_jobs !== null && <>: {number(row.last_load.new_jobs)} new</>}</>
           : 'Nothing loaded yet'}
-        {row.source === 'techmap' && <><br />{number(techmap.left)} requests left on the free plan</>}
-        {row.source === 'techmap' && editor && techmap.waiting.length > 0 && <><br /><Link className="text-link" href={`/quality?upload=${techmap.waiting[0].id}#add`}>Fetched postings wait to be loaded</Link></>}
+        {row.source === 'techmap' && gap && <><br /><b className={s.gap}>Missing {dayLabel(gap.from)} to {dayLabel(gap.to)} ({number(gap.days)} {gap.days === 1 ? 'day' : 'days'})</b></>}
+        {row.source === 'techmap' && <><br />{number(techmap.left)} requests left on the free plan{techmap.resetAt && `, new ones on ${dayLabel(techmap.resetAt)}`}</>}
+        {row.source === 'techmap' && editor && techmap.waiting.length > 0 && <><br /><Link className="text-link" href={`/quality?upload=${techmap.waiting[0].id}`}>Downloaded postings wait to be loaded</Link></>}
       </p>
       {editor && (row.source === 'techmap'
-        ? <Link className="button" href="/quality?add=techmap#add">Get postings</Link>
+        ? <Link className="button quiet" href="/quality?add=techmap">Get postings</Link>
         : <Link className="button quiet" href={addHref(row.source)}>Upload a new file</Link>)}
     </section>)}
     {editor && <section className={`panel ${s.source} ${s.add}`} aria-label="Add data">
       <h2>Add data</h2>
-      <p className={s.note}>A file from a new provider: JSON, CSV, Excel (.xlsx) or TXT table.</p>
-      <Link className="button quiet" href={addHref()}>Upload a file</Link>
+      <p className={s.note}>From TechMap or from a file of a new provider.</p>
+      <Link className="button quiet" href="/quality?add=source">Add data</Link>
     </section>}
   </div>;
 }

@@ -11,15 +11,19 @@ import { one, type Query } from '../../../lib/query';
 import { number } from '../../../lib/format';
 import { jobSummary } from '../../../lib/pipeline/status';
 import { postingGaps } from '../../../lib/metrics/insights';
-import { attentionKinds, qualitySummary } from '../../../lib/pipeline/quality';
+import { attentionKinds, qualitySummary, uncheckedSource } from '../../../lib/pipeline/quality';
 import { QualityTab } from './quality-tab';
 import { LoadHistory, SourceCards } from './sources';
 import { AddData, ReviewUpload } from './upload';
+import { AllDone, ChooseSource, FlowSteps, HowItWorks, NextStepCard } from './flow';
+import { nextStep } from '../../../lib/pipeline/next-step';
+import { aiState } from '../../../lib/pipeline/ai-run';
+import { configuredModel } from '../../../lib/ai/openrouter';
 import { readUpload } from '../../../lib/pipeline/uploads';
 import { reviewFile } from '../../../lib/pipeline/upload-review';
 import { sourcesOverview } from '../../../lib/pipeline/sources';
 import { techmapLoadedThrough, waitingFetches } from '../../../lib/pipeline/techmap-pull';
-import { requestsLeft, TECHMAP_MONTHLY_REQUESTS, TECHMAP_SOURCE } from '../../../lib/sources/techmap/client';
+import { quotaResetAt, requestsLeft, TECHMAP_MONTHLY_REQUESTS, TECHMAP_SOURCE } from '../../../lib/sources/techmap/client';
 import { zurichDate } from '../../../lib/pipeline/rules/flags';
 import { TechmapDialog } from './techmap';
 import { ReadWithAi } from './ai';
@@ -51,29 +55,34 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
   const tab = list || one(query, 'tab') === 'quality' ? 'quality' : 'sources';
   const db = role && databaseEnabled() ? await database() : null;
   const summary = db ? await qualitySummary(db) : null;
+  const uploadId = one(query, 'upload');
+  const upload = editor && uploadId && db ? await readUpload(db, uploadId) : null;
+  // A step of adding data takes the whole page: no tabs, cards or history (docs/guided-data-plan.md §3).
+  const step = !editor || tab === 'quality' ? null : upload ? 'check' : one(query, 'add') ?? (done === 'loaded' ? 'ai' : null);
 
   return <><PageHead title="Data Sources and Quality" info="Where the job postings come from, how to add new ones, and how far to trust them. This page is about the data, not the market.">
-    {role && <Link className="button" href="/review">Check postings</Link>}</PageHead>
+    {step && <Link className={s.plain} href="/quality">Close and go back</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
-    {one(query, 'fetched') && <p className="notice" role="status" data-tone="ok">Fetched {number(Number(one(query, 'fetched')) || 0)} postings with {number(Number(one(query, 'requests')) || 0)} requests. Check them, then load.</p>}
-    {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source')}. <a className="text-link" href="#ai">Read them with AI</a> to complete them.</p>}
+    {one(query, 'fetched') && <p className="notice" role="status" data-tone="ok">Downloaded {number(Number(one(query, 'fetched')) || 0)} postings with {number(Number(one(query, 'requests')) || 0)} requests.</p>}
+    {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source')}.</p>}
     {done === 'catalogues' && <p className="notice" role="status" data-tone="ok">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status" data-tone="ok">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
     {!db && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
     {db && summary && <>
-      <nav className={s.tabs} aria-label="Data views">
+      {!step && <nav className={s.tabs} aria-label="Data views">
         <Link href="/quality" aria-current={tab === 'sources' ? 'page' : undefined}>Sources</Link>
         <Link href="/quality?tab=quality" aria-current={tab === 'quality' ? 'page' : undefined}>Quality
           {summary.attention.total > 0 && <span title="Items that need a look">{number(summary.attention.total)}</span>}</Link>
-      </nav>
+      </nav>}
       {tab === 'quality'
         ? <QualityTab db={db} summary={summary} list={list} editor={editor} synced={done === 'catalogues' || done === 'esco-started'} />
-        : <SourcesTab db={db} editor={editor} query={query} />}
+        : step ? <Step db={db} step={step} upload={upload} query={query} />
+          : <Home db={db} editor={editor} />}
     </>}
   </>;
 }
 
-/** What the TechMap dialog holds: the choice in the URL, otherwise the last three months, from where loading stopped. */
+/** What the TechMap steps hold: the choice in the URL, otherwise from the last day loaded (or three months) until today. */
 function techmapChoice(query: Query, loadedThrough: string | null) {
   const day = (value: string | undefined) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
   const total = one(query, 'total');
@@ -85,21 +94,55 @@ function techmapChoice(query: Query, loadedThrough: string | null) {
   };
 }
 
-async function SourcesTab({ db, editor, query }: { db: Awaited<ReturnType<typeof database>>; editor: boolean; query: Query }) {
-  const uploadId = one(query, 'upload');
-  const add = one(query, 'add');
+type Db = Awaited<ReturnType<typeof database>>;
+
+/** One step of adding data. */
+async function Step({ db, step, upload, query }: { db: Db; step: string; upload: Awaited<ReturnType<typeof readUpload>>; query: Query }) {
+  if (upload) return <ReviewUpload upload={upload} review={await reviewFile(db, upload)} />;
   const source = one(query, 'source');
+  if (step === 'file') {
+    const known = (await sourcesOverview(db)).sources.map(row => ({ source: row.source, name: row.name }));
+    return <AddData key={source ?? ''} source={source} known={known} />;
+  }
+  if (step === 'techmap') {
+    const loadedThrough = await techmapLoadedThrough(db);
+    const choice = techmapChoice(query, loadedThrough);
+    return <TechmapDialog key={JSON.stringify(choice)} choice={choice} left={await requestsLeft(db, TECHMAP_SOURCE, TECHMAP_MONTHLY_REQUESTS)}
+      hasKey={Boolean(process.env.RAPIDAPI_KEY)} loadedThrough={loadedThrough} />;
+  }
+  if (step === 'ai') {
+    const loaded = one(query, 'done') === 'loaded' ? Number(one(query, 'n')) || 0 : null;
+    return <>
+      <FlowSteps kind={!source || source === TECHMAP_SOURCE ? 'techmap' : 'file'} at={4} />
+      <ReadWithAi db={db} editor done={<AllDone loaded={loaded} />} />
+    </>;
+  }
+  return <ChooseSource />;
+}
+
+async function Home({ db, editor }: { db: Db; editor: boolean }) {
   const overview = await sourcesOverview(db);
-  const upload = editor && uploadId ? await readUpload(db, uploadId) : null;
-  const left = await requestsLeft(db, TECHMAP_SOURCE, TECHMAP_MONTHLY_REQUESTS);
+  const waiting = await waitingFetches(db);
   const loadedThrough = await techmapLoadedThrough(db);
-  const choice = techmapChoice(query, loadedThrough);
+  let next = null;
+  if (editor) {
+    const { estimate, running } = await aiState(db, configuredModel());
+    const unchecked = await uncheckedSource(db);
+    next = nextStep({
+      running: running ? { id: null, label: 'AI reading' } : null,
+      waiting: waiting[0] ?? null,
+      unread: { texts: estimate.to_read, usd: estimate.estimated_usd },
+      unchecked: unchecked && (overview.sources.find(row => row.source === unchecked)?.name ?? unchecked),
+      loadedThrough,
+    });
+  }
   return <>
-    <SourceCards sources={overview.sources} editor={editor} techmap={{ left, waiting: await waitingFetches(db) }} />
-    {editor && upload && <ReviewUpload upload={upload} review={await reviewFile(db, upload)} />}
-    {editor && !upload && add === 'file' && <AddData key={source ?? ''} source={source} known={overview.sources.map(row => ({ source: row.source, name: row.name }))} />}
-    {editor && !upload && add === 'techmap' && <TechmapDialog key={JSON.stringify(choice)} choice={choice} left={left} hasKey={Boolean(process.env.RAPIDAPI_KEY)} loadedThrough={loadedThrough} />}
-    {!upload && <ReadWithAi db={db} editor={editor} />}
+    {next && <NextStepCard step={next} />}
+    <SourceCards sources={overview.sources} editor={editor} techmap={{
+      left: await requestsLeft(db, TECHMAP_SOURCE, TECHMAP_MONTHLY_REQUESTS), resetAt: await quotaResetAt(db, TECHMAP_SOURCE),
+      loadedThrough, today: zurichDate(new Date()), waiting,
+    }} />
+    <HowItWorks />
     <LoadHistory loads={overview.loads} />
   </>;
 }

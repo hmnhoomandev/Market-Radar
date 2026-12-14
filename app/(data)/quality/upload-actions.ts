@@ -37,9 +37,10 @@ export async function startUpload(form: FormData) {
     const name = data.format === 'x28' ? 'x28' : String(form.get('name') ?? '').trim() || profile?.name || source;
     const itOnly = data.format === 'table' && (profile ? profile.it_only : form.get('it_only') === 'on');
     const id = await storeUpload(db, { source, name, itOnly, fileName: file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 100), ...data });
-    target = `/quality?upload=${id}#add`;
+    target = `/quality?upload=${id}`;
   } catch (error) {
-    target = '/quality?error=' + encodeURIComponent(failure(error)) + '#add';
+    const source = String(form.get('source') ?? '').trim().toLowerCase();
+    target = `/quality?add=file${SOURCE_NAME.test(source) ? `&source=${source}` : ''}&error=${encodeURIComponent(failure(error))}`;
   }
   redirect(target);
 }
@@ -61,9 +62,9 @@ async function applyChoices(id: string, form: FormData) {
 export async function updateUpload(form: FormData) {
   await requireEditor();
   const id = String(form.get('id') ?? '');
-  let target = `/quality?upload=${id}#add`;
+  let target = `/quality?upload=${id}`;
   try { await applyChoices(id, form); }
-  catch (error) { target = '/quality?error=' + encodeURIComponent(failure(error)) + `&upload=${id}#add`; }
+  catch (error) { target = '/quality?error=' + encodeURIComponent(failure(error)) + `&upload=${id}`; }
   redirect(target);
 }
 
@@ -77,7 +78,7 @@ export async function confirmUpload(form: FormData) {
     await deleteUpload(db, id);
     target = `/quality?done=loaded&n=${added}&source=${upload.source}`;
   } catch (error) {
-    target = '/quality?error=' + encodeURIComponent(failure(error)) + `&upload=${id}#add`;
+    target = '/quality?error=' + encodeURIComponent(failure(error)) + `&upload=${id}`;
   }
   redirect(target);
 }

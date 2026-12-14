@@ -75,6 +75,16 @@ export async function qualitySummary(db: Connection): Promise<QualitySummary> {
   };
 }
 
+/** A source whose AI values nobody has checked by eye, or null. */
+export async function uncheckedSource(db: Connection) {
+  return (await db.query<{ source: string }>(
+    `SELECT j.source FROM radar_universe j
+     WHERE EXISTS (SELECT 1 FROM radar_enrichments e WHERE e.text_hash = j.text_hash AND e.valid)
+     GROUP BY j.source
+     HAVING NOT EXISTS (SELECT 1 FROM radar_spot_checks s JOIN radar_jobs k ON k.id = s.job_id WHERE k.source = j.source)
+     ORDER BY count(*) DESC, j.source LIMIT 1`)).rows[0]?.source ?? null;
+}
+
 export const attentionKinds = ['contradictions', 'tags', 'ai', 'matches'] as const;
 export type AttentionKind = typeof attentionKinds[number];
 /** One line of a list: the posting to open (none for a tag), what it is called and why it is listed. */

@@ -1,7 +1,8 @@
 // The last step of adding data: the AI reads the postings it has not seen. The amount is shown before anything is asked.
 
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 import s from './quality.module.css';
-import { Panel } from '../../components/panel';
 import { number } from '../../../lib/format';
 import { configuredModel, keyStatus } from '../../../lib/ai/openrouter';
 import type { Connection } from '../../../lib/data/db';
@@ -12,12 +13,14 @@ import { SubmitButton } from './submit';
 
 const money = (value: number) => `USD ${value < 0.1 ? value.toFixed(3) : value.toFixed(2)}`;
 
-export async function ReadWithAi({ db, editor }: { db: Connection; editor: boolean }) {
+export async function ReadWithAi({ db, editor, done }: { db: Connection; editor: boolean; /** Shown when there is nothing to read. */ done: ReactNode }) {
   const { estimate, running, failed } = await aiState(db, configuredModel());
-  if (!running && estimate.to_read === 0) return null;
+  if (!running && estimate.to_read === 0) return done;
   // The key's limit is a free question; without it (no key, no network) the estimate still stands.
   const remaining = editor && !running ? await keyStatus().then(status => status.remaining, () => null) : null;
-  return <Panel id="ai" title="Read with AI" info="The AI reads each new posting text once: skills, level, languages and more. Jobs from sources without their own tags count on the market pages only after that.">
+  return <section className={`panel ${s.step}`} aria-label="AI reading">
+    <h2>{running ? 'The AI is reading' : 'One step left: let the AI read them'}</h2>
+    <p>The AI reads each new posting text once: skills, level, languages and more. Jobs from sources without their own tags count on the market pages only after that.</p>
     {running ? <>
       <p className={s.found} role="status"><b>Reading…</b> {number(running.answered)} texts answered so far. This page follows along.</p>
       <Refresh />
@@ -27,8 +30,11 @@ export async function ReadWithAi({ db, editor }: { db: Connection; editor: boole
       {failed && <p className="notice" role="alert">The last run stopped: {failed}</p>}
       {editor && <>
         <input type="hidden" name="texts" value={estimate.to_read} />
-        <div className="actions"><SubmitButton className="button" formAction={readWithAi} busy="Starting…">Read {number(estimate.to_read)} {estimate.to_read === 1 ? 'text' : 'texts'} (about {money(estimate.estimated_usd)})</SubmitButton></div>
+        <div className={s.foot}>
+          <Link className={s.plain} href="/quality">Not now</Link>
+          <SubmitButton className={`button ${s['big-button']}`} formAction={readWithAi} busy="Starting…">Read {number(estimate.to_read)} {estimate.to_read === 1 ? 'text' : 'texts'} (about {money(estimate.estimated_usd)})</SubmitButton>
+        </div>
       </>}
     </form>}
-  </Panel>;
+  </section>;
 }

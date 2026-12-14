@@ -76,7 +76,7 @@ function Attention({ summary }: { summary: QualitySummary }) {
   const rows: [AttentionKind, number, ReactNode][] = [
     ['contradictions', attention.contradictions, <>postings with contradicting values <small>e.g. entry level and 3+ years</small></>],
     ['tags', attention.tags, <>tags without a concept</>],
-    ['ai', attention.ai, <>AI answers that failed a check or are missing {attention.unread > 0 && <small><Link href="/quality#ai">{number(attention.unread)} not read yet</Link></small>}</>],
+    ['ai', attention.ai, <>AI answers that failed a check or are missing {attention.unread > 0 && <small><Link href="/quality?add=ai">{number(attention.unread)} not read yet</Link></small>}</>],
     ['matches', attention.matches, <>postings that may repeat one from another source</>],
   ];
   const open = rows.filter(([, count]) => count > 0);

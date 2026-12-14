@@ -32,9 +32,9 @@ export async function countPostings(form: FormData) {
     if (!key) throw new Error('TechMap needs RAPIDAPI_KEY in .env.local.');
     if (since > until) throw new Error('Invalid date range: "from" is after "to".');
     const { total } = await countTechmap(await database(), { key, since, until, level: levelParam(level) });
-    target = `/quality?${query}&total=${total}#add`;
+    target = `/quality?${query}&total=${total}`;
   } catch (error) {
-    target = `/quality?${query}&error=${encodeURIComponent(message(error))}#add`;
+    target = `/quality?${query}&error=${encodeURIComponent(message(error))}`;
   }
   redirect(target);
 }
@@ -52,13 +52,14 @@ export async function fetchPostings(form: FormData) {
     const db = await database();
     const left = await requestsLeft(db, TECHMAP_SOURCE, TECHMAP_MONTHLY_REQUESTS);
     const wanted = Math.ceil((Number(form.get('total')) || 0) / TECHMAP_PAGE_SIZE);
-    const pages = Math.min(wanted, left);
+    // "Try 30 postings first" sends a smaller number with its button.
+    const pages = Math.min(wanted, left, Math.max(1, Number(form.get('pages')) || wanted));
     if (pages < 1) throw new Error('The quota leaves no request for a fetch.');
     const result = await pullTechmap(db, { key, since, until, level, pages });
     if (!result.uploadId) throw new Error(result.error ?? 'TechMap sent no postings for these filters.');
-    target = `/quality?upload=${result.uploadId}&fetched=${result.received}&requests=${result.requests}${result.error ? `&error=${encodeURIComponent(result.error)}` : ''}#add`;
+    target = `/quality?upload=${result.uploadId}&fetched=${result.received}&requests=${result.requests}${result.error ? `&error=${encodeURIComponent(result.error)}` : ''}`;
   } catch (error) {
-    target = `/quality?${query}&error=${encodeURIComponent(message(error))}#add`;
+    target = `/quality?${query}&error=${encodeURIComponent(message(error))}`;
   } finally {
     if (mine) fetching = false;
   }

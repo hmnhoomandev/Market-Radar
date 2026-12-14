@@ -12,7 +12,7 @@ let starting = false;
 
 export async function readWithAi(form: FormData) {
   await requireEditor();
-  let target = '/quality#ai';
+  let target = '/quality?add=ai';
   try {
     if (!process.env.OPENROUTER_API_KEY) throw new Error('Add OPENROUTER_API_KEY to .env.local first.');
     const db = await database();
@@ -33,7 +33,7 @@ export async function readWithAi(form: FormData) {
       } finally { starting = false; }
     });
   } catch (error) {
-    target = `/quality?error=${encodeURIComponent(error instanceof Error ? error.message : 'The run did not start.')}#ai`;
+    target = `/quality?add=ai&error=${encodeURIComponent(error instanceof Error ? error.message : 'The run did not start.')}`;
   }
   redirect(target);
 }
