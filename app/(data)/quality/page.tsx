@@ -2,6 +2,9 @@
 // tab about how far to trust them. Guests see the checks of the demo data only.
 
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { readTask, runningTask, TASK_LABELS, type TaskView } from '../../../lib/pipeline/tasks';
+import { Waiting } from './waiting';
 import s from './quality.module.css';
 import { PageHead } from '../../components/page-head';
 import { Panel } from '../../components/panel';
@@ -58,7 +61,9 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
   const uploadId = one(query, 'upload');
   const upload = editor && uploadId && db ? await readUpload(db, uploadId) : null;
   // A step of adding data takes the whole page: no tabs, cards or history (docs/guided-data-plan.md §3).
-  const step = !editor || tab === 'quality' ? null : upload ? 'check' : one(query, 'add') ?? (done === 'loaded' ? 'ai' : null);
+  const taskId = one(query, 'task');
+  const task = editor && taskId && db ? await readTask(db, taskId) : null;
+  const step = !editor || tab === 'quality' ? null : task ? 'task' : upload ? 'check' : one(query, 'add') ?? (done === 'loaded' ? 'ai' : null);
 
   return <><PageHead title="Data Sources and Quality" info="Where the job postings come from, how to add new ones, and how far to trust them. This page is about the data, not the market.">
     {step && <Link className={s.plain} href="/quality">Close and go back</Link>}</PageHead>
@@ -76,7 +81,8 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
       </nav>}
       {tab === 'quality'
         ? <QualityTab db={db} summary={summary} list={list} editor={editor} synced={done === 'catalogues' || done === 'esco-started'} />
-        : step ? <Step db={db} step={step} upload={upload} query={query} />
+        : task ? <Running task={task} />
+          : step ? <Step db={db} step={step} upload={upload} query={query} />
           : <Home db={db} editor={editor} />}
     </>}
   </>;
@@ -120,16 +126,26 @@ async function Step({ db, step, upload, query }: { db: Db; step: string; upload:
   return <ChooseSource />;
 }
 
+/** The step a background task belongs to. */
+function Running({ task }: { task: TaskView }) {
+  if (task.status === 'ok' && task.href) redirect(task.href);
+  return <>
+    <FlowSteps kind="techmap" at={task.kind === 'fetch' ? 2 : task.kind === 'load' ? 3 : 4} />
+    <Waiting key={task.id} initial={task} />
+  </>;
+}
+
 async function Home({ db, editor }: { db: Db; editor: boolean }) {
   const overview = await sourcesOverview(db);
   const waiting = await waitingFetches(db);
   const loadedThrough = await techmapLoadedThrough(db);
   let next = null;
   if (editor) {
+    const task = await runningTask(db);
     const { estimate, running } = await aiState(db, configuredModel());
     const unchecked = await uncheckedSource(db);
     next = nextStep({
-      running: running ? { id: null, label: 'AI reading' } : null,
+      running: task ? { id: task.id, label: TASK_LABELS[task.kind] } : running ? { id: null, label: 'AI reading' } : null,
       waiting: waiting[0] ?? null,
       unread: { texts: estimate.to_read, usd: estimate.estimated_usd },
       unchecked: unchecked && (overview.sources.find(row => row.source === unchecked)?.name ?? unchecked),

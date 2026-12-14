@@ -9,6 +9,7 @@ import { TECHMAP_PAGE_SIZE } from '../../../lib/sources/techmap/client';
 import { FlowSteps } from './flow';
 import { SubmitButton } from './submit';
 import { countPostings, fetchPostings } from './techmap-actions';
+import { PendingRadar } from './waiting';
 
 export type TechmapChoice = { since: string; until: string; level: 'beginner' | 'all'; total: number | null };
 
@@ -35,6 +36,7 @@ export function TechmapDialog({ choice, left, hasKey, loadedThrough }: { choice:
           <span>Next: we only count. Uses 1 of your {number(left)} requests, about 3 seconds.</span>
           <SubmitButton className={`button ${s['big-button']}`} busy="Counting…" disabled={!hasKey || left < 1}>Count the postings</SubmitButton>
         </div>
+        <PendingRadar title="Counting the postings" seconds={3} />
       </form>
     </section>
   </>;
@@ -66,10 +68,10 @@ function Download({ choice, total, left }: { choice: TechmapChoice; total: numbe
         </div>}
         <div className={s.foot}>
           {trial
-            ? <SubmitButton className={s.plain} name="pages" value={TRIAL_PAGES} busy="Downloading…">Try {TRIAL_PAGES * TECHMAP_PAGE_SIZE} postings first ({TRIAL_PAGES} requests)</SubmitButton>
+            ? <SubmitButton className={s.plain} name="pages" value={TRIAL_PAGES} busy="Starting…">Try {TRIAL_PAGES * TECHMAP_PAGE_SIZE} postings first ({TRIAL_PAGES} requests)</SubmitButton>
             : <Link className={s.plain} href={back}>Change the dates or the level</Link>}
           {pages > 0
-            ? <SubmitButton className={`button ${s['big-button']}`} busy="Downloading…">Download {reachable < total ? number(reachable) : `all ${number(total)}`}</SubmitButton>
+            ? <SubmitButton className={`button ${s['big-button']}`} busy="Starting…">Download {reachable < total ? number(reachable) : `all ${number(total)}`}</SubmitButton>
             : <Link className={`button ${s['big-button']}`} href={back}>Change the dates</Link>}
         </div>
         {trial && <Link className={s.plain} href={back}>Change the dates or the level</Link>}

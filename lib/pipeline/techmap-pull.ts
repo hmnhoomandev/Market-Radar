@@ -5,7 +5,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Connection } from '../data/db';
-import { fetchTechmap, TECHMAP_BEGINNER_LEVELS, TECHMAP_SOURCE, type FetchLike } from '../sources/techmap/client';
+import { fetchTechmap, TECHMAP_BEGINNER_LEVELS, TECHMAP_PAGE_SIZE, TECHMAP_SOURCE, type FetchLike } from '../sources/techmap/client';
 import { storeUpload } from './uploads';
 
 export type TechmapLevel = 'beginner' | 'all';
@@ -14,6 +14,8 @@ export const levelParam = (level: TechmapLevel) => (level === 'all' ? undefined 
 export type PullOptions = {
   key: string; since: string; until: string; level: TechmapLevel; pages: number;
   directory?: string; fetchImpl?: FetchLike; pauseMs?: number; now?: Date;
+  /** Called after each page with the number of pages received so far. */
+  onProgress?: (pages: number) => void;
 };
 
 export async function pullTechmap(db: Connection, options: PullOptions) {
@@ -23,7 +25,10 @@ export async function pullTechmap(db: Connection, options: PullOptions) {
   await mkdir(directory, { recursive: true });
   const result = await fetchTechmap(db, {
     key, since, until, level: levelParam(level), maxPages: pages, fetchImpl, pauseMs, now,
-    onPage: postings => writeFile(join(directory, name), JSON.stringify(postings), 'utf8'),
+    onPage: async postings => {
+      await writeFile(join(directory, name), JSON.stringify(postings), 'utf8');
+      options.onProgress?.(Math.ceil(postings.length / TECHMAP_PAGE_SIZE));
+    },
   });
   const uploadId = result.postings.length
     ? await storeUpload(db, { source: TECHMAP_SOURCE, name: 'TechMap', itOnly: false, fileName: name, content: JSON.stringify(result.postings), format: 'techmap' })

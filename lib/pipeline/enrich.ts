@@ -98,6 +98,8 @@ export type EnrichOptions = {
   concurrency?: number;
   configDirectory?: string;
   log?: (message: string) => void;
+  /** Called after each text, for the progress bar of the data page. */
+  onProgress?: (answered: number, total: number) => void;
 };
 
 type Text = { hash: string; title: string; text: string; jobIds: string[] };
@@ -162,6 +164,7 @@ export async function runEnrichment(db: Connection, options: EnrichOptions) {
           if (!outcome.enrichment) counts.failed++;
           else counts[outcome.errors.length ? 'with_errors' : 'clean']++;
           await store(text, outcome);
+          options.onProgress?.(counts.asked, todo.length);
           if (counts.asked % 25 === 0) log(`${counts.asked}/${todo.length} asked, USD ${usage.cost_usd.toFixed(3)}`);
         }
       } catch (error) {

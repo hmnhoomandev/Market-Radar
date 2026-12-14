@@ -1,15 +1,17 @@
 'use server';
+import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { requireEditor } from '../../../lib/auth/session';
 import { database } from '../../../lib/data/db';
 import { planCsv, readProfile } from '../../../lib/pipeline/csv-ingest';
+import { runTask, startTask } from '../../../lib/pipeline/tasks';
 import { loadUpload } from '../../../lib/pipeline/upload-review';
 import { deleteUpload, MAX_UPLOAD_BYTES, readUpload, saveMapping, SOURCE_NAME, storeUpload } from '../../../lib/pipeline/uploads';
 import { csvFields, type CsvMapping } from '../../../lib/sources/csv/adapter';
 import { readDataFile } from '../../../lib/sources/file/read';
 
 // Messages that were written for the editor; any other error is only logged.
-const shown = ['Match a column', 'No valid', 'A source name', 'A load of', 'An x28', 'Reference data', 'The file', 'The old XLS', 'Choose a', 'That file', 'Line ', 'Invalid as-of'];
+const shown = ['Match a column', 'No valid', 'A source name', 'A load of', 'An x28', 'Reference data', 'The file', 'The old XLS', 'Choose a', 'That file', 'Line ', 'Invalid as-of', 'The load'];
 const failure = (error: unknown) => {
   if (!(error instanceof Error) || !shown.some(prefix => error.message.startsWith(prefix))) console.error('Upload failed:', error);
   return error instanceof Error && shown.some(prefix => error.message.startsWith(prefix)) ? error.message : 'The file could not be processed. Check the server log.';
@@ -74,9 +76,13 @@ export async function confirmUpload(form: FormData) {
   let target: string;
   try {
     const { db, upload, plan } = await applyChoices(id, form);
-    const added = await loadUpload(db, upload, plan);
-    await deleteUpload(db, id);
-    target = `/quality?done=loaded&n=${added}&source=${upload.source}`;
+    const task = await startTask(db, 'load', { total: null, retry: `/quality?upload=${id}` });
+    after(() => runTask(db, task, async () => {
+      const added = await loadUpload(db, upload, plan);
+      await deleteUpload(db, id);
+      return `/quality?done=loaded&n=${added}&source=${upload.source}`;
+    }, failure));
+    target = `/quality?task=${task.id}`;
   } catch (error) {
     target = '/quality?error=' + encodeURIComponent(failure(error)) + `&upload=${id}`;
   }

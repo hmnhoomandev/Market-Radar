@@ -11,6 +11,7 @@ import { csvFields, fieldLabels, requiredFields, type CsvField } from '../../../
 import { FlowSteps } from './flow';
 import { SubmitButton } from './submit';
 import { cancelUpload, confirmUpload, startUpload, updateUpload } from './upload-actions';
+import { PendingRadar } from './waiting';
 import s from './quality.module.css';
 
 const money = (value: number) => `$${value < 0.1 ? value.toFixed(3) : value.toFixed(2)}`;
@@ -35,6 +36,7 @@ export function AddData({ known, source }: { known: { source: string; name: stri
           <span>A source name is not needed for an x28 export. Next: you check what the load would do.</span>
           <SubmitButton className={`button ${s['big-button']}`} busy="Reading the file…">Read the file</SubmitButton>
         </div>
+        <PendingRadar title="Reading your file and checking every row" seconds={5} />
       </form>
     </section>
   </>;
@@ -103,6 +105,7 @@ export function ReviewUpload({ upload, review }: { upload: Upload; review: Revie
         <SubmitButton className={`button ${s['big-button']}`} formAction={confirmUpload} busy="Loading…" disabled={loadable === 0}>
           Load {fresh > 0 ? `${number(fresh)} ${fresh === 1 ? 'job' : 'jobs'}` : 'into the database'}</SubmitButton>
       </div>
+      <PendingRadar title="Checking and saving" seconds={5} />
     </form>
     </section>
   </>;
