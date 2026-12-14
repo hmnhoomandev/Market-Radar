@@ -10,11 +10,12 @@ import { parseX28Records } from '../sources/x28/adapter';
 import { adaptPlan, reviewUpload, type CsvPlan } from './csv-ingest';
 import { ingestX28, previewX28 } from './load';
 import { ingestJobs, previewJobs } from './load-generic';
+import { isBeginnerFile } from './techmap-pull';
 import type { Upload } from './uploads';
 
 async function techmap(db: Connection, upload: Upload) {
   const adapted = adaptTechmap(JSON.parse(upload.content), { source: TECHMAP_SOURCE, lookup: await readPlaceLookup(db) });
-  return { adapted, options: { input: upload.file_name, profile: { name: 'TechMap', kind: 'api' as const, itOnly: false } } };
+  return { adapted, options: { input: upload.file_name, beginnersOnly: isBeginnerFile(upload.file_name), profile: { name: 'TechMap', kind: 'api' as const, itOnly: false } } };
 }
 
 export async function reviewFile(db: Connection, upload: Upload) {

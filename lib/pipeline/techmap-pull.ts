@@ -11,6 +11,9 @@ import { storeUpload } from './uploads';
 export type TechmapLevel = 'beginner' | 'all';
 export const levelParam = (level: TechmapLevel) => (level === 'all' ? undefined : TECHMAP_BEGINNER_LEVELS);
 
+/** Whether a fetched file holds only postings for beginners, by the name pullTechmap gives it. */
+export const isBeginnerFile = (fileName: string) => fileName.includes('-beginner-since-');
+
 export type PullOptions = {
   key: string; since: string; until: string; level: TechmapLevel; pages: number;
   directory?: string; fetchImpl?: FetchLike; pauseMs?: number; now?: Date;

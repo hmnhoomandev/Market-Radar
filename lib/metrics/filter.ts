@@ -226,7 +226,15 @@ export function filterConditions(filter: Filter, params: Params, ignore: Dimensi
 }
 
 /** `WITH j AS (...)`: the jobs of the universe that match the filter, minus the ignored dimensions. */
-export function jobsCte(filter: Filter, params: Params, ignore: Dimension[] = []) {
+/**
+ * A job that does not come only from downloads that asked for beginners (docs/guided-data-plan.md §9). A share of
+ * beginner jobs and a comparison of periods count these jobs only: the others describe what was downloaded.
+ */
+export const wideSql = (alias = 'u') => `NOT EXISTS (SELECT 1 FROM radar_jobs b WHERE b.id = ${alias}.id AND b.beginners_only)`;
+
+/** `wide`: only the jobs that shares of beginners and comparisons of periods may count. */
+export function jobsCte(filter: Filter, params: Params, ignore: Dimension[] = [], wide = false) {
   const conditions = filterConditions(filter, params, ignore);
+  if (wide) conditions.push(wideSql('u'));
   return `j AS (SELECT u.* FROM radar_universe u${conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ''})`;
 }

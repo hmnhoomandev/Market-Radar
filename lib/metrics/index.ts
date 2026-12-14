@@ -2,13 +2,13 @@
 // rule (§1.3) and returns counts and shares over the universe of resolved values, never over raw x28 values.
 
 import type { Connection } from '../data/db';
-import { periodLabel } from '../format';
+import { number, periodLabel } from '../format';
 import {
   DEMAND_MONTHS, SOURCE_LABELS, TOP_COMBINATIONS, TOP_N, TREND_MIN_ITEM_JOBS, TREND_MIN_PERIOD_JOBS, TREND_MIN_Z, TREND_ROWS,
 } from './constants';
 import {
   combinationKeySql, educationBuckets, educationBucketSql, experienceBuckets, experienceBucketSql, hardSkillRowsSql, jobsCte, monthSql,
-  Params, statedLanguagesSql, type Dimension, type EducationBucket, type ExperienceBucket, type Filter,
+  Params, statedLanguagesSql, wideSql, type Dimension, type EducationBucket, type ExperienceBucket, type Filter,
 } from './filter';
 
 export type Source = { source: string; asOf: string | null; label: string };
@@ -54,9 +54,9 @@ export function rankRows<T extends { count: number; label: string }>(rows: T[], 
 }
 
 /** Runs `WITH j AS (filtered jobs) <body>`. */
-async function withJobs<T extends object>(db: Connection, filter: Filter, ignore: Dimension[], body: (params: Params) => string) {
+async function withJobs<T extends object>(db: Connection, filter: Filter, ignore: Dimension[], body: (params: Params) => string, wide = false) {
   const params = new Params();
-  const cte = jobsCte(filter, params, ignore);
+  const cte = jobsCte(filter, params, ignore, wide);
   return (await db.query<T>(`WITH ${cte} ${body(params)}`, params.values)).rows;
 }
 
@@ -66,22 +66,37 @@ async function jobCount(db: Connection, filter: Filter, ignore: Dimension[]) {
 
 const result = <T>(data: T, base: number, source: Source, notes: string[] = []): MetricResult<T> => ({ data, base, source, notes });
 
+/** Says why some jobs are not in a share or a comparison. */
+export const narrowNote = (count: number) => `${number(count)} ${count === 1 ? 'job comes' : 'jobs come'} only from downloads that asked for beginners. `
+  + 'They are left out here, so that this describes the market rather than what was downloaded.';
+
+/** How many jobs of the selection come only from such downloads. */
+async function narrowCount(db: Connection, filter: Filter, ignore: Dimension[]) {
+  return (await withJobs<{ n: number }>(db, filter, ignore, () => `SELECT count(*) FILTER (WHERE NOT (${wideSql('j')}))::int AS n FROM j`))[0].n;
+}
+
 // M1 -------------------------------------------------------------------------------------------------
 
-export type PostingsData = { total: number; entry: number; notEntry: number; unknown: number; entryShare: number | null; unknownShare: number | null };
+export type PostingsData = {
+  total: number;
+  /** The counts by beginner status, and their base: without the jobs of beginners-only downloads. */
+  entry: number; notEntry: number; unknown: number; entryShare: number | null; unknownShare: number | null;
+};
 
 /**
  * M1. `total` applies the whole filter; the entry-level counts use the filter without `entry`, so that the card
  * keeps showing the entry-level share of the wider selection. The base is that wider selection.
  */
 export async function postingsMetric(db: Connection, filter: Filter): Promise<MetricResult<PostingsData>> {
-  const [row] = await withJobs<{ base: number; entry: number; not_entry: number; unknown: number }>(db, filter, ['entry'], () => `
-    SELECT count(*)::int AS base, count(*) FILTER (WHERE is_entry_level IS TRUE)::int AS entry,
-      count(*) FILTER (WHERE is_entry_level IS FALSE)::int AS not_entry, count(*) FILTER (WHERE is_entry_level IS NULL)::int AS unknown
-    FROM j`);
+  const [row] = await withJobs<{ base: number; entry: number; not_entry: number; unknown: number; every: number; every_entry: number }>(db, filter, ['entry'], () => `
+    SELECT count(*) FILTER (WHERE wide)::int AS base, count(*) FILTER (WHERE wide AND is_entry_level IS TRUE)::int AS entry,
+      count(*) FILTER (WHERE wide AND is_entry_level IS FALSE)::int AS not_entry, count(*) FILTER (WHERE wide AND is_entry_level IS NULL)::int AS unknown,
+      count(*)::int AS every, count(*) FILTER (WHERE is_entry_level IS TRUE)::int AS every_entry
+    FROM (SELECT j.*, ${wideSql('j')} AS wide FROM j) k`);
   const notes = filter.dropped.length ? [`Unknown filter values ignored: ${filter.dropped.join(', ')}`] : [];
+  if (row.every > row.base) notes.push(narrowNote(row.every - row.base));
   return result({
-    total: filter.entry ? row.entry : row.base, entry: row.entry, notEntry: row.not_entry, unknown: row.unknown,
+    total: filter.entry ? row.every_entry : row.every, entry: row.entry, notEntry: row.not_entry, unknown: row.unknown,
     entryShare: share(row.entry, row.base), unknownShare: share(row.unknown, row.base),
   }, row.base, await metricSource(db), notes);
 }
@@ -114,28 +129,31 @@ export async function cantonsMetric(db: Connection, filter: Filter): Promise<Met
 
 // M3 -------------------------------------------------------------------------------------------------
 
-export type RoleRow = { id: string | null; label: string; count: number; share: number | null; entryShare: number | null };
+/** `entryBase`: the jobs of the role that `entryShare` is a share of (without beginners-only downloads). */
+export type RoleRow = { id: string | null; label: string; count: number; share: number | null; entryShare: number | null; entryBase: number };
 export type RolesData = { level: 'family' | 'occupation'; family: { id: string; label: string } | null; rows: RoleRow[] };
 
 /** M3. Role families; with exactly one family selected, the occupations within it. */
 export async function rolesMetric(db: Connection, filter: Filter): Promise<MetricResult<RolesData>> {
   const source = await metricSource(db);
-  type Raw = { id: string | null; label: string; catch_all: boolean; count: number; entry: number };
+  type Raw = { id: string | null; label: string; catch_all: boolean; count: number; entry: number; wide: number };
   const toRows = (raw: Raw[], base: number) => rankRows(raw, row => row.catch_all).map(row => ({
-    id: row.id, label: row.label, count: row.count, share: share(row.count, base), entryShare: share(row.entry, row.count),
+    id: row.id, label: row.label, count: row.count, share: share(row.count, base), entryShare: share(row.entry, row.wide), entryBase: row.wide,
   }));
   if (filter.role.length === 1) {
     const family = (await db.query<{ id: string; label: string }>('SELECT id, label_en AS label FROM radar_role_family_catalog WHERE id = $1', [filter.role[0]])).rows[0];
     const base = await jobCount(db, filter, ['occ']);
     const raw = await withJobs<Raw>(db, filter, ['occ'], () => `
       SELECT j.occupation_id AS id, coalesce(o.label_en, 'occupation not mapped') AS label, j.occupation_id IS NULL AS catch_all,
-        count(*)::int AS count, count(*) FILTER (WHERE j.is_entry_level IS TRUE)::int AS entry
+        count(*)::int AS count, count(*) FILTER (WHERE j.is_entry_level IS TRUE AND ${wideSql('j')})::int AS entry,
+        count(*) FILTER (WHERE ${wideSql('j')})::int AS wide
       FROM j LEFT JOIN radar_occupations o ON o.id = j.occupation_id GROUP BY j.occupation_id, o.label_en`);
     return result({ level: 'occupation', family, rows: toRows(raw, base) }, base, source);
   }
   const base = await jobCount(db, filter, ['role', 'occ']);
   const raw = await withJobs<Raw>(db, filter, ['role', 'occ'], () => `
-    SELECT f.id, f.label_en AS label, f.catch_all, count(*)::int AS count, count(*) FILTER (WHERE j.is_entry_level IS TRUE)::int AS entry
+    SELECT f.id, f.label_en AS label, f.catch_all, count(*)::int AS count, count(*) FILTER (WHERE j.is_entry_level IS TRUE AND ${wideSql('j')})::int AS entry,
+      count(*) FILTER (WHERE ${wideSql('j')})::int AS wide
     FROM j JOIN radar_role_family_catalog f ON f.id = j.role_family_id WHERE f.is_it GROUP BY f.id, f.label_en, f.catch_all`);
   return result({ level: 'family', family: null, rows: toRows(raw, base) }, base, source);
 }
@@ -291,6 +309,10 @@ export async function demandMetric(db: Connection, filter: Filter): Promise<Metr
   let start = addMonths(asOfMonth, -DEMAND_MONTHS);
   if (filter.from && filter.from < start) start = filter.from;
   const n = (from: string, to: string) => counts.filter(row => row.month >= from && row.month <= to).reduce((sum, row) => sum + row.count, 0);
+  // The bars count every job; the comparison of two periods leaves out beginners-only downloads.
+  const compared = await withJobs<{ month: string; count: number }>(db, filter, ['period'], () =>
+    `SELECT ${monthSql('j')} AS month, count(*)::int AS count FROM j GROUP BY 1`, true);
+  const c = (from: string, to: string) => compared.filter(row => row.month >= from && row.month <= to).reduce((sum, row) => sum + row.count, 0);
   const months = monthsFrom(start, asOfMonth).map(month => ({ month, count: n(month, month), partial: month === asOfMonth }));
   const earlier = counts.filter(row => row.month < start).reduce((sum, row) => sum + row.count, 0);
 
@@ -300,11 +322,13 @@ export async function demandMetric(db: Connection, filter: Filter): Promise<Metr
   else if (filter.from) [from, to] = [filter.from, filter.from > lastComplete ? filter.from : lastComplete];
   else if (filter.to) [from, to] = [filter.to, filter.to];
   const length = monthIndex(to) - monthIndex(from) + 1;
-  const period = { from, to, count: n(from, to) };
+  const period = { from, to, count: c(from, to) };
   const previous = { from: addMonths(from, -length), to: addMonths(from, -1), count: 0 };
-  previous.count = n(previous.from, previous.to);
+  previous.count = c(previous.from, previous.to);
   const delta = period.count - previous.count;
-  return result({ months, earlier, change: { period, previous, delta, pct: previous.count ? delta / previous.count : null } }, base, source, [SNAPSHOT_CAVEAT]);
+  const narrow = base - compared.reduce((sum, row) => sum + row.count, 0);
+  return result({ months, earlier, change: { period, previous, delta, pct: previous.count ? delta / previous.count : null } }, base, source,
+    narrow ? [SNAPSHOT_CAVEAT, `In the comparison: ${narrowNote(narrow)}`] : [SNAPSHOT_CAVEAT]);
 }
 
 // M9 -------------------------------------------------------------------------------------------------
@@ -344,10 +368,11 @@ export async function trendsMetric(db: Connection, filter: Filter): Promise<Metr
       WHEN ${monthSql('j')} BETWEEN ${params.add(p0.from)} AND ${params.add(p0.to)} THEN 0
       WHEN ${monthSql('j')} BETWEEN ${params.add(p1.from)} AND ${params.add(p1.to)} THEN 1 END AS period FROM j)`;
   const [sizes] = await withJobs<{ n0: number; n1: number }>(db, filter, ['period'], params => `, ${periodSql(params)}
-    SELECT count(*) FILTER (WHERE period = 0)::int AS n0, count(*) FILTER (WHERE period = 1)::int AS n1 FROM p`);
+    SELECT count(*) FILTER (WHERE period = 0)::int AS n0, count(*) FILTER (WHERE period = 1)::int AS n1 FROM p`, true);
   const { n0, n1 } = sizes;
   const empty = { rising: [], falling: [] };
-  const notes = [SNAPSHOT_CAVEAT];
+  const narrow = await narrowCount(db, filter, ['period']);
+  const notes = narrow ? [SNAPSHOT_CAVEAT, narrowNote(narrow)] : [SNAPSHOT_CAVEAT];
   const data: TrendsData = { periods: { p0, p1, n0, n1 }, roles: empty, skills: empty, status: 'base-too-small' };
   if (!source.asOf || n0 < TREND_MIN_PERIOD_JOBS || n1 < TREND_MIN_PERIOD_JOBS) {
     const short = n0 < TREND_MIN_PERIOD_JOBS ? p0 : p1;
@@ -357,12 +382,12 @@ export async function trendsMetric(db: Connection, filter: Filter): Promise<Metr
   type Raw = { id: string; label: string; k0: number; k1: number };
   const roles = await withJobs<Raw>(db, filter, ['period'], params => `, ${periodSql(params)}
     SELECT f.id, f.label_en AS label, count(*) FILTER (WHERE p.period = 0)::int AS k0, count(*) FILTER (WHERE p.period = 1)::int AS k1
-    FROM p JOIN radar_role_family_catalog f ON f.id = p.role_family_id WHERE p.period IS NOT NULL GROUP BY f.id, f.label_en`);
+    FROM p JOIN radar_role_family_catalog f ON f.id = p.role_family_id WHERE p.period IS NOT NULL GROUP BY f.id, f.label_en`, true);
   const skills = await withJobs<Raw>(db, filter, ['period'], params => `, ${periodSql(params)}
     SELECT k.id, k.label_en AS label, count(DISTINCT h.job_id) FILTER (WHERE p.period = 0)::int AS k0,
       count(DISTINCT h.job_id) FILTER (WHERE p.period = 1)::int AS k1
     FROM p JOIN (${hardSkillRowsSql}) h ON h.job_id = p.id JOIN radar_skills k ON k.id = h.skill_id
-    WHERE k.level = 'skill' AND p.period IS NOT NULL GROUP BY k.id, k.label_en`);
+    WHERE k.level = 'skill' AND p.period IS NOT NULL GROUP BY k.id, k.label_en`, true);
   const changes = (raw: Raw[]) => {
     const rows = raw.flatMap(row => {
       const z = zScore(row.k0, n0, row.k1, n1);

@@ -135,7 +135,9 @@ async function main() {
     const result = await fetchTechmap(db, { ...query, maxPages: Number(pages ?? 5) });
     console.log(`Requests sent: ${result.requests}; this month ${result.used} of ${result.quota}; postings received: ${result.postings.length}; stopped: ${result.stopped}.`);
     if (result.postings.length) {
-      const target = out ?? `vendor-data/techmap/${new Date().toISOString().slice(0, 10)}-since-${since}.json`;
+      // The name says when the file holds beginner postings only; the load marks them (docs/guided-data-plan.md §9).
+      const only = query.level === TECHMAP_BEGINNER_LEVELS ? '-beginner' : '';
+      const target = out ?? `vendor-data/techmap/${new Date().toISOString().slice(0, 10)}${only}-since-${since}.json`;
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, JSON.stringify(result.postings), 'utf8');
       console.log(`Saved to ${target}. Load it with: ingest techmap ${target}`);
@@ -150,7 +152,8 @@ async function main() {
     const { TECHMAP_SOURCE } = await import('../lib/sources/techmap/client');
     const db = await database();
     const adapted = adaptTechmap(JSON.parse(await readFile(file, 'utf8')), { source: TECHMAP_SOURCE, lookup: await readPlaceLookup(db) });
-    const options = { input: basename(file), asOf, profile: { name: 'TechMap', kind: 'api' as const, itOnly: false } };
+    const beginnersOnly = basename(file).includes('-beginner-since-');
+    const options = { input: basename(file), asOf, beginnersOnly, profile: { name: 'TechMap', kind: 'api' as const, itOnly: false } };
     const started = Date.now();
     if (preview) {
       const { report, warnings } = await previewJobs(db, TECHMAP_SOURCE, adapted, options);

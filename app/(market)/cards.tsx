@@ -4,7 +4,7 @@ import { Info } from '../components/info';
 import { Icon, type IconName } from '../components/icons';
 import { REACH_TITLE } from '../components/filters';
 import { number, percent, periodLabel, shortMonth } from '../../lib/format';
-import { SNAPSHOT_CAVEAT } from '../../lib/metrics';
+import { SNAPSHOT_CAVEAT, narrowNote } from '../../lib/metrics';
 import { percentChange, pointChange, type Span } from '../../lib/metrics/insights';
 import type { Filter } from '../../lib/metrics/filter';
 import { explorerHref, filterHref, techRowHref, toggleHref } from '../../lib/metrics/explorer';
@@ -55,7 +55,8 @@ function Kpi({ label, info, value, sub, delta, href, on, children }: {
 export function KeyFigures({ filter, metrics }: { filter: Filter; metrics: Metrics }) {
   const { jobs, employers, entry, reach, periods } = metrics.highlights.data;
   const compared = `${periodLabel(periods.now.from, periods.now.to)} is compared with ${periodLabel(periods.before.from, periods.before.to)}${periods.selected ? ', the period of the same length before the selected one' : ''}.`;
-  const caveat = <p>{compared} {SNAPSHOT_CAVEAT}</p>;
+  const { narrow } = metrics.highlights.data;
+  const caveat = <><p>{compared} {SNAPSHOT_CAVEAT}</p>{narrow > 0 && <p>{narrowNote(narrow)}</p>}</>;
   return <section className={s.kpis} aria-label="Key figures" data-radar="key-figures">
     <Kpi label="IT jobs" value={number(jobs.total)} sub="in this selection"
       delta={<Delta value={percentChange(jobs.created)} unit="%" before={periods.before} />}

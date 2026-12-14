@@ -4,7 +4,7 @@
 import type { Connection } from '../data/db';
 import { MIN_BASE_SHARE, TOP_N } from './constants';
 import { addMonths, allMetrics, metricSource, rankRows, share, type MetricResult } from './index';
-import { hardSkillRowsSql, jobsCte, monthSql, Params, reachableSql, statedLanguagesSql, type Dimension, type Filter } from './filter';
+import { hardSkillRowsSql, jobsCte, monthSql, Params, reachableSql, wideSql, statedLanguagesSql, type Dimension, type Filter } from './filter';
 
 export const PROGRAMMING = 'tech:cat-programming';
 /** SQL sits under Databases in the catalogue, but people look for it as a language (I4). */
@@ -26,9 +26,9 @@ export const technologySql = (view: TechView | 'both') => {
 /** The short name of a technology: the catalogue calls SQL "SQL / relational databases". */
 export const technologyLabel = (id: string, label: string) => (id === SQL ? 'SQL' : label);
 
-async function rows<T extends object>(db: Connection, filter: Filter, ignore: Dimension[], body: (params: Params) => string) {
+async function rows<T extends object>(db: Connection, filter: Filter, ignore: Dimension[], body: (params: Params) => string, wide = false) {
   const params = new Params();
-  const cte = jobsCte(filter, params, ignore);
+  const cte = jobsCte(filter, params, ignore, wide);
   return (await db.query<T>(`WITH ${cte} ${body(params)}`, params.values)).rows;
 }
 
@@ -46,6 +46,8 @@ export type HighlightsData = {
   employers: { total: number; posting: Change };
   entry: { count: number; base: number; share: number | null; change: ShareChange };
   reach: { count: number; base: number; share: number | null; change: ShareChange };
+  /** Jobs that come only from beginners-only downloads: left out of the changes and the two shares. */
+  narrow: number;
 };
 
 const monthCount = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
@@ -74,16 +76,17 @@ export async function highlightsMetric(db: Connection, filter: Filter): Promise<
   const [created] = await rows<{ n1: number; n0: number; e1: number; e0: number }>(db, filter, ['period'], params => `
     SELECT count(*) FILTER (WHERE p = 1)::int AS n1, count(*) FILTER (WHERE p = 0)::int AS n0,
       count(DISTINCT company_id) FILTER (WHERE p = 1 AND NOT via_agency)::int AS e1, count(DISTINCT company_id) FILTER (WHERE p = 0 AND NOT via_agency)::int AS e0
-    FROM (SELECT j.*, ${period(params)} AS p FROM j) j`);
+    FROM (SELECT j.*, ${period(params)} AS p FROM j) j`, true);
+  const [narrow] = await rows<{ n: number }>(db, filter, [], () => `SELECT count(*) FILTER (WHERE NOT (${wideSql('j')}))::int AS n FROM j`);
 
   /** A share of the selection without its own filter (the own-dimension rule), now and in the period before. */
   const shareOf = async (dimension: 'entry' | 'reach', condition: string) => {
     const [whole] = await rows<{ base: number; count: number }>(db, filter, [dimension], () =>
-      `SELECT count(*)::int AS base, count(*) FILTER (WHERE ${condition})::int AS count FROM j`);
+      `SELECT count(*)::int AS base, count(*) FILTER (WHERE ${condition})::int AS count FROM j`, true);
     const [split] = await rows<{ b1: number; b0: number; c1: number; c0: number }>(db, filter, [dimension, 'period'], params => `
       SELECT count(*) FILTER (WHERE p = 1)::int AS b1, count(*) FILTER (WHERE p = 0)::int AS b0,
         count(*) FILTER (WHERE p = 1 AND ${condition})::int AS c1, count(*) FILTER (WHERE p = 0 AND ${condition})::int AS c0
-      FROM (SELECT j.*, ${period(params)} AS p FROM j) j`);
+      FROM (SELECT j.*, ${period(params)} AS p FROM j) j`, true);
     return {
       count: whole.count, base: whole.base, share: share(whole.count, whole.base),
       change: { now: share(split.c1, split.b1), before: share(split.c0, split.b0), baseNow: split.b1, baseBefore: split.b0 },
@@ -97,6 +100,7 @@ export async function highlightsMetric(db: Connection, filter: Filter): Promise<
       employers: { total: all.employers, posting: { now: created.e1, before: created.e0 } },
       entry: await shareOf('entry', 'j.is_entry_level IS TRUE'),
       reach: await shareOf('reach', reachableSql('j')),
+      narrow: narrow.n,
     },
     base: all.total, source, notes: [],
   };

@@ -64,7 +64,7 @@ export function RolesPanel({ result, filter }: { result: Metrics['roles']; filte
         href: row.id ? toggleHref(filter, occupations ? 'occ' : 'role', row.id) : undefined,
         selected: row.id !== null && (occupations ? filter.occ : filter.role).includes(row.id),
         other: row.id === null || row.id === 'rf:other-it',
-        title: `${row.label}: ${jobs(row.count)}; open to beginners ${percent(row.entryShare, row.count)}`,
+        title: `${row.label}: ${jobs(row.count)}; open to beginners ${percent(row.entryShare, row.entryBase)}`,
       }))} />
   </Panel>;
 }

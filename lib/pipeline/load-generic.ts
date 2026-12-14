@@ -41,6 +41,8 @@ export type GenericOptions = {
   configDirectory?: string;
   /** Saved with the load, so that the source is known by name, and its CSV columns next time. */
   profile?: SourceProfile;
+  /** True when the file holds only postings for beginners (a download that asked for them). */
+  beginnersOnly?: boolean;
 };
 
 type Entry = { job: CanonicalJob; raw: unknown };
@@ -105,7 +107,7 @@ export async function ingestJobs(db: Connection, source: string, adapted: Adapte
              delimiter = excluded.delimiter, mapping = excluded.mapping, updated_at = now()`,
           [source, options.profile.name, options.profile.kind ?? 'file', options.profile.itOnly ?? false, options.profile.delimiter ?? null, JSON.stringify(options.profile.mapping ?? {})]);
       }
-      const loaded = await load(tx, source, runId, entries.filter(({ job }) => stored.has(job.id)), entries, asOf, entry, warn);
+      const loaded = await load(tx, source, runId, entries.filter(({ job }) => stored.has(job.id)), entries, asOf, entry, warn, options.beginnersOnly ?? false);
       await writeLinks(tx, source, runId, asOf, decisions);
       return loaded;
     });
@@ -122,7 +124,7 @@ export async function ingestJobs(db: Connection, source: string, adapted: Adapte
 }
 
 async function load(db: Connection, source: string, runId: string, entries: Entry[], every: Entry[], asOf: string,
-  entry: Awaited<ReturnType<typeof readEntryTerms>>, warn: (message: string) => void) {
+  entry: Awaited<ReturnType<typeof readEntryTerms>>, warn: (message: string) => void, beginnersOnly: boolean) {
   const jobs = entries.map(item => item.job);
   const ids = jobs.map(job => job.id);
 
@@ -176,9 +178,9 @@ async function load(db: Connection, source: string, runId: string, entries: Entr
   for (let start = 0; start < jobRows.length; start += 500) {
     const { rows } = await db.query<{ id: string; inserted: boolean }>(
       `INSERT INTO radar_jobs(id, source, external_id, url, title, created_at, updated_at, closed_at, first_seen, last_seen, company_id, workload_min, workload_max,
-         via_agency, agency_reason, text_clean, text_hash, run_id, role_family_id, is_it)
+         via_agency, agency_reason, text_clean, text_hash, run_id, role_family_id, is_it, beginners_only)
        SELECT id, source, external_id, url, title, created_at, updated_at, closed_at, first_seen, last_seen, company_id, workload_min, workload_max,
-         via_agency, agency_reason, text_clean, text_hash, run_id, $2, true
+         via_agency, agency_reason, text_clean, text_hash, run_id, $2, true, $3
        FROM jsonb_to_recordset($1::jsonb) AS t(id text, source text, external_id text, url text, title text, created_at timestamptz, updated_at timestamptz,
          closed_at timestamptz, first_seen date, last_seen date, company_id text, workload_min smallint, workload_max smallint, via_agency boolean,
          agency_reason text, text_clean text, text_hash text, run_id text)
@@ -186,9 +188,11 @@ async function load(db: Connection, source: string, runId: string, entries: Entr
          closed_at = excluded.closed_at, company_id = excluded.company_id, workload_min = excluded.workload_min, workload_max = excluded.workload_max,
          via_agency = excluded.via_agency, agency_reason = excluded.agency_reason, text_clean = excluded.text_clean, text_hash = excluded.text_hash, run_id = excluded.run_id
        WHERE radar_jobs.updated_at IS NULL OR excluded.updated_at IS NULL OR excluded.updated_at >= radar_jobs.updated_at
-       RETURNING id, (xmax = 0) AS inserted`, [JSON.stringify(jobRows.slice(start, start + 500)), OTHER_IT]);
+       RETURNING id, (xmax = 0) AS inserted`, [JSON.stringify(jobRows.slice(start, start + 500)), OTHER_IT, beginnersOnly]);
     for (const row of rows) applied.set(row.id, row.inserted);
   }
+  // A job that a load for all levels has seen belongs to the wide sample, whatever brought it first.
+  if (!beginnersOnly) await db.query('UPDATE radar_jobs SET beginners_only = false WHERE id = ANY($1::text[]) AND beginners_only', [ids]);
   await db.query(
     'UPDATE radar_jobs SET first_seen = LEAST(first_seen, $2::date), last_seen = GREATEST(last_seen, $2::date) WHERE id = ANY($1::text[])', [ids, asOf]);
   const appliedIds = [...applied.keys()];

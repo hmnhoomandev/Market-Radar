@@ -7,6 +7,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, database } from '../lib/data/db';
+import { emptyFilter } from '../lib/metrics/filter';
+import { postingsMetric } from '../lib/metrics/index';
+import { highlightsMetric } from '../lib/metrics/insights';
 import { pullTechmap, techmapLoadedThrough, waitingFetches } from '../lib/pipeline/techmap-pull';
 import { loadUpload, reviewFile } from '../lib/pipeline/upload-review';
 import { readUpload } from '../lib/pipeline/uploads';
@@ -209,4 +212,32 @@ test('a fetch for the page keeps what it bought, waits for the editor and loads 
   assert.equal(await loadUpload(db, upload, null), 2);
   assert.equal(await techmapLoadedThrough(db), '2026-12-01');
   assert.equal(await loadUpload(db, upload, null), 0);
+});
+
+test('a download for beginners only is left out of the beginner share until a wider load sees the job', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-beginners-'));
+  context.after(async () => { await closeDatabase(); await rm(directory, { recursive: true, force: true }); });
+  process.env.LOCAL_DATABASE = '1';
+  process.env.LOCAL_DATABASE_DIR = directory;
+  const db = await database();
+  await loadCatalogues(db, await readCatalogues());
+  const load = (postings: unknown[], beginnersOnly: boolean) =>
+    ingestJobs(db, 'techmap', adaptTechmap(postings, { source: 'techmap', lookup }), { input: 'file.json', beginnersOnly });
+  const junior = (n: number) => posting(n, { title: `Junior Software Engineer ${n}`, careerLevel: 'Junior' });
+  await load([junior(1), junior(2), junior(3)], true);
+  await load([posting(4, { title: 'Senior Software Engineer', careerLevel: 'Senior' })], false);
+  const figures = async () => (await highlightsMetric(db, emptyFilter())).data;
+  let data = await figures();
+  assert.deepEqual([data.jobs.total, data.entry.count, data.entry.base, data.narrow], [4, 0, 1, 3]);
+  const postings = await postingsMetric(db, emptyFilter());
+  assert.deepEqual([postings.data.total, postings.base], [4, 1]);
+  assert.match(postings.notes.join(' '), /3 jobs come only from downloads that asked for beginners/);
+
+  // A load for all levels that sees one of them again puts it into the wide sample.
+  await load([junior(1)], false);
+  data = await figures();
+  assert.deepEqual([data.entry.count, data.entry.base, data.narrow], [1, 2, 2]);
+  // Seeing it again in a beginners-only download takes it out of nothing.
+  await load([junior(1)], true);
+  assert.equal((await figures()).narrow, 2);
 });

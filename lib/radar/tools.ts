@@ -10,7 +10,7 @@ import { MIN_BASE_SHARE } from '../metrics/constants';
 import { BUILDER_PATH, builderQuery, builderTable, builderTrend, dimensionKeys, dimensions, groupFilter, isDimension, pickGroups, type BuilderState, type DimensionKey } from '../metrics/builder';
 import { filterHref, OVERVIEW_PATH, selectionLabel } from '../metrics/explorer';
 import { educationBuckets, experienceBuckets, hardSkillRowsSql, readFilter, type Filter } from '../metrics/filter';
-import { SNAPSHOT_CAVEAT, trendsMetric, type Source, type TrendRow } from '../metrics/index';
+import { narrowNote, SNAPSHOT_CAVEAT, trendsMetric, type Source, type TrendRow } from '../metrics/index';
 import { highlightsMetric, insightsMetric, percentChange, pointChange, PROGRAMMING, SQL, technologyLabel } from '../metrics/insights';
 import { JOBS_PATH } from '../metrics/jobs';
 import type { Query } from '../query';
@@ -274,7 +274,7 @@ async function keyFigures(context: ToolContext, args: Record<string, unknown>): 
         open_to_beginners_share_change_points: points(pointChange(data.entry.change)),
         for_our_learners_share_change_points: points(pointChange(data.reach.change)),
       },
-      caveat: SNAPSHOT_CAVEAT, ...unknown,
+      caveat: data.narrow ? `${SNAPSHOT_CAVEAT} ${narrowNote(data.narrow)}` : SNAPSHOT_CAVEAT, ...unknown,
     },
     figures: [figure],
   };

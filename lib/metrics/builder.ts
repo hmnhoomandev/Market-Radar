@@ -96,6 +96,9 @@ export type BuilderTable = {
   cells: Cell[];
 };
 
+/** A table by beginner status is a share of beginners, so it leaves out beginners-only downloads (filter.ts). */
+const beginnerShares = (x: DimensionKey | null, by: DimensionKey | null) => [x, by].some(dimension => dimension === 'entry' || dimension === 'reach');
+
 async function labelsFor(db: Connection, dimension: DimensionKey, groups: Group[]) {
   if (fixedLabels[dimension]) for (const group of groups) group.label = fixedLabels[dimension]![group.key] ?? group.key;
   if (dimension === 'month') for (const group of groups) group.label = monthLabel(group.key);
@@ -115,7 +118,7 @@ function order(dimension: DimensionKey, groups: Group[]) {
 /** Counts by x, or by x and a split; the whole filter applies (no own-dimension rule, unlike the Overview panels). */
 export async function builderTable(db: Connection, filter: Filter, x: DimensionKey, by: DimensionKey | null): Promise<BuilderTable> {
   const params = new Params();
-  const head = `WITH ${jobsCte(filter, params)}, a AS (${dimensionSql[x]})${by ? `, b AS (${dimensionSql[by]})` : ''}`;
+  const head = `WITH ${jobsCte(filter, params, [], beginnerShares(x, by))}, a AS (${dimensionSql[x]})${by ? `, b AS (${dimensionSql[by]})` : ''}`;
   const run = <T extends object>(body: string) => db.query<T>(`${head} ${body}`, params.values).then(result => result.rows);
   const total = (await run<{ n: number }>('SELECT count(*)::int AS n FROM j'))[0].n;
   const rows = await run<Group>('SELECT key, min(label) AS label, bool_or(other) AS other, min(sort) AS sort, count(DISTINCT job_id)::int AS jobs FROM a GROUP BY key');
@@ -140,7 +143,7 @@ export async function builderTable(db: Connection, filter: Filter, x: DimensionK
 export async function dimensionMembers(db: Connection, filter: Filter, x: DimensionKey) {
   const params = new Params();
   const members = (await db.query<{ job_id: string; key: string; label: string; other: boolean; sort: number | null }>(
-    `WITH ${jobsCte(filter, params)}, a AS (${dimensionSql[x]}) SELECT DISTINCT job_id, key, label, other, sort FROM a`, params.values)).rows;
+    `WITH ${jobsCte(filter, params, [], beginnerShares(x, null))}, a AS (${dimensionSql[x]}) SELECT DISTINCT job_id, key, label, other, sort FROM a`, params.values)).rows;
   const groups = new Map<string, Group & { ids: Set<string> }>();
   for (const row of members) {
     const group = groups.get(row.key) ?? { key: row.key, label: row.label, other: row.other, sort: row.sort, jobs: 0, ids: new Set<string>() };
@@ -177,7 +180,7 @@ export async function builderTrend(db: Connection, filter: Filter, dimension: Di
   const months = await trendMonthList(db, filter);
   const [first, last] = [months[0], months[months.length - 1]];
   const params = new Params();
-  const head = `WITH ${jobsCte(filter, params)}, m AS (SELECT j.id AS job_id, ${monthSql('j')} AS month FROM j)`;
+  const head = `WITH ${jobsCte(filter, params, [], beginnerShares(dimension, null))}, m AS (SELECT j.id AS job_id, ${monthSql('j')} AS month FROM j)`;
   const totalsRows = (await db.query<{ month: string; n: number }>(`${head} SELECT month, count(*)::int AS n FROM m GROUP BY month`, params.values)).rows;
   const totals = months.map(month => totalsRows.find(row => row.month === month)?.n ?? 0);
   if (!dimension || dimension === 'month') return { months, totals, series: [{ key: 'all', label: 'All jobs', counts: totals }], dimension: null, more: 0 };
