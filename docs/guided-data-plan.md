@@ -1,7 +1,7 @@
 # Data Sources and Quality: a guided page and honest waiting
 
 Plan of 2026-12-14. Mockup (clickable, private until shared): https://claude.ai/artifact/4gkgKTVCwdeHAkDzbgwF9T.
-Status: waiting for the user's approval; no code yet.
+Status: the Sources flow is liked (2026-12-14); the Quality tab (§5) waits for approval; no code yet.
 
 ## 1. What the user asked for
 
@@ -34,7 +34,7 @@ Status: waiting for the user's approval; no code yet.
 
 ## 4. Waiting
 
-One component for every long action: a radar sweep, a title, one plain sentence, a progress bar when the total is
+One component for every long action: a radar sweep on a white card in the project colours (decided by the user), a title, one plain sentence, a progress bar when the total is
 known, "N s so far · about M left", and "you may leave this page".
 
 | Action | Total known | First estimate (measured on 2026-12-14) |
@@ -52,7 +52,30 @@ for 60 s it says that it stopped, never an endless animation.
 AI Radar: the engine already sends status messages (`lib/radar/engine.ts`). They become a list of phases with ticks,
 with a timer and Stop.
 
-## 5. Architecture
+## 5. The Quality tab
+
+The page keeps two tabs, Sources and Quality (decided by the user). Quality follows the same rules: one next step, one
+primary button.
+
+- **Next step:** what a person should check now, for example the postings of a source nobody has checked yet.
+- **Three answers** in words and numbers: is the AI right, complete, fresh.
+- **Look for yourself**, with a source filter:
+  - *Random*: a fair sample. Only these (and the 20 of the first spot check) count for the accuracy score.
+  - *Doubtful*: the AI and the source disagree, a value contradicts another, or an answer failed a check. The model
+    reports no confidence, so these signals stand in for doubt. They are for finding errors and do not count in the
+    score, which they would pull down unfairly (*Claude*).
+  - *Search*: one posting by title or company.
+- **One posting at a time:** the text with the AI's quote highlighted beside the values; Right or Wrong for each,
+  "Everything is right" for the quick case, then "Save and next". The full field list and the skills stay reachable
+  under "Show all values".
+- **A correction counts.** "Wrong" asks for the right value and stores it as a manual value, which already wins over AI
+  and source (`lib/pipeline/resolve.ts`). Today a check is only counted and changes nothing (*Claude*, to be confirmed).
+- **Result:** how many values were right, by source; the score on the tab follows.
+
+Data: `radar_spot_checks` gets the sampling mode (migration `db/015_check_mode.sql`); the accuracy reads random checks
+only. The existing `/review` page becomes this card view.
+
+## 6. Architecture
 
 - **Long work leaves the request.** Fetching, loading and reading run with `after()` in the server process, as the AI
   run does now. The click answers at once.
@@ -68,7 +91,7 @@ with a timer and Stop.
   `prefers-reduced-motion`; progress is announced to screen readers; 390 px width works.
 - Before coding: read the guides for `after()`, route handlers and forms in `node_modules/next/dist/docs/`.
 
-## 6. Steps
+## 7. Steps
 
 Each ends with lint, types, tests, build and a local commit.
 
@@ -78,13 +101,14 @@ Each ends with lint, types, tests, build and a local commit.
 4. `radar_tasks`, background work and the progress route, with tests for stopped and repeated runs.
 5. The waiting component on count, download, file, load and AI reading.
 6. AI Radar: phases, timer, usual time.
-7. Quality tab: each of the three questions gets a one-sentence verdict and, where something can be done, one button.
-8. Walk through both flows in a browser on a copy of the database (laptop, phone, keyboard, reduced motion), with a
+7. Quality tab: next step, three answers, the choice of postings.
+8. The one-posting check with corrections, the sampling mode and the result screen; tests for the accuracy and for
+   a correction reaching the market pages.
+9. Walk through both flows in a browser on a copy of the database (laptop, phone, keyboard, reduced motion), with a
    fake TechMap and a fake model, so that no quota or money is spent.
 
 Done when: someone who has not seen the page loads a file and reads it with AI without any explanation.
 
-## 7. Not in this plan
+## 8. Not in this plan
 
-Old `.xls` files, a queue for several editors, changes to what the market pages count. The mockup does not show the
-Quality tab (step 7 keeps its layout).
+Old `.xls` files, a queue for several editors, changes to the rules of what the market pages count.
