@@ -64,7 +64,7 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 
 ## 8. How far to trust it (2 min)
 
-- **Quality** opens with five numbers: 357 loaded, 286 counted (the ⓘ: 62 not IT, 9 duplicates), 81% of x28 tag uses mapped to ESCO or our catalogue, AI right on 90% of 120 checked values (x28: 67% on the 3 fields it gives), 173 open issues. Each section below opens on a click.
+- **Data** (signed in) opens on **Sources**: a card per source with its way to get more, and the load history. Its **Quality** tab shows stored → used with the reasons, three questions (is the AI right, is the information complete, how fresh is it), what needs a look, and the technical details folded.
 - Say clearly: Claude did the spot check on the user's behalf, so these accuracy figures are a first reading, not an independent check.
 - Open **Open issues** → **Latest issues**: each links to its posting, including jobs the AI moved out of IT, which show why they are not counted.
 - **Check postings** leads to the spot check, where people label 20 postings to measure the AI and x28.

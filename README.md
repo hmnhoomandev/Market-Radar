@@ -14,7 +14,7 @@ This branch (`feature/ai-radar`) gives AI Radar its own page with three modes an
 | `/brief` | everyone | The brief for coaches: one month of a selection on one sheet, to print or copy as text |
 | `/reports` | everyone | Saved Overview and Builder views. Demo reports stay in the visitor’s browser. Staff reports are shared with the team. |
 | `/policy` | everyone | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
-| `/quality` | everyone | A five-number summary, then how the data is built and how far to trust it |
+| `/quality` | everyone | Data: the sources, adding files (JSON, CSV, TXT, XLSX) or TechMap postings, the AI step, and how far to trust the result; guests see the demo checks only |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
 | `/radar` | everyone | AI Radar: questions in any language, typed or dictated (the text appears while you speak), answered from the same data and read aloud. The chat is on the right, what it talks about on the left. Three modes: **Tour** shows the site's own pages and lights what the answer names; **Grains** tells the answer with one grain per job, as bars or on the map of the cantons; **Chat** answers in text with the charts beside it. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
 | `/settings` | everyone | Account, the data you see and the menu |

@@ -1,6 +1,6 @@
 # The data page, redesigned (plan)
 
-Status: approved by the user on 2026-12-14; being built. Steps 1–5 done. Mockup (private, example numbers):
+Status: approved by the user on 2026-12-14; being built. All seven steps done on 2026-12-14. Mockup (private, example numbers):
 https://claude.ai/artifact/9MYDreyRa9B2jJZsE1krTR
 
 ## What is wrong today
@@ -55,5 +55,10 @@ old `.xls` format is not read (save it as `.xlsx` or CSV).
 *Claude, step 5:* the dialog asks for Switzerland only (the product is about the Swiss market and places are matched
 to cantons), so the mockup's country choice is left out. The title words are the widest list that was counted. What is
 left of the quota comes from RapidAPI's answer headers, which follow the subscription's cycle.
+
+*Claude, step 7:* checked in a browser at 1366 and 390 px on a copy of the real database: no sideways scrolling, no page
+errors, the Tab key reaches the tabs, cards, buttons and load history in order; 123 tests pass. The app has no dark
+theme, so there was none to check. Not run for real: a TechMap request and an AI run from the page (both spend quota or
+money); their code is covered by tests with a fake API.
 
 Not in this plan: buttons that decide a duplicate or mark a rejected record as IT, and loading on a schedule.

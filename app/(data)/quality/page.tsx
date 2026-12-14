@@ -22,6 +22,7 @@ import { techmapLoadedThrough, waitingFetches } from '../../../lib/pipeline/tech
 import { requestsLeft, TECHMAP_MONTHLY_REQUESTS, TECHMAP_SOURCE } from '../../../lib/sources/techmap/client';
 import { zurichDate } from '../../../lib/pipeline/rules/flags';
 import { TechmapDialog } from './techmap';
+import { ReadWithAi } from './ai';
 
 export default async function Data({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
@@ -53,7 +54,7 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
     {role && <Link className="button" href="/review">Check postings</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
     {one(query, 'fetched') && <p className="notice" role="status" data-tone="ok">Fetched {number(Number(one(query, 'fetched')) || 0)} postings with {number(Number(one(query, 'requests')) || 0)} requests. Check them, then load.</p>}
-    {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source')}. The AI reads them in the next run.</p>}
+    {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source')}. <a className="text-link" href="#ai">Read them with AI</a> to complete them.</p>}
     {done === 'catalogues' && <p className="notice" role="status" data-tone="ok">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status" data-tone="ok">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
     {!db && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
@@ -96,6 +97,7 @@ async function SourcesTab({ db, editor, query }: { db: Awaited<ReturnType<typeof
     {editor && upload && <ReviewUpload upload={upload} review={await reviewFile(db, upload)} />}
     {editor && !upload && add === 'file' && <AddData key={source ?? ''} source={source} known={overview.sources.map(row => ({ source: row.source, name: row.name }))} />}
     {editor && !upload && add === 'techmap' && <TechmapDialog key={JSON.stringify(choice)} choice={choice} left={left} hasKey={Boolean(process.env.RAPIDAPI_KEY)} loadedThrough={loadedThrough} />}
+    {!upload && <ReadWithAi db={db} editor={editor} />}
     <LoadHistory loads={overview.loads} />
   </>;
 }

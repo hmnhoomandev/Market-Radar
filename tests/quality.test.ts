@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, database } from '../lib/data/db';
 import { ingestJobs } from '../lib/pipeline/load-generic';
+import { aiState, refusal } from '../lib/pipeline/ai-run';
 import { attentionList, qualitySummary } from '../lib/pipeline/quality';
+import { startRun } from '../lib/pipeline/runs';
 import { placeLookup } from '../lib/sources/csv/adapter';
 import { adaptTechmap } from '../lib/sources/techmap/adapter';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
@@ -63,6 +65,20 @@ test('stored, used and why not; months of the current year; what needs a look', 
   assert.deepEqual(summary.completeness, { place: 2 / 3, text: 1, workload: 1 / 3, level: 1 / 3 });
   // Unread texts: q3, q4, q5 (not q6, which is removed); with the dropped value of q2 that is four postings.
   assert.deepEqual(summary.attention, { contradictions: 1, tags: 1, ai: 4, unread: 3, matches: 0, total: 6 });
+
+  // What a run would read, and how a running one is followed.
+  const before = await aiState(db, 'fake');
+  assert.deepEqual([before.estimate.to_read, before.running, before.failed], [3, null, null]);
+  const run = await startRun(db, 'enrich', 'all', 'fake enrich-2');
+  await db.query(`INSERT INTO radar_enrichments(job_id, run_id, model, prompt_version, text_hash, valid)
+    SELECT id, $1, 'fake', 'enrich-2', text_hash, true FROM radar_jobs WHERE external_id = 'q3'`, [run]);
+  const during = await aiState(db, 'fake');
+  assert.deepEqual([during.estimate.to_read, during.running?.answered], [2, 1]);
+  assert.equal(refusal({ to_read: 2, estimated_usd: 0.003 }, 2, 1), null);
+  assert.match(refusal({ to_read: 3, estimated_usd: 0.004 }, 2, 1)!, /more than the 2/);
+  assert.match(refusal({ to_read: 2, estimated_usd: 0.5 }, 2, 0.1)!, /USD 0.10 left/);
+  assert.match(refusal({ to_read: 0, estimated_usd: 0 }, 2, null)!, /nothing left/);
+  await db.query("DELETE FROM radar_enrichments WHERE run_id = $1", [run]);
 
   const contradictions = await attentionList(db, 'contradictions');
   assert.deepEqual(contradictions.map(row => [row.job_id, row.title, row.note]), [['techmap:q1', 'Software Developer 1', 'entry level, but asks for 3 years']]);
