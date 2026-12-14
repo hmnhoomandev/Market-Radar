@@ -3,14 +3,17 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, database } from '../lib/data/db';
+import { pullTechmap, techmapLoadedThrough, waitingFetches } from '../lib/pipeline/techmap-pull';
+import { loadUpload, reviewFile } from '../lib/pipeline/upload-review';
+import { readUpload } from '../lib/pipeline/uploads';
 import { ingestJobs, previewJobs } from '../lib/pipeline/load-generic';
 import { placeLookup } from '../lib/sources/csv/adapter';
 import { adaptTechmap, techmapPostings } from '../lib/sources/techmap/adapter';
-import { countTechmap, fetchTechmap, requestsUsed, reserveRequest, usageMonth, type FetchLike } from '../lib/sources/techmap/client';
+import { countTechmap, fetchTechmap, recordLimit, requestsLeft, requestsUsed, reserveRequest, usageMonth, type FetchLike } from '../lib/sources/techmap/client';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
 
 const lookup = placeLookup([{ code: 'ZH', labels: ['Zürich', 'Zurich'] }, { code: 'BE', labels: ['Bern'] }, { code: 'GE', labels: ['Genève', 'Geneva'] }], []);
@@ -160,4 +163,50 @@ test('the client counts every request, pages until the last page, and stops at t
   assert.deepEqual([again.report.intake.known, again.report.intake.new], [24, 0]);
   const profile = (await db.query<{ kind: string; name: string; it_only: boolean }>("SELECT kind, name, it_only FROM radar_source_profiles WHERE source = 'techmap'")).rows[0];
   assert.deepEqual(profile, { kind: 'api', name: 'TechMap', it_only: false });
+});
+
+test('what the provider says is left comes before the calendar month', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-techmap-limit-'));
+  context.after(async () => { await closeDatabase(); await rm(directory, { recursive: true, force: true }); });
+  process.env.LOCAL_DATABASE = '1';
+  process.env.LOCAL_DATABASE_DIR = directory;
+  const db = await database();
+  const headers = (values: Record<string, string>) => ({ get: (name: string) => values[name] ?? null });
+  const december = new Date('2026-12-20T00:00:00Z');
+  await recordLimit(db, 'techmap', headers({ 'x-ratelimit-requests-remaining': '2', 'x-ratelimit-requests-reset': String(25 * 24 * 3600) }), december);
+  // A new calendar month inside the same paid cycle: still only what the provider said.
+  const january = new Date('2027-01-02T00:00:00Z');
+  assert.equal(await requestsLeft(db, 'techmap', 100, january), 2);
+  assert.equal(await reserveRequest(db, 'techmap', 100, '2027-01', january), 1);
+  assert.equal(await reserveRequest(db, 'techmap', 100, '2027-01', january), 2);
+  assert.equal(await reserveRequest(db, 'techmap', 100, '2027-01', january), null);
+  // After the cycle ends there is a full quota again, whatever the month's counter says.
+  const later = new Date('2027-01-20T00:00:00Z');
+  assert.equal(await requestsLeft(db, 'techmap', 100, later), 100);
+  assert.equal(await reserveRequest(db, 'techmap', 100, '2027-01', later), 3);
+  assert.equal(await requestsLeft(db, 'techmap', 100, later), 99);
+  // An answer without the headers changes nothing.
+  await recordLimit(db, 'techmap', undefined, later);
+  assert.equal(await requestsLeft(db, 'techmap', 100, later), 99);
+});
+
+test('a fetch for the page keeps what it bought, waits for the editor and loads once', async context => {
+  const directory = await mkdtemp(join(tmpdir(), 'market-radar-techmap-pull-'));
+  context.after(async () => { await closeDatabase(); await rm(directory, { recursive: true, force: true }); });
+  process.env.LOCAL_DATABASE = '1';
+  process.env.LOCAL_DATABASE_DIR = join(directory, 'db');
+  const db = await database();
+  await loadCatalogues(db, await readCatalogues());
+  const answer = { result: [posting(1, { dateCreated: '2026-11-20T08:00:00.000Z' }), posting(2, { dateCreated: '2026-12-01T08:00:00.000Z' })] };
+  const fetchImpl: FetchLike = async () => ({ ok: true, status: 200, json: async () => answer });
+  const result = await pullTechmap(db, { key: 'fake-key', since: '2026-11-01', until: '2026-12-13', level: 'beginner', pages: 3, directory: join(directory, 'out'), fetchImpl, pauseMs: 0 });
+  assert.deepEqual([result.received, result.requests, result.stopped], [2, 1, 'end']);
+  assert.equal((await waitingFetches(db)).length, 1);
+  const upload = (await readUpload(db, result.uploadId!))!;
+  assert.equal(JSON.parse(await readFile(join(directory, 'out', upload.file_name), 'utf8')).length, 2);
+  assert.equal((await reviewFile(db, upload)).preview?.report.new, 2);
+  assert.equal(await techmapLoadedThrough(db), null);
+  assert.equal(await loadUpload(db, upload, null), 2);
+  assert.equal(await techmapLoadedThrough(db), '2026-12-01');
+  assert.equal(await loadUpload(db, upload, null), 0);
 });

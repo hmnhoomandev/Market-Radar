@@ -13,9 +13,15 @@ const when = (value: string | null) => value
 
 const addHref = (source?: string) => `/quality?add=file${source ? `&source=${source}` : ''}#add`;
 
-export function SourceCards({ sources, editor }: { sources: SourceRow[]; editor: boolean }) {
+export type TechmapCard = { left: number; waiting: { id: string }[] };
+
+/** TechMap has its card before anything was loaded from it: it is where the first postings come from. */
+const unloaded: SourceRow = { source: 'techmap', name: 'TechMap', kind: 'API', jobs: 0, counted: 0, linked: 0, not_it: 0, to_check: 0, from: null, to: null, complete: null, last_load: null };
+
+export function SourceCards({ sources, editor, techmap }: { sources: SourceRow[]; editor: boolean; techmap: TechmapCard }) {
+  const rows = sources.some(row => row.source === 'techmap') ? sources : [...sources, unloaded];
   return <div className={s.cards}>
-    {sources.map(row => <section className={`panel ${s.source}`} key={row.source} aria-label={row.name}>
+    {rows.map(row => <section className={`panel ${s.source}`} key={row.source} aria-label={row.name}>
       <h2>{row.name} <small>· {row.kind}</small></h2>
       <p className={s.big}>{number(row.counted)} <small>jobs counted</small></p>
       <p className={s.note}>
@@ -23,8 +29,12 @@ export function SourceCards({ sources, editor }: { sources: SourceRow[]; editor:
         {row.last_load
           ? <>Last load {when(row.last_load.finished_at)}{row.last_load.new_jobs !== null && <>: {number(row.last_load.new_jobs)} new</>}</>
           : 'Nothing loaded yet'}
+        {row.source === 'techmap' && <><br />{number(techmap.left)} requests left on the free plan</>}
+        {row.source === 'techmap' && editor && techmap.waiting.length > 0 && <><br /><Link className="text-link" href={`/quality?upload=${techmap.waiting[0].id}#add`}>Fetched postings wait to be loaded</Link></>}
       </p>
-      {editor && row.source !== 'techmap' && <Link className="button quiet" href={addHref(row.source)}>Upload a new file</Link>}
+      {editor && (row.source === 'techmap'
+        ? <Link className="button" href="/quality?add=techmap#add">Get postings</Link>
+        : <Link className="button quiet" href={addHref(row.source)}>Upload a new file</Link>)}
     </section>)}
     {editor && <section className={`panel ${s.source} ${s.add}`} aria-label="Add data">
       <h2>Add data</h2>

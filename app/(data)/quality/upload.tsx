@@ -15,8 +15,9 @@ import s from './quality.module.css';
 const money = (value: number) => `$${value < 0.1 ? value.toFixed(3) : value.toFixed(2)}`;
 const fromLabel = { saved: 'The matching saved for this source.', guessed: 'Matched by the column names. Check it.', given: 'The matching you chose.' } as const;
 
-const Steps = ({ at }: { at: number }) => <ol className={s.steps} aria-label="Steps">
-  {['Choose the file', 'Check and preview', 'Load', 'Read with AI'].map((step, index) =>
+const fileSteps = ['Choose the file', 'Check and preview', 'Load', 'Read with AI'];
+export const Steps = ({ names = fileSteps, at }: { names?: string[]; at: number }) => <ol className={s.steps} aria-label="Steps">
+  {names.map((step, index) =>
     <li key={step} aria-current={index === at ? 'step' : undefined}>{index + 1} · {step}</li>)}
 </ol>;
 
@@ -42,8 +43,9 @@ export function ReviewUpload({ upload, review }: { upload: Upload; review: Revie
   const { plan, preview, error } = review;
   const report = preview?.report;
   const fresh = report ? report.new + report.to_check : 0;
-  return <Panel id="add" title={`Check ${upload.file_name}`} info="Nothing is stored yet. Look at what the load would do, change what is wrong, press Update to see the result again, and Load when it looks right.">
-    <Steps at={1} />
+  const fetched = upload.format === 'techmap';
+  return <Panel id="add" title={fetched ? 'Check the fetched postings' : `Check ${upload.file_name}`} info="Nothing is stored yet. Look at what the load would do, change what is wrong, press Update to see the result again, and Load when it looks right.">
+    <Steps names={fetched ? ['Choose and count', 'Fetch', 'Check and preview', 'Load', 'Read with AI'] : undefined} at={fetched ? 2 : 1} />
     <form className={s.review}>
       <input type="hidden" name="id" value={upload.id} />
       {plan ? <>
@@ -63,7 +65,7 @@ export function ReviewUpload({ upload, review }: { upload: Upload; review: Revie
           </label>)}
         </div>
         {plan.missing.length > 0 && <p className="notice" role="alert">Match a column to: {plan.missing.map(field => fieldLabels[field as CsvField]).join(', ')}.</p>}
-      </> : <p><b>An x28 export.</b> Its fields are known, so there is nothing to match.</p>}
+      </> : <p><b>{fetched ? 'From TechMap.' : 'An x28 export.'}</b> Its fields are known, so there is nothing to match.</p>}
       {error && <p className="notice" role="alert">{error}</p>}
       {report && <div className={s.preview}>
         <p><b>{number(report.arrived)}</b> records · <b>{number(report.invalid)}</b> unusable · <b>{number(report.repeated)}</b> repeated in the file · <b>{number(report.known)}</b> already known · <b>{number(report.linked)}</b> same job from another source · <b>{number(report.not_it)}</b> not IT · <b>{number(report.to_check)}</b> to check</p>
@@ -75,7 +77,7 @@ export function ReviewUpload({ upload, review }: { upload: Upload; review: Revie
       <div className="actions">
         {plan && <button className="button quiet" formAction={updateUpload} type="submit">Update preview</button>}
         <button className="button" formAction={confirmUpload} type="submit" data-primary disabled={!report || fresh + report.known + report.linked === 0}>Load into the database</button>
-        <button className="button quiet" formAction={cancelUpload} type="submit" formNoValidate>Cancel</button>
+        <button className="button quiet" formAction={cancelUpload} type="submit" formNoValidate>{fetched ? 'Discard' : 'Cancel'}</button>
       </div>
     </form>
   </Panel>;

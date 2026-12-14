@@ -48,7 +48,7 @@ async function applyChoices(id: string, form: FormData) {
   const db = await database();
   const upload = await readUpload(db, id);
   if (!upload) throw new Error('That file is gone: uploads are kept for a day. Send it again.');
-  if (upload.format === 'x28') return { db, upload, plan: null };
+  if (upload.format !== 'table') return { db, upload, plan: null };
   const name = String(form.get('name') ?? '').trim() || upload.name;
   const itOnly = form.get('it_only') === 'on';
   const mapping = mappingOf(form);

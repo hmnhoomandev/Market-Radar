@@ -18,6 +18,10 @@ import { AddData, ReviewUpload } from './upload';
 import { readUpload } from '../../../lib/pipeline/uploads';
 import { reviewFile } from '../../../lib/pipeline/upload-review';
 import { sourcesOverview } from '../../../lib/pipeline/sources';
+import { techmapLoadedThrough, waitingFetches } from '../../../lib/pipeline/techmap-pull';
+import { requestsLeft, TECHMAP_MONTHLY_REQUESTS, TECHMAP_SOURCE } from '../../../lib/sources/techmap/client';
+import { zurichDate } from '../../../lib/pipeline/rules/flags';
+import { TechmapDialog } from './techmap';
 
 export default async function Data({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
@@ -48,6 +52,7 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
   return <><PageHead title="Data" info="Where the job postings come from, how to add new ones, and how far to trust them. This page is about the data, not the market.">
     {role && <Link className="button" href="/review">Check postings</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
+    {one(query, 'fetched') && <p className="notice" role="status" data-tone="ok">Fetched {number(Number(one(query, 'fetched')) || 0)} postings with {number(Number(one(query, 'requests')) || 0)} requests. Check them, then load.</p>}
     {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source')}. The AI reads them in the next run.</p>}
     {done === 'catalogues' && <p className="notice" role="status" data-tone="ok">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status" data-tone="ok">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
@@ -60,20 +65,37 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
       </nav>
       {tab === 'quality'
         ? <QualityTab db={db} summary={summary} list={list} editor={editor} synced={done === 'catalogues' || done === 'esco-started'} />
-        : <SourcesTab db={db} editor={editor} upload={one(query, 'upload')} add={one(query, 'add')} source={one(query, 'source')} />}
+        : <SourcesTab db={db} editor={editor} query={query} />}
     </>}
   </>;
 }
 
-async function SourcesTab({ db, editor, upload: uploadId, add, source }: {
-  db: Awaited<ReturnType<typeof database>>; editor: boolean; upload: string | undefined; add: string | undefined; source: string | undefined;
-}) {
+/** What the TechMap dialog holds: the choice in the URL, otherwise the last three months, from where loading stopped. */
+function techmapChoice(query: Query, loadedThrough: string | null) {
+  const day = (value: string | undefined) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
+  const total = one(query, 'total');
+  return {
+    since: day(one(query, 'since')) ?? loadedThrough ?? zurichDate(new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)),
+    until: day(one(query, 'until')) ?? zurichDate(new Date()),
+    level: one(query, 'level') === 'all' ? 'all' as const : 'beginner' as const,
+    total: total && /^\d+$/.test(total) ? Number(total) : null,
+  };
+}
+
+async function SourcesTab({ db, editor, query }: { db: Awaited<ReturnType<typeof database>>; editor: boolean; query: Query }) {
+  const uploadId = one(query, 'upload');
+  const add = one(query, 'add');
+  const source = one(query, 'source');
   const overview = await sourcesOverview(db);
   const upload = editor && uploadId ? await readUpload(db, uploadId) : null;
+  const left = await requestsLeft(db, TECHMAP_SOURCE, TECHMAP_MONTHLY_REQUESTS);
+  const loadedThrough = await techmapLoadedThrough(db);
+  const choice = techmapChoice(query, loadedThrough);
   return <>
-    <SourceCards sources={overview.sources} editor={editor} />
+    <SourceCards sources={overview.sources} editor={editor} techmap={{ left, waiting: await waitingFetches(db) }} />
     {editor && upload && <ReviewUpload upload={upload} review={await reviewFile(db, upload)} />}
     {editor && !upload && add === 'file' && <AddData key={source ?? ''} source={source} known={overview.sources.map(row => ({ source: row.source, name: row.name }))} />}
+    {editor && !upload && add === 'techmap' && <TechmapDialog key={JSON.stringify(choice)} choice={choice} left={left} hasKey={Boolean(process.env.RAPIDAPI_KEY)} loadedThrough={loadedThrough} />}
     <LoadHistory loads={overview.loads} />
   </>;
 }

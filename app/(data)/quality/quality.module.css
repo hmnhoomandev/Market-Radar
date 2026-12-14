@@ -436,3 +436,19 @@ details.fold > summary:hover {
   font-weight: 600;
   color: var(--accent-dark);
 }
+
+.found {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.upload select {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}

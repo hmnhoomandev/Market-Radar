@@ -110,9 +110,11 @@ async function main() {
     for (const warning of warnings.slice(0, 30)) console.log(`warning: ${warning}`);
     console.log(`${sourceName} load finished in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
   } else if (command === 'quota' && source === 'techmap' && !file) {
-    const { TECHMAP_MONTHLY_REQUESTS, TECHMAP_SOURCE, requestsUsed, usageMonth } = await import('../lib/sources/techmap/client');
-    const used = await requestsUsed(await database(), TECHMAP_SOURCE);
-    console.log(`TechMap, ${usageMonth()} (UTC): ${used} requests used of ${quotaOption ?? TECHMAP_MONTHLY_REQUESTS}.`);
+    const { TECHMAP_MONTHLY_REQUESTS, TECHMAP_SOURCE, requestsLeft, requestsUsed, usageMonth } = await import('../lib/sources/techmap/client');
+    const db = await database();
+    const used = await requestsUsed(db, TECHMAP_SOURCE);
+    const left = await requestsLeft(db, TECHMAP_SOURCE, Number(quotaOption ?? TECHMAP_MONTHLY_REQUESTS));
+    console.log(`TechMap: ${left} requests left; ${used} counted in ${usageMonth()} (UTC).`);
   } else if ((command === 'fetch' || command === 'count') && source === 'techmap' && !file) {
     const { mkdir, writeFile } = await import('node:fs/promises');
     const { dirname } = await import('node:path');
