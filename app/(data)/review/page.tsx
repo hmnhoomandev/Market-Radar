@@ -24,10 +24,10 @@ export default async function Review({ searchParams }: { searchParams: Promise<Q
   const done = data?.sample.entries.filter(entry => entry.reviewed).length ?? 0;
 
   return <><PageHead title="Spot check" info={<>Check what the AI and the source say about {SAMPLE_SIZE} postings against the text (about 30–40 minutes).
-    The result is the accuracy per field on the Data page.</>}><Link className="button quiet" href="/quality?tab=quality">Data quality</Link></PageHead>
+    The result is the accuracy per field on the Data Sources and Quality page.</>}><Link className="button quiet" href="/quality?tab=quality">Data quality</Link></PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
     {one(query, 'saved') && <p className="notice" role="status" data-tone="ok">Saved. {data?.sample.entries.length ? `${done} of ${data.sample.entries.length} postings checked.` : ''}</p>}
-    {one(query, 'done') && <p className="notice" role="status" data-tone="ok">All postings in the sample are checked. Run <code>npm run evaluate</code> or open the Data page for the accuracy.</p>}
+    {one(query, 'done') && <p className="notice" role="status" data-tone="ok">All postings in the sample are checked. Run <code>npm run evaluate</code> or open Data Sources and Quality for the accuracy.</p>}
     {!session && <Panel title="Staff access"><p className="empty">This page is for signed-in staff.</p>
       <p className="button-row"><Link className="button" href="/signin">Sign in</Link></p></Panel>}
     {session && !data && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}

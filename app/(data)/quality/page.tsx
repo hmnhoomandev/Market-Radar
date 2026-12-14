@@ -24,13 +24,15 @@ import { zurichDate } from '../../../lib/pipeline/rules/flags';
 import { TechmapDialog } from './techmap';
 import { ReadWithAi } from './ai';
 
+export const metadata = { title: 'Data Sources and Quality · Market Radar' };
+
 export default async function Data({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
   const { staff, db: dataset, kind } = await currentDataset();
   if (kind === 'demo') {
     const [jobs, gaps] = dataset ? await Promise.all([jobSummary(dataset), postingGaps(dataset)]) : [null, null];
     return <>
-      <PageHead title="Data quality" data info="Coverage and missing values in the synthetic postings shown in this demo." />
+      <PageHead title="Data Sources and Quality" data info="Coverage and missing values in the synthetic postings shown in this demo." />
       <Panel title="Demo dataset checks">
         {jobs && gaps ? <div className="metrics">
           <div className="metric"><span>Postings loaded</span><strong>{number(jobs.jobs)}</strong></div>
@@ -50,7 +52,7 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
   const db = role && databaseEnabled() ? await database() : null;
   const summary = db ? await qualitySummary(db) : null;
 
-  return <><PageHead title="Data" info="Where the job postings come from, how to add new ones, and how far to trust them. This page is about the data, not the market.">
+  return <><PageHead title="Data Sources and Quality" info="Where the job postings come from, how to add new ones, and how far to trust them. This page is about the data, not the market.">
     {role && <Link className="button" href="/review">Check postings</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
     {one(query, 'fetched') && <p className="notice" role="status" data-tone="ok">Fetched {number(Number(one(query, 'fetched')) || 0)} postings with {number(Number(one(query, 'requests')) || 0)} requests. Check them, then load.</p>}

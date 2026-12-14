@@ -152,8 +152,8 @@ svg [data-radar-lit] path { fill: var(--accent-deep) !important; stroke: #111827
 .nav-group { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
 .nav-group > span { padding: 8px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
 .nav-link {
-  display: flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: var(--radius-sm);
-  background: none; color: var(--ink-2); font-size: 14px; font-weight: 500; text-align: left; white-space: nowrap; box-shadow: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--ink-2); font-size: 14px; font-weight: 500; text-align: left; line-height: 1.3; box-shadow: none; cursor: pointer;
   transition: background .15s, color .15s;
 }
 .nav-link svg { flex: none; color: var(--faint); transition: color .15s; }
@@ -167,7 +167,7 @@ svg [data-radar-lit] path { fill: var(--accent-deep) !important; stroke: #111827
 .app[data-collapsed='true'] .who { display: none; }
 .app[data-collapsed='true'] .brand-mark { display: block; }
 .app[data-collapsed='true'] .sidebar-top { flex-direction: column; align-items: center; padding: 2px 0 12px; }
-.app[data-collapsed='true'] .nav-link { justify-content: center; padding: 0; }
+.app[data-collapsed='true'] .nav-link { justify-content: center; height: 36px; padding: 0; }
 .app[data-collapsed='true'] .nav-group { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
 .mobile-bar { display: none; }
 .scrim { display: none; }
