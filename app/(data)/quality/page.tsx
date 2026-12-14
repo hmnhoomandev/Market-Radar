@@ -76,7 +76,7 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
     {(checking || result) && <Link className={s.plain} href="/quality?tab=quality">Close and go back</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
     {one(query, 'fetched') && <p className="notice" role="status" data-tone="ok">Downloaded {number(Number(one(query, 'fetched')) || 0)} postings with {number(Number(one(query, 'requests')) || 0)} requests.</p>}
-    {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source')}.</p>}
+    {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source') === TECHMAP_SOURCE ? 'TechMap' : one(query, 'source')}.</p>}
     {done === 'catalogues' && <p className="notice" role="status" data-tone="ok">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status" data-tone="ok">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
     {!db && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}

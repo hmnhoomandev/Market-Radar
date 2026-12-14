@@ -453,7 +453,6 @@ details.fold > summary:hover {
   color: var(--muted);
 }
 .big-button,
-.actions .big-button,
 .next .big-button {
   min-height: 46px;
   padding: 0 26px;
@@ -661,8 +660,13 @@ button.plain:hover,
 @keyframes draw {
   from { stroke-dashoffset: 60; }
 }
-.done .actions {
+.done :global(.actions) {
   justify-content: center;
+}
+/* A link shaped as a button keeps the button's white words, not the link colour of its row. */
+.done :global(.actions) a.big-button {
+  color: #fff;
+  text-decoration: none;
 }
 .how ol {
   margin: 12px 0 0;
@@ -832,6 +836,8 @@ button.plain:hover,
   gap: 8px 12px;
   margin: 0;
   padding: 10px 14px 12px;
+  /* A fieldset is otherwise as wide as its longest choice. */
+  min-width: 0;
   border: 2px solid var(--line);
   border-radius: 12px;
   background: var(--card);
@@ -843,6 +849,8 @@ button.plain:hover,
 .fact select {
   flex: 1 1 180px;
   min-height: 40px;
+  min-width: 0;
+  max-width: 100%;
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -853,6 +861,7 @@ button.plain:hover,
 .fact q, .facts li q { flex: 1 0 100%; display: block; font-size: 12px; color: var(--muted); }
 .aiValue { flex: 1 1 140px; }
 .verdict { font-size: 13px; }
+.fix select { min-width: 0; flex: 1 1 0; }
 .yesNo { display: flex; gap: 8px; }
 .yesNo button { min-width: 74px; min-height: 40px; background: var(--card); }
 .yesNo button[data-tone='ok'] { border-color: var(--up); color: var(--up); }
@@ -874,4 +883,8 @@ button.plain:hover,
 @media (max-width: 900px) {
   .checkGrid { grid-template-columns: minmax(0, 1fr); }
   .posting { position: static; max-height: 45vh; }
+}
+/* On a step of adding data and in a check, the main button sits where the floating AI Radar button would. */
+:global(body):has(.step, .checkGrid, .done) :global(.radar-launcher) {
+  display: none;
 }
