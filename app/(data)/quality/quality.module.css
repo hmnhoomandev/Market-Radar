@@ -800,3 +800,78 @@ button.plain:hover,
     transition: none;
   }
 }
+
+/* Checking postings by eye (docs/guided-data-plan.md §5). */
+.checkTitle { margin: 0 0 10px; font-size: 18px; }
+.checkTitle small { display: block; font-size: 13px; font-weight: 400; color: var(--faint); }
+.checkHead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; font-size: 13px; color: var(--faint); }
+.checkHead b { color: var(--ink); }
+.checkHead > div { flex: 1 1 180px; height: 8px; }
+.checkGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.posting {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.posting mark { border-radius: 2px; background: #fde68a; }
+.facts { display: grid; gap: 8px; }
+.facts > p { margin: 0; font-size: 13px; color: var(--muted); }
+.fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.fact legend { padding: 0 4px; font-size: 12px; color: var(--faint); }
+.fact[data-state='right'] { border-color: var(--real-line); }
+.fact[data-state='wrong'] { border-color: var(--down); }
+.fact[data-state='open'] { border-color: var(--accent-line); }
+.fact select {
+  flex: 1 1 180px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+.fact q, .facts li q { flex: 1 0 100%; display: block; font-size: 12px; color: var(--muted); }
+.aiValue { flex: 1 1 140px; }
+.verdict { font-size: 13px; }
+.yesNo { display: flex; gap: 8px; }
+.yesNo button { min-width: 74px; min-height: 40px; background: var(--card); }
+.yesNo button[data-tone='ok'] { border-color: var(--up); color: var(--up); }
+.yesNo button[data-tone='no'] { border-color: var(--down); color: var(--down); }
+.yesNo button[data-tone]:hover { background: var(--card-2); }
+.yesNo button[data-tone='ok'][aria-pressed='true'] { background: var(--up); color: #fff; }
+.yesNo button[data-tone='no'][aria-pressed='true'] { background: var(--down); color: #fff; }
+.fix { display: flex; flex: 1 0 100%; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.facts > details ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.facts > details li { padding: 6px 0; border-top: 1px solid var(--line-soft); }
+.facts li small { color: var(--faint); }
+.score { margin: 0; font-size: 44px; font-weight: 700; color: var(--up); }
+.results { margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.results li { padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.results small { margin-left: 8px; color: var(--faint); }
+.fill { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.fill li { display: flex; justify-content: space-between; }
+.fill li[data-weak] { font-weight: 600; color: var(--demo-ink); }
+@media (max-width: 900px) {
+  .checkGrid { grid-template-columns: minmax(0, 1fr); }
+  .posting { position: static; max-height: 45vh; }
+}

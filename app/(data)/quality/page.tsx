@@ -16,6 +16,7 @@ import { jobSummary } from '../../../lib/pipeline/status';
 import { postingGaps } from '../../../lib/metrics/insights';
 import { attentionKinds, qualitySummary, uncheckedSource } from '../../../lib/pipeline/quality';
 import { QualityTab } from './quality-tab';
+import { CheckPosting, CheckResult } from './check';
 import { LoadHistory, SourceCards } from './sources';
 import { AddData, ReviewUpload } from './upload';
 import { AllDone, ChooseSource, FlowSteps, HowItWorks, NextStepCard } from './flow';
@@ -58,6 +59,11 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
   const tab = list || one(query, 'tab') === 'quality' ? 'quality' : 'sources';
   const db = role && databaseEnabled() ? await database() : null;
   const summary = db ? await qualitySummary(db) : null;
+  // A check of postings, like a step of adding data, takes the whole page.
+  const check = one(query, 'check');
+  const ids = (one(query, 'ids') ?? '').split(',').filter(Boolean).slice(0, 20);
+  const checking = editor && tab === 'quality' && ids.length > 0 && (check === 'random' || check === 'doubtful' || check === 'search') ? check : null;
+  const result = editor && tab === 'quality' && ids.length > 0 && done === 'check';
   const uploadId = one(query, 'upload');
   const upload = editor && uploadId && db ? await readUpload(db, uploadId) : null;
   // A step of adding data takes the whole page: no tabs, cards or history (docs/guided-data-plan.md §3).
@@ -66,7 +72,8 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
   const step = !editor || tab === 'quality' ? null : task ? 'task' : upload ? 'check' : one(query, 'add') ?? (done === 'loaded' ? 'ai' : null);
 
   return <><PageHead title="Data Sources and Quality" info="Where the job postings come from, how to add new ones, and how far to trust them. This page is about the data, not the market.">
-    {step && <Link className={s.plain} href="/quality">Close and go back</Link>}</PageHead>
+    {step && <Link className={s.plain} href="/quality">Close and go back</Link>}
+    {(checking || result) && <Link className={s.plain} href="/quality?tab=quality">Close and go back</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
     {one(query, 'fetched') && <p className="notice" role="status" data-tone="ok">Downloaded {number(Number(one(query, 'fetched')) || 0)} postings with {number(Number(one(query, 'requests')) || 0)} requests.</p>}
     {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source')}.</p>}
@@ -74,13 +81,15 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
     {done === 'esco-started' && <p className="notice" role="status" data-tone="ok">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
     {!db && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
     {db && summary && <>
-      {!step && <nav className={s.tabs} aria-label="Data views">
+      {!step && !checking && !result && <nav className={s.tabs} aria-label="Data views">
         <Link href="/quality" aria-current={tab === 'sources' ? 'page' : undefined}>Sources</Link>
         <Link href="/quality?tab=quality" aria-current={tab === 'quality' ? 'page' : undefined}>Quality
           {summary.attention.total > 0 && <span title="Items that need a look">{number(summary.attention.total)}</span>}</Link>
       </nav>}
-      {tab === 'quality'
-        ? <QualityTab db={db} summary={summary} list={list} editor={editor} synced={done === 'catalogues' || done === 'esco-started'} />
+      {checking ? <CheckPosting db={db} mode={checking} ids={ids} at={Math.max(0, Number(one(query, 'at')) || 0)} />
+        : result ? <CheckResult db={db} ids={ids} reviewer={staff!.id} />
+        : tab === 'quality'
+        ? <QualityTab db={db} summary={summary} list={list} editor={editor} synced={done === 'catalogues' || done === 'esco-started'} query={query} />
         : task ? <Running task={task} />
           : step ? <Step db={db} step={step} upload={upload} query={query} />
           : <Home db={db} editor={editor} />}

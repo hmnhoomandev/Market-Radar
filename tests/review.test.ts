@@ -1,6 +1,8 @@
 // Spot check and evaluation (plan step 7): the sample, the posting view, verdicts from the reviewer's answers and
 // accuracy for x28, the applied AI and other models. Synthetic postings only (plan D12).
 
+import { uncheckedSource } from '../lib/pipeline/quality';
+import { checkScore, pickPostings, saveCheck, searchPostings } from '../lib/pipeline/spot-check';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -139,9 +141,28 @@ test('a spot check: sample, posting, verdicts and accuracy for x28 and each mode
   assert.equal((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM radar_spot_checks WHERE job_id = 'x28:4001'")).rows[0].n, 18);
   assert.deepEqual((await reviewSample(db, 'tester')).entries.map(entry => entry.reviewed), [true, false]);
 
+  // Checks on the Quality tab: chosen at random they make the score, and a correction counts on the market pages.
+  assert.deepEqual(await pickPostings(db, 'random', null), ['x28:4002'], 'only what nobody has checked');
+  assert.equal(await uncheckedSource(db), null, 'x28 has a checked posting');
+  assert.deepEqual((await searchPostings(db, 'support', null)).map(row => [row.id, row.checked]), [['x28:4002', false]]);
+  assert.deepEqual(await checkScore(db), { postings: 0, right: 0, values: 0, weakest: null }, 'the first spot check is not in the score');
+  const blind = await readReviewForm(db, form({ job: 'x28:4002', is_it: 'true', role_family: 'rf:it-support', entry_level: 'false', experience_min_years: '-', education_level: 'null', remote: 'remote' }));
+  assert.equal(await saveCheck(db, 'x28:4002', 'tester', blind, 'random'), 2);
+  const job = async () => (await db.query<{ experience_min_years: number | null; remote: string | null }>("SELECT experience_min_years, remote FROM radar_jobs WHERE id = 'x28:4002'")).rows[0];
+  assert.deepEqual(await job(), { experience_min_years: null, remote: 'remote' }, 'the person wins, also with "not stated"');
+  await applyResolution(db, ['x28:4002'], { families: await readFamilies(db), entry: await readEntryTerms() });
+  assert.deepEqual(await job(), { experience_min_years: null, remote: 'remote' }, 'and keeps winning when resolved again');
+  const score = await checkScore(db);
+  assert.deepEqual([score.postings, score.right, score.values], [1, 3, 6]);
+  assert.ok(score.weakest && ['experience_min_years', 'remote', 'entry_level'].includes(score.weakest.field));
+  await saveCheck(db, 'x28:4002', 'tester', blind, 'search');
+  assert.equal((await checkScore(db)).postings, 1, 'a posting checked again stays in its sample');
+  assert.deepEqual(await pickPostings(db, 'random', null), []);
+
   // A second reviewer of the same posting does not count twice: the first one's verdicts are used.
   await saveReview(db, 'x28:4001', 'another', { ...input, values: { ...input.values, is_it: false } });
-  const evaluation = await evaluateSpotChecks(db);
+  assert.equal((await evaluateSpotChecks(db, 'random')).reviewed_jobs, 1, 'the random check is reported on its own');
+  const evaluation = await evaluateSpotChecks(db, 'stratified');
   assert.equal(evaluation.reviewed_jobs, 1);
   assert.deepEqual(evaluation.reviewers.sort(), ['another', 'tester']);
   const value = (field: string) => evaluation.values.find(row => row.field === field)!;

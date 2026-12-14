@@ -6,7 +6,7 @@ import type { Connection } from '../data/db';
 import { ENRICH_PROMPT_VERSION } from '../ai/enrich-job';
 import type { Enrichment } from '../ai/verify';
 import { appliedModel, resolveToolNames } from './enrich';
-import { listFields, valueFields, sourceValueFields, type ListField, type Subject, type ValueField, type Verdict } from './review';
+import { listFields, valueFields, sourceValueFields, type CheckMode, type ListField, type Subject, type ValueField, type Verdict } from './review';
 
 export type ValueScore = { right: number; wrong: number; missed: number; accuracy: number | null };
 export type ListScore = { right: number; wrong: number; missed: number; unjudged: number; precision: number | null; recall: number | null };
@@ -26,13 +26,15 @@ const listScore = (counts: Record<Verdict, number>, unjudged = 0): ListScore =>
   ({ ...counts, unjudged, precision: ratio(counts.right, counts.right + counts.wrong), recall: ratio(counts.right, counts.right + counts.missed) });
 const zero = () => ({ right: 0, wrong: 0, missed: 0 });
 
-export async function evaluateSpotChecks(db: Connection): Promise<Evaluation> {
+/** `mode`: only the checks chosen that way; by default all of them. */
+export async function evaluateSpotChecks(db: Connection, mode?: CheckMode): Promise<Evaluation> {
   // One reviewer per posting: the first who checked it. Later reviewers do not count twice.
   const all = (await db.query<{ job_id: string; field: string; item: string; subject: Subject; verdict: Verdict; reviewer: string; first: string }>(
     `SELECT job_id, field, item, subject, verdict, reviewer,
        first_value(reviewer) OVER (PARTITION BY job_id ORDER BY first_check, reviewer) AS first
-     FROM (SELECT *, min(checked_at) OVER (PARTITION BY job_id, reviewer) AS first_check FROM radar_spot_checks) s
-     ORDER BY job_id`)).rows;
+     FROM (SELECT *, min(checked_at) OVER (PARTITION BY job_id, reviewer) AS first_check FROM radar_spot_checks
+       WHERE $1::text IS NULL OR mode = $1) s
+     ORDER BY job_id`, [mode ?? null])).rows;
   const rows = all.filter(row => row.reviewer === row.first);
   const count = (field: string, subject: Subject) => {
     const counts = zero();

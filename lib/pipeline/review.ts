@@ -132,6 +132,9 @@ export function reviewVersion(posting: ReviewPosting) {
   return createHash('sha256').update(JSON.stringify(seen)).digest('hex').slice(0, 16);
 }
 
+/** How a posting came to be checked; only `random` makes the score (lib/pipeline/check.ts). */
+export type CheckMode = 'stratified' | 'random' | 'doubtful' | 'search';
+
 export type ReviewInput = { values: Partial<Record<ValueField, unknown>>; wrong: string[]; version?: string };
 
 /** Checks the reviewer's correct values against the allowed ones. */
@@ -189,8 +192,8 @@ export function spotCheckRows(posting: ReviewPosting, input: ReviewInput, hasAi:
   return rows;
 }
 
-/** Replaces this reviewer's verdicts for the posting. */
-export async function saveReview(db: Connection, jobId: string, reviewer: string, input: ReviewInput) {
+/** Replaces this reviewer's verdicts for the posting. A posting checked before stays in the sample it was chosen for. */
+export async function saveReview(db: Connection, jobId: string, reviewer: string, input: ReviewInput, mode: CheckMode = 'stratified') {
   const posting = await reviewPosting(db, jobId);
   if (!posting) throw new Error('Unknown posting.');
   if (input.version !== undefined && input.version !== reviewVersion(posting)) {
@@ -202,12 +205,13 @@ export async function saveReview(db: Connection, jobId: string, reviewer: string
      WHERE j.id = $1 AND e.model = $2 AND e.prompt_version = $3 AND e.valid`, [jobId, model, ENRICH_PROMPT_VERSION])).rows.length > 0;
   const rows = spotCheckRows(posting, input, hasAi);
   await db.transaction(async tx => {
+    const before = (await tx.query<{ mode: CheckMode }>('SELECT mode FROM radar_spot_checks WHERE job_id = $1 AND reviewer = $2 LIMIT 1', [jobId, reviewer])).rows[0]?.mode;
     await tx.query('DELETE FROM radar_spot_checks WHERE job_id = $1 AND reviewer = $2', [jobId, reviewer]);
     if (rows.length) {
       await tx.query(
-        `INSERT INTO radar_spot_checks(job_id, field, item, subject, verdict, reviewer)
-         SELECT $1, field, item, subject, verdict, $2 FROM jsonb_to_recordset($3::jsonb) AS t(field text, item text, subject text, verdict text)`,
-        [jobId, reviewer, JSON.stringify(rows)]);
+        `INSERT INTO radar_spot_checks(job_id, field, item, subject, verdict, reviewer, mode)
+         SELECT $1, field, item, subject, verdict, $2, $4 FROM jsonb_to_recordset($3::jsonb) AS t(field text, item text, subject text, verdict text)`,
+        [jobId, reviewer, JSON.stringify(rows), before ?? mode]);
     }
   });
   return rows.length;

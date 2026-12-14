@@ -22,7 +22,9 @@ const progress = (stats: Record<string, unknown>) => {
 
 export type TechnicalData = {
   status: Awaited<ReturnType<typeof taxonomyStatus>>; runs: Awaited<ReturnType<typeof recentRuns>>; jobs: JobSummary;
-  tags: TagCoverage; enrichment: EnrichmentStatus; evaluation: Evaluation; issues: OpenIssues;
+  tags: TagCoverage; enrichment: EnrichmentStatus; issues: OpenIssues;
+  /** The first, stratified spot check, and the checks chosen at random. */
+  evaluation: Evaluation; random: Evaluation;
 };
 
 export function Technical({ data, editor, open }: { data: TechnicalData; editor: boolean; /** Opens the reference data, to show the result of a sync. */ open: boolean }) {
@@ -35,7 +37,8 @@ export function Technical({ data, editor, open }: { data: TechnicalData; editor:
     {data.jobs.jobs > 0 && <>
       <TagMappingPanel coverage={data.tags} run={data.runs.find(run => run.kind === 'map' && run.source === 'x28' && run.status === 'ok')} />
       <EnrichmentPanel status={data.enrichment} />
-      <SpotCheckPanel evaluation={data.evaluation} />
+      <SpotCheckPanel title="Checks chosen at random" evaluation={data.random} />
+      <SpotCheckPanel title="First spot check (hard postings)" evaluation={data.evaluation} />
       <IssuesPanel issues={data.issues} />
     </>}
     <Fold title="Reference data" open={open} note={`${esco?.version ?? 'ESCO not synced'} · ${number(counts.tech_tools)} tools and ${number(counts.soft_skills)} soft skills in our catalogues`}>
@@ -217,7 +220,7 @@ function EnrichmentPanel({ status }: { status: EnrichmentStatus }) {
         <td>{percent(pair.tools)}</td><td>{percent(pair.languages)}</td><td>{percent(pair.soft_skills)}</td></tr>)}
     </tbody></table></div>}
     {comparison.pairs.length > 0 && <p className="footnote">Fields: the share of texts where both models give the same value, “not stated” included.
-      Lists: the average overlap (shared items ÷ all items named by either model). Agreement is not accuracy: the spot check below measures that.</p>}
+      Lists: the average overlap (shared items ÷ all items named by either model). Agreement is not accuracy: the checks below measure that.</p>}
     <div className="table-scroll"><table><thead><tr><th>Tool names the applied model found that match no skill</th><th>Texts</th></tr></thead><tbody>
       {status.unknown_terms.length ? status.unknown_terms.map(term => <tr key={term.term}><td>{term.term}</td><td>{number(term.count)}</td></tr>)
         : <tr><td colSpan={2}>None.</td></tr>}
@@ -259,14 +262,14 @@ function IssuesPanel({ issues }: { issues: OpenIssues }) {
   </Fold>;
 }
 
-function SpotCheckPanel({ evaluation }: { evaluation: Evaluation }) {
+function SpotCheckPanel({ title, evaluation }: { title: string; evaluation: Evaluation }) {
   if (!evaluation.reviewed_jobs) {
-    return <Fold title="Spot check" note="not done yet"><p>No postings checked yet. Check the 20 postings on <Link className="text-link" href="/review">/review</Link> (about 30–40 minutes);
-      the accuracy per field for the AI and the source appears here (also <code>npm run evaluate</code>).</p></Fold>;
+    return <Fold title={title} note="none yet"><p>No postings checked this way yet. Start a check above; the accuracy per field for the AI and the source
+      appears here (also <code>npm run evaluate</code>).</p></Fold>;
   }
   const ai = pooled(evaluation, 'ai');
-  return <Fold title="Spot check" note={`${number(evaluation.reviewed_jobs)} postings checked · AI right on ${share(ai.right, ai.judged)} of values`}>
-    <p>{number(evaluation.reviewed_jobs)} postings checked on <Link className="text-link" href="/review">/review</Link> by {number(evaluation.reviewers.length)} {evaluation.reviewers.length === 1 ? 'reviewer' : 'reviewers'} (plan step 7; a posting checked twice counts once, with the first verdicts).
+  return <Fold title={title} note={`${number(evaluation.reviewed_jobs)} postings checked · AI right on ${share(ai.right, ai.judged)} of values`}>
+    <p>{number(evaluation.reviewed_jobs)} postings checked by {number(evaluation.reviewers.length)} {evaluation.reviewers.length === 1 ? 'reviewer' : 'reviewers'} (a posting checked twice counts once, with the first verdicts).
       Values: the share of postings where the value is the correct one (“not stated” included). Lists: precision (named items that are right) /
       recall (right items that were named, out of all right items the AI or the source named). A source gives no experience, education or remote work.</p>
     <div className="table-scroll"><table><thead><tr><th>Value</th><th>Source</th><th>AI ({evaluation.applied_model ?? 'applied model'})</th></tr></thead><tbody>

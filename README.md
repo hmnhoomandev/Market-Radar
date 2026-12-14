@@ -15,7 +15,7 @@ This branch (`feature/ai-radar`) gives AI Radar its own page with three modes an
 | `/reports` | everyone | Saved Overview and Builder views. Demo reports stay in the visitor’s browser. Staff reports are shared with the team. |
 | `/policy` | everyone | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
 | `/quality` | everyone | Data Sources and Quality: the sources, adding files (JSON, CSV, TXT, XLSX) or TechMap postings, the AI step, and how far to trust the result; guests see the demo checks only |
-| `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
+| `/review` | editors | Opens the Quality tab, where people check postings by eye to measure the AI and x28 |
 | `/radar` | everyone | AI Radar: questions in any language, typed or dictated (the text appears while you speak), answered from the same data and read aloud. The chat is on the right, what it talks about on the left. Three modes: **Tour** shows the site's own pages and lights what the answer names; **Grains** tells the answer with one grain per job, as bars or on the map of the cantons; **Chat** answers in text with the charts beside it. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
 | `/settings` | everyone | Account, the data you see and the menu |
 | `/signin` | staff environments | Staff sign-in when configured |
@@ -46,7 +46,7 @@ Put the x28 file in `vendor-data/x28/`, which Git ignores. x28 data is never com
 | Load and clean | `npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD]` | Raw layer, personal data removed from texts, agencies, duplicates and flags; re-running adds nothing |
 | Tag mapping | `npm run pipeline -- map x28 [--no-ai]`, `coverage`, `review x28 <file>` | x28 tags to ESCO and our catalogues; reviewed rows live in `config/x28-tag-map.csv` |
 | AI enrichment | `npm run pipeline -- enrich x28 [--model M] [--limit N] [--no-apply]`, `models` | One answer per text through OpenRouter (no data retention), checked in code, cached |
-| Evaluation | `npm run evaluate` | Accuracy of the AI and of x28 against the spot check on `/review` |
+| Evaluation | `npm run evaluate` | Accuracy of the AI and of x28 against the checks made on the Quality tab |
 
 The tables and field rules are in `docs/data-model.md`, and the metrics are defined in `docs/metrics.md`.
 

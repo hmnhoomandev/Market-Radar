@@ -17,6 +17,9 @@ export const NON_IT = 'rf:non-it';
 export type FamilyInfo = { id: string; is_it: boolean; catch_all: boolean; refines: string[] };
 export type ResolveConfig = { families: ReadonlyMap<string, FamilyInfo>; entry: EntryTerms; titles?: TitleRules };
 
+/** A person's answer that the posting does not say, stored as a manual value: it wins over AI and source and is empty. */
+export const NOT_STATED = 'not stated';
+
 export type FieldValues = { source_value: unknown; ai_value: unknown; manual_value: unknown };
 export type OccupationCandidate = { occupation_id: string; family_id: string };
 export type JobInput = {
@@ -45,8 +48,10 @@ function compare(src: unknown, ai: unknown, resolved: unknown): FieldStatus {
   return 'none';
 }
 
-const result = (resolved_value: unknown, resolved_origin: ResolvedOrigin, status: FieldStatus): FieldResult =>
-  ({ resolved_value: present(resolved_value) ? resolved_value : null, resolved_origin: present(resolved_value) ? resolved_origin : 'none', status });
+const result = (resolved_value: unknown, resolved_origin: ResolvedOrigin, status: FieldStatus): FieldResult => ({
+  resolved_value: present(resolved_value) && resolved_value !== NOT_STATED ? resolved_value : null,
+  resolved_origin: present(resolved_value) ? resolved_origin : 'none', status,
+});
 
 export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
   const get = (field: ResolvedField) => job.fields[field] ?? { source_value: null, ai_value: null, manual_value: null };
@@ -56,7 +61,7 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
   // Fields that only the AI or a person can fill.
   for (const field of ['experience_min_years', 'education_level', 'remote'] as const) {
     const { ai_value: ai, manual_value: manual } = get(field);
-    fields[field] = present(manual) ? result(manual, 'manual', compare(null, ai, manual))
+    fields[field] = present(manual) ? result(manual, 'manual', compare(null, ai, manual === NOT_STATED ? null : manual))
       : result(ai, 'ai', compare(null, ai, ai));
   }
 
@@ -131,7 +136,8 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
     const entryRule = title === 'entry' || textSignal(job.text, config.entry);
     let value: boolean | null;
     let origin: ResolvedOrigin;
-    if (present(manual)) [value, origin] = [manual as boolean, 'manual'];
+    if (manual === NOT_STATED) [value, origin] = [null, 'manual'];
+    else if (present(manual)) [value, origin] = [manual as boolean, 'manual'];
     else if (years !== null && years >= 3) {
       [value, origin] = [false, 'rule'];
       if (src === true || ai === true || entryRule) {
@@ -144,7 +150,10 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
     else if (years !== null && years >= 2) [value, origin] = [false, 'rule'];
     else if (src) [value, origin] = [true, 'source'];
     else [value, origin] = [null, 'none'];
-    fields.entry_level = result(value, origin, compare(src, ai, value));
+    // Kept as the person's answer even though it is empty.
+    fields.entry_level = origin === 'manual' && value === null
+      ? { resolved_value: null, resolved_origin: 'manual', status: compare(src, ai, null) }
+      : result(value, origin, compare(src, ai, value));
   }
 
   // Seniority: the finer label (docs/data-pipeline-plan.md §5). A person's value wins, then the AI's, then the source's.

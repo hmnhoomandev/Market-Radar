@@ -78,7 +78,7 @@ export async function qualitySummary(db: Connection): Promise<QualitySummary> {
 /** A source whose AI values nobody has checked by eye, or null. */
 export async function uncheckedSource(db: Connection) {
   return (await db.query<{ source: string }>(
-    `SELECT j.source FROM radar_universe j
+    `SELECT j.source FROM radar_universe u JOIN radar_jobs j ON j.id = u.id
      WHERE EXISTS (SELECT 1 FROM radar_enrichments e WHERE e.text_hash = j.text_hash AND e.valid)
      GROUP BY j.source
      HAVING NOT EXISTS (SELECT 1 FROM radar_spot_checks s JOIN radar_jobs k ON k.id = s.job_id WHERE k.source = j.source)
