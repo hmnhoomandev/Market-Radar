@@ -1,7 +1,7 @@
 # Data Sources and Quality: a guided page and honest waiting
 
 Plan of 2026-12-14. Mockup (clickable, private until shared): https://claude.ai/artifact/4gkgKTVCwdeHAkDzbgwF9T.
-Status: the Sources flow is liked (2026-12-14); the Quality tab (§5) waits for approval; no code yet.
+Status: approved with the review of 2026-12-14 (see §5 and §9); being implemented.
 
 ## 1. What the user asked for
 
@@ -60,20 +60,22 @@ primary button.
 - **Next step:** what a person should check now, for example the postings of a source nobody has checked yet.
 - **Three answers** in words and numbers: is the AI right, complete, fresh.
 - **Look for yourself**, with a source filter:
-  - *Random*: a fair sample. Only these (and the 20 of the first spot check) count for the accuracy score.
+  - *Random*: a fair sample, and the only thing the score counts. The person picks the value first and sees the AI's
+    answer after, so the answer cannot lead the person. There is no "Everything is right" here.
   - *Doubtful*: the AI and the source disagree, a value contradicts another, or an answer failed a check. The model
-    reports no confidence, so these signals stand in for doubt. They are for finding errors and do not count in the
-    score, which they would pull down unfairly (*Claude*).
-  - *Search*: one posting by title or company.
-- **One posting at a time:** the text with the AI's quote highlighted beside the values; Right or Wrong for each,
-  "Everything is right" for the quick case, then "Save and next". The full field list and the skills stay reachable
-  under "Show all values".
+    reports no confidence, so these signals stand in for doubt. Values are shown, with "Everything is right" for the
+    quick case. These checks find errors and do not count in the score (*Claude*).
+  - *Search*: one posting by title or company; checked like a doubtful one.
+- **One posting at a time:** the text with the AI's quote highlighted beside the six single values the AI reads (IT
+  job, role family, entry level, years of experience, education, remote). Skills and languages sit under "Skills and
+  languages", where a wrong item is marked. The canton comes from the source, so it is not asked.
 - **A correction counts.** "Wrong" asks for the right value and stores it as a manual value, which already wins over AI
-  and source (`lib/pipeline/resolve.ts`). Today a check is only counted and changes nothing (*Claude*, to be confirmed).
-- **Result:** how many values were right, by source; the score on the tab follows.
+  and source (`lib/pipeline/resolve.ts`). Only the single values can be corrected; a wrong skill is counted only.
+- **The score** reads as "27 of 30 values" until 20 postings are checked, then as a percentage, with the weakest field
+  beside it. The 20 postings of the first, stratified spot check are reported separately (*Claude*).
 
-Data: `radar_spot_checks` gets the sampling mode (migration `db/015_check_mode.sql`); the accuracy reads random checks
-only. The existing `/review` page becomes this card view.
+Data: `radar_spot_checks` gets the sampling mode (migration `db/015_check_mode.sql`). The existing `/review` page
+becomes this card view.
 
 ## 6. Architecture
 
@@ -96,19 +98,31 @@ only. The existing `/review` page becomes this card view.
 Each ends with lint, types, tests, build and a local commit.
 
 1. Rename the page and the menu entry.
-2. "Your next step" and one primary button per screen.
-3. The step-by-step flow: source, dates, budget bar, trial download, check, load, done.
+2. "Your next step", one primary button per screen, "How it works" on the page.
+3. The step-by-step flow: source, dates, budget bar, trial download, check with the load funnel, load, AI reading,
+   done. The TechMap card says which dates are missing and when the quota starts again.
 4. `radar_tasks`, background work and the progress route, with tests for stopped and repeated runs.
-5. The waiting component on count, download, file, load and AI reading.
+5. The waiting component on count, download, file, load and AI reading; the browser tab title says when it is done.
 6. AI Radar: phases, timer, usual time.
-7. Quality tab: next step, three answers, the choice of postings.
-8. The one-posting check with corrections, the sampling mode and the result screen; tests for the accuracy and for
+7. Beginners-only downloads are marked and left out of the beginner share and of period comparisons (§9).
+8. Quality tab: next step, three answers, the choice of postings.
+9. The one-posting check with corrections, the sampling mode and the result screen; tests for the accuracy and for
    a correction reaching the market pages.
-9. Walk through both flows in a browser on a copy of the database (laptop, phone, keyboard, reduced motion), with a
-   fake TechMap and a fake model, so that no quota or money is spent.
+10. Walk through both flows in a browser on a copy of the database (laptop, phone, keyboard, reduced motion), with a
+    fake TechMap and a fake model, so that no quota or money is spent.
 
 Done when: someone who has not seen the page loads a file and reads it with AI without any explanation.
 
 ## 8. Not in this plan
 
-Old `.xls` files, a queue for several editors, changes to the rules of what the market pages count.
+Old `.xls` files, a queue for several editors, undoing a load, scheduled loads, exporting a quality report.
+
+## 9. Decisions of the review (2026-12-14)
+
+TechMap was fetched for beginners only and mixed with the x28 sample, where most postings are not for beginners. A
+share of beginner jobs over both, or a comparison of two periods, then describes what was downloaded rather than the
+market. A job is marked as `beginners_only` when every load that saw it asked for beginners; such jobs stay in lists and
+counts but are left out of the beginner share, its change and the rising and falling skills, and the pages say how many.
+The mark is set for jobs already stored.
+
+Also from the review: the pulsing button stops after a few seconds; no radar for actions under 2 s.
