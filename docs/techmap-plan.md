@@ -3,13 +3,27 @@
 Status: proposed by Claude on 2026-12-14. Facts below come from the provider's own pages (jobdatafeeds.com,
 api.techmap.io); RapidAPI's pages gave nothing readable.
 
-## Where we are
+## Where we are (2026-12-14)
 
-- The key is in `.env.local`. One probe request (2026-12-14) answered **HTTP 403 "You are not subscribed to this
-  API"**: the account has no plan for `daily-international-job-postings.p.rapidapi.com`. Nothing was received or stored.
-- **To do by the user:** on RapidAPI, open
-  https://rapidapi.com/techmap-io-techmap-io-default/api/daily-international-job-postings/pricing and subscribe to
-  **Basic (free)**, with the same account as the key; read the terms shown there.
+The user subscribed to the free plan; 15 of the month's 100 requests are used. Measured for Switzerland, IT title
+words, posted 2026-09-15 to 2026-12-13:
+
+| Question | Count |
+|---|---|
+| All postings, every profession | 576,906 |
+| IT title words, every level | 12,543 (4,419 in the last 30 days) |
+| `careerLevel=Junior` | 516 (446 without the provider's duplicates) |
+| `careerLevel=Junior,Intern,Student,Apprentice`, without duplicates | **837 = 84 requests** |
+| Germany and Austria, IT title words | 86,151 |
+
+So all beginner IT postings of Switzerland for three months fit into one month of the free plan.
+
+- **Only beginners: yes.** The `careerLevel` filter is not in the provider's parameter list, but it works. The level
+  is the provider's guess (in a sample of 10 "Junior" postings only 3 titles said so), so the AI reading still decides.
+- **Several countries:** `countryCode=de,at` works.
+- The text is in `jsonLD.description`; company, state, city, level and work type are flat fields. No duplicates were
+  returned with `isDuplicate=false`.
+- One probe page of each kind is kept in `vendor-data/techmap/` (outside Git). Nothing was loaded into the database.
 
 ## What the provider says
 
@@ -24,21 +38,23 @@ api.techmap.io); RapidAPI's pages gave nothing readable.
 | Size first | `/api/v2/jobs/count` takes the same filters |
 | Use | storing, analytics and AI enrichment allowed, reselling raw postings not (provider's FAQ; the binding text is RapidAPI's terms, not read by Claude) |
 
-## A bug in the connector (step 9)
+## The connector
 
-`lib/sources/techmap/client.ts` sends `dateCreated` and treats it as "from this day on". It means that day only.
-It also sends no pause between requests, while the free plan allows one a second. Both are fixed before any load.
+Fixed on 2026-12-14 to match real answers: date ranges (`dateCreatedMin`/`Max`; `dateCreated` alone means one day),
+one request a second, the `result` list and `jsonLD`, a level filter and a `count` command.
 
-## Steps
+```
+npm run pipeline -- count techmap --since 2026-09-15 --until 2026-12-13
+npm run pipeline -- fetch techmap --since 2026-09-15 --until 2026-12-13 --pages 84
+npm run pipeline -- ingest techmap <file> --preview
+npm run pipeline -- ingest techmap <file>
+npm run pipeline -- enrich
+```
 
-1. **Fix the connector:** `dateCreatedMin`/`Max`, a pause of 1.1 s, `count` before fetching; tests with the fake API.
-2. **One probe page** (1 request), after the subscription: check the field names against the reader and what is filled
-   (text, canton, level, workload, language). Adjust the reader.
-3. **Count before choosing:** a few `count` requests (all of Switzerland, IT titles, per month) show what 100 requests
-   can cover.
-4. **Choose the slice** (user decides, with the counts). Proposed: Switzerland, IT title words, the oldest of the three
-   months first, because it disappears soonest; keep about 10 requests in reserve.
-5. **Load:** `fetch` → `ingest --preview` → `ingest`, with a copy of the database first. The gate marks what x28
-   already has.
-6. **AI reading** of the new texts (about USD 0.0016 a text, so about USD 1.6 for 1,000), after showing the estimate.
-7. **Compare the sources** on the data page: overlap, completeness. Then monthly: one fetch of the newest month.
+## Next
+
+1. User decides: Switzerland beginners only (proposed), or also other levels or countries.
+2. `fetch` (84 requests), a copy of the database, `ingest --preview`, `ingest`.
+3. AI reading of the new texts, about USD 1.3, after showing the estimate.
+4. Then every week or month: fetch the new days only (`--since` the last load), so nothing falls out of the 3 months.
+   Later the same steps run from the data page (docs/quality-page-plan.md), and if wanted on a schedule.

@@ -6,10 +6,12 @@
 //                                                                [--as-of YYYY-MM-DD] [--preview]
 //                                                                load a CSV file of another provider. The columns are matched
 //                                                                by name the first time (--map overrides) and saved for the source
-//   npm run pipeline -- fetch techmap --since YYYY-MM-DD [--pages N] [--quota N] [--title T] [--out file]
+//   npm run pipeline -- count techmap --since YYYY-MM-DD [--until D] [--country ch] [--level beginner|all|Word,…] [--title T]
+//                                                                how many postings match, for one request: look before fetching
+//   npm run pipeline -- fetch techmap --since YYYY-MM-DD [same filters] [--pages N] [--quota N] [--out file]
 //                                                                ask TechMap (RapidAPI, key RAPIDAPI_KEY in .env.local) for the
-//                                                                postings of Switzerland created from that day, 10 to a page,
-//                                                                and save the answers to a file (default vendor-data/techmap/).
+//                                                                IT postings for beginners (by default) of Switzerland, 10 to a
+//                                                                page, and save the answers to a file (default vendor-data/techmap/).
 //                                                                Every request is counted for the month and stops at the quota
 //                                                                (default 100 = the free plan); --pages is 5 by default
 //   npm run pipeline -- ingest techmap <file> [--as-of YYYY-MM-DD] [--preview]
@@ -36,7 +38,7 @@
 
 import { closeDatabase, database, refreshStatistics } from '../lib/data/db';
 
-const usage = 'Usage: npm run pipeline -- ingest csv <file> --source <name> [--name L] [--it-only] [--map field=Column] [--delimiter ;] [--preview] | ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | fetch techmap --since YYYY-MM-DD [--pages N] [--quota N] [--title T] [--out file] | ingest techmap <file> [--as-of YYYY-MM-DD] [--preview] | quota techmap | status | map x28 [--no-ai] [--refresh] [--model M]'
+const usage = 'Usage: npm run pipeline -- ingest csv <file> --source <name> [--name L] [--it-only] [--map field=Column] [--delimiter ;] [--preview] | ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | count techmap --since YYYY-MM-DD | fetch techmap --since YYYY-MM-DD [--until D] [--country ch] [--level beginner|all] [--pages N] [--quota N] [--title T] [--out file] | ingest techmap <file> [--as-of YYYY-MM-DD] [--preview] | quota techmap | status | map x28 [--no-ai] [--refresh] [--model M]'
   + ' | coverage | review x28 <file> [--min-jobs N]'
   + ' | enrich [--model M] [--limit N] [--force] [--no-apply] [--concurrency N] [--estimate] [--yes] | models';
 
@@ -73,6 +75,9 @@ async function main() {
   const quotaOption = option('--quota');
   const title = option('--title');
   const out = option('--out');
+  const until = option('--until');
+  const country = option('--country');
+  const level = option('--level') ?? 'beginner';
   const maps: string[] = [];
   for (let index = args.indexOf('--map'); index >= 0; index = args.indexOf('--map')) maps.push(...args.splice(index, 2).slice(1));
   const estimateOnly = flag('--estimate');
@@ -108,16 +113,22 @@ async function main() {
     const { TECHMAP_MONTHLY_REQUESTS, TECHMAP_SOURCE, requestsUsed, usageMonth } = await import('../lib/sources/techmap/client');
     const used = await requestsUsed(await database(), TECHMAP_SOURCE);
     console.log(`TechMap, ${usageMonth()} (UTC): ${used} requests used of ${quotaOption ?? TECHMAP_MONTHLY_REQUESTS}.`);
-  } else if (command === 'fetch' && source === 'techmap' && !file) {
+  } else if ((command === 'fetch' || command === 'count') && source === 'techmap' && !file) {
     const { mkdir, writeFile } = await import('node:fs/promises');
     const { dirname } = await import('node:path');
-    const { fetchTechmap } = await import('../lib/sources/techmap/client');
+    const { TECHMAP_BEGINNER_LEVELS, countTechmap, fetchTechmap } = await import('../lib/sources/techmap/client');
     if (!since) throw new Error('--since YYYY-MM-DD says from which day to ask.');
     const key = process.env.RAPIDAPI_KEY;
     console.log(`RAPIDAPI_KEY set: ${Boolean(key)}`);
     if (!key) throw new Error('RAPIDAPI_KEY is not set in .env.local.');
     const db = await database();
-    const result = await fetchTechmap(db, { key, since, maxPages: Number(pages ?? 5), quota: quotaOption === undefined ? undefined : Number(quotaOption), title });
+    const query = { key, since, until, country, title, level: level === 'all' ? undefined : level === 'beginner' ? TECHMAP_BEGINNER_LEVELS : level, quota: quotaOption === undefined ? undefined : Number(quotaOption) };
+    if (command === 'count') {
+      const { total, used, quota } = await countTechmap(db, query);
+      console.log(`${total} postings match (${Math.ceil(total / 10)} requests to fetch all). This month ${used} of ${quota} requests used.`);
+      return;
+    }
+    const result = await fetchTechmap(db, { ...query, maxPages: Number(pages ?? 5) });
     console.log(`Requests sent: ${result.requests}; this month ${result.used} of ${result.quota}; postings received: ${result.postings.length}; stopped: ${result.stopped}.`);
     if (result.postings.length) {
       const target = out ?? `vendor-data/techmap/${new Date().toISOString().slice(0, 10)}-since-${since}.json`;

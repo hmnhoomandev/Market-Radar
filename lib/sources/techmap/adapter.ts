@@ -1,7 +1,8 @@
-// The TechMap connector's reader (docs/data-pipeline-plan.md §10). TechMap's job postings API answers with
-// schema.org `JobPosting` objects (JSON-LD). The shape is known from the provider's public helper only (url, title,
-// description, datePosted, hiringOrganization, jobLocation, baseSalary, "many more"), so every field is read
-// defensively and what cannot be read is listed, never guessed. It reshapes and validates; the gate decides what is kept.
+// The TechMap connector's reader (docs/data-pipeline-plan.md §10). Each posting of the job postings API has flat fields
+// (title, company, dateCreated, state, city, careerLevel, workType, …) and a schema.org `JobPosting` under `jsonLD`,
+// which holds the text and the address (checked against real answers on 2026-12-14). A bare JobPosting is read too.
+// Every field is read defensively and what cannot be read is listed, never guessed. It reshapes and validates; the gate
+// decides what is kept.
 
 import { htmlToText } from '../html';
 import { companyId, fallbackId, levelFromWord, type Adapted, type CanonicalJob } from '../canonical';
@@ -26,7 +27,7 @@ const named = (value: unknown): string | null => {
 export function techmapPostings(body: unknown): unknown[] {
   if (Array.isArray(body)) return body;
   if (isObject(body)) {
-    for (const key of ['data', 'jobs', 'results']) if (Array.isArray(body[key])) return body[key] as unknown[];
+    for (const key of ['result', 'data', 'jobs', 'results']) if (Array.isArray(body[key])) return body[key] as unknown[];
   }
   throw new Error('The answer holds no list of postings (expected an array, or an object with "data").');
 }
@@ -60,6 +61,8 @@ function cantonsOfPosting(posting: Json, lookup: PlaceLookup) {
   return { cantons, unknown };
 }
 
+const past = (date: string | null) => (date && Date.parse(date) < Date.now() ? date : null);
+
 export type TechmapAdaptOptions = { source: string; lookup: PlaceLookup };
 
 export function adaptTechmap(body: unknown, options: TechmapAdaptOptions): Adapted {
@@ -68,12 +71,15 @@ export function adaptTechmap(body: unknown, options: TechmapAdaptOptions): Adapt
   const invalid: string[] = [];
   const unknownPlaces = new Map<string, number>();
   const jobs: Adapted['jobs'] = [];
-  list.forEach((record, index) => {
-    if (!isObject(record)) { invalid.push(`record ${index + 1}: not an object`); return; }
+  list.forEach((raw, index) => {
+    if (!isObject(raw)) { invalid.push(`record ${index + 1}: not an object`); return; }
+    // The schema.org posting first, the API's own flat fields over it where both say something.
+    const posting: Json = isObject(raw.jsonLD) ? raw.jsonLD : {};
+    const record: Json = { ...posting, ...raw };
     const title = clean(record.title);
     const organization = record.hiringOrganization;
-    const companyName = named(organization);
-    const createdAt = parseDate(clean(record.datePosted) ?? clean(record.dateCreated) ?? undefined);
+    const companyName = clean(record.company) ?? named(organization);
+    const createdAt = parseDate(clean(record.dateCreated) ?? clean(record.datePosted) ?? undefined);
     const errors: string[] = [];
     if (!title) errors.push('no title');
     if (!companyName) errors.push('no company');
@@ -82,10 +88,16 @@ export function adaptTechmap(body: unknown, options: TechmapAdaptOptions): Adapt
     const url = clean(record.url) ?? clean(record.sameAs);
     const given = named(record.identifier) ?? clean(record.id) ?? clean(record._id);
     const externalId = given ?? fallbackId([url, url ? null : title, url ? null : companyName, url ? null : createdAt.slice(0, 10)]);
-    const { cantons, unknown } = cantonsOfPosting(record, lookup);
+    const flat = [clean(record.state), clean(record.city)].filter(Boolean);
+    const places = cantonsOfPosting(record, lookup);
+    const fromFlat = flat.map(text => cantonsOf(text!, lookup)).find(result => result.cantons.length);
+    const cantons = places.cantons.length ? places.cantons : fromFlat?.cantons ?? [];
+    const unknown = cantons.length ? [] : places.unknown.length ? places.unknown : flat.slice(0, 1) as string[];
     for (const place of unknown) unknownPlaces.set(place, (unknownPlaces.get(place) ?? 0) + 1);
     const hours = clean(record.workHours) ?? clean(record.workload);
-    const workload = parseWorkload(hours ?? undefined);
+    // Only "full time and nothing else" says a workload; the other work types give no percentage.
+    const types = asList(record.workType).map(value => clean(value)).filter(Boolean);
+    const workload = parseWorkload(hours ?? (types.length === 1 && types[0] === 'FullTime' ? 'full time' : undefined));
     const description = clean(record.description);
     const language = clean(record.inLanguage) ?? clean(record.language);
     const uid = isObject(organization) ? clean(organization.taxID) ?? clean(organization.vatID) ?? clean(organization.uid) : null;
@@ -93,9 +105,10 @@ export function adaptTechmap(body: unknown, options: TechmapAdaptOptions): Adapt
       raw: record,
       job: {
         source, externalId, id: `${source}:${externalId}`, title, url, text: description ? htmlToText(description) : '', createdAt,
-        updatedAt: parseDate(clean(record.dateModified) ?? undefined), closedAt: parseDate(clean(record.validThrough) ?? undefined),
+        // validThrough and dateExpired are how long the listing is kept, not that the job was closed: only a past date counts.
+        updatedAt: parseDate(clean(record.dateModified) ?? undefined), closedAt: past(parseDate(clean(record.validThrough) ?? undefined)),
         language: language?.toLowerCase().slice(0, 2) ?? null,
-        level: levelFromWord(clean(record.careerLevel) ?? clean(record.experienceLevel)),
+        level: asList(record.careerLevel).map(value => levelFromWord(clean(value))).find(Boolean) ?? levelFromWord(clean(record.experienceLevel)),
         company: { ...companyId(source, { name: companyName, uid }), name: companyName, uid, agencyFlag: false },
         workloadMin: workload.min, workloadMax: workload.max, cantons,
       } satisfies CanonicalJob,
