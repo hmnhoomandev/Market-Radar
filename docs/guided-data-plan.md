@@ -1,7 +1,7 @@
 # Data Sources and Quality: a guided page and honest waiting
 
 Plan of 2026-12-14. Mockup (clickable, private until shared): https://claude.ai/artifact/4gkgKTVCwdeHAkDzbgwF9T.
-Status: approved with the review of 2026-12-14 (see §5 and §9); being implemented.
+Status: approved with the review of 2026-12-14 (see §5 and §9); all steps of §7 done on 2026-12-15 (see §10).
 
 ## 1. What the user asked for
 
@@ -23,8 +23,8 @@ Status: approved with the review of 2026-12-14 (see §5 and §9); being implemen
 
 1. **One primary button per screen.** Other choices are quiet text links.
 2. **The page says what is next.** The top of the page holds one "Your next step", chosen from the state, first match:
-   a load is running → watch it; fetched postings wait → load them; texts are unread → read them; items need a look →
-   look; otherwise → add data.
+   a load is running → watch it; fetched postings wait → load them; texts are unread → read them; a source nobody has checked →
+   check it (*Claude*, in place of "items need a look"); otherwise → add data.
 3. **One step at a time.** Adding data hides the cards and the history: Source → What → Download → Load → AI reading,
    with finished steps ticked. A file upload uses the same frame: Source → File → Check → Load → AI reading.
 4. **Before every press:** what will happen, what it costs, how long it takes.
@@ -74,8 +74,8 @@ primary button.
 - **The score** reads as "27 of 30 values" until 20 postings are checked, then as a percentage, with the weakest field
   beside it. The 20 postings of the first, stratified spot check are reported separately (*Claude*).
 
-Data: `radar_spot_checks` gets the sampling mode (migration `db/015_check_mode.sql`). The existing `/review` page
-becomes this card view.
+Data: `radar_spot_checks` gets the sampling mode (migration `db/016_check_mode.sql`). The existing `/review` page
+becomes this card view; its address leads to the Quality tab.
 
 ## 6. Architecture
 
@@ -126,3 +126,15 @@ counts but are left out of the beginner share, its change and the rising and fal
 The mark is set for jobs already stored.
 
 Also from the review: the pulsing button stops after a few seconds; no radar for actions under 2 s.
+
+## 10. As built (2026-12-15)
+
+- Migrations: `db/014_tasks.sql`, `db/015_beginners_only.sql`, `db/016_check_mode.sql`.
+- A value that still differs from the AI's when a check is saved is stored as a manual value, also in a random check,
+  so checking changes what the market pages show. "Not stated" can be chosen and is stored as such (*Claude*).
+- The floating AI Radar button is hidden on a step of adding data, in a check and on its result: it covered the main
+  button (*Claude*).
+- Walked through in Chrome on a copy of the database with a stand-in for TechMap and the model: TechMap download, load
+  and AI reading, a file upload, the three kinds of check, AI Radar while it waits, 390 px width, the keyboard in a
+  random check, reduced motion. Not tried: the real services, and the browser tab title of a finished task in a
+  background tab.
