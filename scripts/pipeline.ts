@@ -30,6 +30,8 @@
 //                                                                It first prints how many texts it would read and about what
 //                                                                that costs, and checks the key's remaining limit; --estimate
 //                                                                stops there, and more than 25 texts need --yes
+//   npm run pipeline -- reapply                                  apply a changed agency list (after `taxonomy sync catalogues`)
+//                                                                or changed decided titles to the stored jobs, without the AI
 //   npm run pipeline -- models                                   compare the models' stored answers
 // The AI step needs OPENROUTER_API_KEY in .env.local; OPENROUTER_MODEL overrides the default model.
 // Needs a database: DATABASE_URL, or LOCAL_DATABASE=1 for the embedded one (stop `next dev` first: the
@@ -38,7 +40,7 @@
 
 import { closeDatabase, database, refreshStatistics } from '../lib/data/db';
 
-const usage = 'Usage: npm run pipeline -- ingest csv <file> --source <name> [--name L] [--it-only] [--map field=Column] [--delimiter ;] [--preview] | ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | count techmap --since YYYY-MM-DD | fetch techmap --since YYYY-MM-DD [--until D] [--country ch] [--level beginner|all] [--pages N] [--quota N] [--title T] [--out file] | ingest techmap <file> [--as-of YYYY-MM-DD] [--preview] | quota techmap | status | map x28 [--no-ai] [--refresh] [--model M]'
+const usage = 'Usage: npm run pipeline -- ingest csv <file> --source <name> [--name L] [--it-only] [--map field=Column] [--delimiter ;] [--preview] | ingest x28 <file> [--as-of YYYY-MM-DD] [--preview] | count techmap --since YYYY-MM-DD | fetch techmap --since YYYY-MM-DD [--until D] [--country ch] [--level beginner|all] [--pages N] [--quota N] [--title T] [--out file] | ingest techmap <file> [--as-of YYYY-MM-DD] [--preview] | quota techmap | status | map x28 [--no-ai] [--refresh] [--model M] | reapply'
   + ' | coverage | review x28 <file> [--min-jobs N]'
   + ' | enrich [--model M] [--limit N] [--force] [--no-apply] [--concurrency N] [--estimate] [--yes] | models';
 
@@ -230,6 +232,11 @@ async function main() {
     if (!noApply) await refreshStatistics(db);
     console.log(JSON.stringify(report, null, 2));
     console.log(`Enrichment finished in ${((Date.now() - started) / 1000).toFixed(1)} s.`);
+  } else if (command === 'reapply' && !source) {
+    const { reapplyRules } = await import('../lib/pipeline/reapply');
+    const db = await database();
+    console.log(JSON.stringify(await reapplyRules(db), null, 2));
+    await refreshStatistics(db);
   } else if (command === 'models' && !source) {
     const { compareModels } = await import('../lib/pipeline/enrich');
     const { models, pairs, prompt_version } = await compareModels(await database());

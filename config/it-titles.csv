@@ -2,13 +2,16 @@
 #   a title with an IT term and no non-IT term passes;
 #   a title with a non-IT term and no IT term is not IT and is kept only as a short record with its reason;
 #   anything else is unsure: it passes, and the AI (or the source's own tags) decides.
+# A third kind, always_it, is a team decision that a title is an IT job: it passes the gate and the job stays IT even
+# when the AI says otherwise. Only a value set by hand overrides it.
 # These rules are rough on purpose and only throw out what is clearly not IT. The sources page lists a sample of the
 # rejected titles, so that a rule that throws out real IT jobs is found and fixed here.
-# kind: it or non_it.
+# kind: it, non_it or always_it.
 # match: word = the term is a whole word of the title (after normalize(): lower case, no accents, gender forms removed);
 #        stem = the term occurs inside a word, for German compounds such as Softwareentwickler or Pflegefachfrau.
 # Terms are written in normalized form (no accents, ss for ß). Several words in one term must follow each other.
 kind,match,term,note
+always_it,stem,mediamati,"Mediamatiker EFZ is counted as ICT vocational training"
 it,stem,software,
 it,stem,informatik,
 it,stem,programmier,

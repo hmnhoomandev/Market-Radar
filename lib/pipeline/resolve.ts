@@ -7,6 +7,7 @@ import type { Connection } from '../data/db';
 import type { FieldStatus, ResolvedField, ResolvedOrigin, Seniority } from '../domain/vocabulary';
 import { resolvedFields, seniorities, seniorityGroupOf } from '../domain/vocabulary';
 import { textSignal, titleSignal, type EntryTerms } from './rules/entry-level';
+import { alwaysIt, readTitleRules, type TitleRules } from './rules/it-titles';
 import { bulkInsert } from './sql';
 
 export const POSTING_LANGUAGES = ['de', 'fr', 'it', 'en'];
@@ -14,7 +15,7 @@ export const OTHER_IT = 'rf:other-it';
 export const NON_IT = 'rf:non-it';
 
 export type FamilyInfo = { id: string; is_it: boolean; catch_all: boolean; refines: string[] };
-export type ResolveConfig = { families: ReadonlyMap<string, FamilyInfo>; entry: EntryTerms };
+export type ResolveConfig = { families: ReadonlyMap<string, FamilyInfo>; entry: EntryTerms; titles?: TitleRules };
 
 export type FieldValues = { source_value: unknown; ai_value: unknown; manual_value: unknown };
 export type OccupationCandidate = { occupation_id: string; family_id: string };
@@ -67,14 +68,17 @@ export function resolveJob(job: JobInput, config: ResolveConfig): Resolution {
     fields.posting_language = result(value, origin, compare(src, ai, value));
   }
 
-  // IT or not: agreement, else the single value; on a conflict the AI wins (the spot check found it more
+  // IT or not: a value set by hand, then a title the team has decided on (config/it-titles.csv), then agreement, else the single value; on a conflict the AI wins (the spot check found it more
   // accurate, data-model §8); nothing at all → IT for a source that holds IT only (x28), otherwise not IT until the AI reads it.
   {
     const { source_value: src, ai_value: ai, manual_value: manual } = get('is_it');
+    const decided = !present(manual) && config.titles !== undefined && alwaysIt(job.title, config.titles);
     const [value, origin]: [unknown, ResolvedOrigin] = present(manual) ? [manual, 'manual']
+      : decided ? [true, 'rule']
       : present(src) && present(ai) && src !== ai ? [ai, 'ai']
         : present(src) ? [src, 'source'] : present(ai) ? [ai, 'ai'] : [job.itByDefault ?? true, 'rule'];
-    fields.is_it = result(value, origin, compare(src, ai, value));
+    // A decided title settles the disagreement: no conflict is left for a person.
+    fields.is_it = result(value, origin, decided && (src === false || ai === false) ? 'refined' : compare(src, ai, value));
   }
   const isIt = fields.is_it.resolved_value !== false;
 
@@ -194,6 +198,7 @@ export async function readFamilies(db: Connection) {
 export async function applyResolution(db: Connection, jobIds: string[], config: ResolveConfig) {
   if (!jobIds.length) return { jobs: 0, issues: 0 };
   // A source without a profile (x28, the demo data, tests) is IT-only, as before.
+  const titles = config.titles ?? await readTitleRules();
   const jobs = (await db.query<{ id: string; title: string; text_clean: string | null; it_only: boolean }>(
     `SELECT j.id, j.title, j.text_clean, coalesce(p.it_only, true) AS it_only FROM radar_jobs j
      LEFT JOIN radar_source_profiles p ON p.source = j.source WHERE j.id = ANY($1::text[])`, [jobIds])).rows;
@@ -217,7 +222,7 @@ export async function applyResolution(db: Connection, jobIds: string[], config: 
   const jobUpdates: Record<string, unknown>[] = [];
   const issues: Record<string, unknown>[] = [];
   for (const input of inputs.values()) {
-    const resolution = resolveJob(input, config);
+    const resolution = resolveJob(input, { ...config, titles });
     const columns: Record<string, unknown> = { id: input.id };
     for (const field of resolvedFields) {
       const { resolved_value, resolved_origin, status } = resolution.fields[field];

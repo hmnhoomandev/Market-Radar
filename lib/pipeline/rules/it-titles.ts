@@ -8,13 +8,13 @@ import { normalize } from '../../taxonomy/normalize';
 
 type Term = { term: string; match: 'word' | 'stem' };
 /** Normalised terms. */
-export type TitleRules = { it: Term[]; nonIt: Term[] };
+export type TitleRules = { it: Term[]; nonIt: Term[]; alwaysIt: Term[] };
 
 export function titleRules(rows: Record<string, string>[]): TitleRules {
-  const rules: TitleRules = { it: [], nonIt: [] };
+  const rules: TitleRules = { it: [], nonIt: [], alwaysIt: [] };
   for (const row of rows) {
     const term = normalize(row.term ?? '');
-    const kind = row.kind === 'it' ? 'it' : row.kind === 'non_it' ? 'nonIt' : null;
+    const kind = row.kind === 'it' ? 'it' : row.kind === 'non_it' ? 'nonIt' : row.kind === 'always_it' ? 'alwaysIt' : null;
     if (!term || !kind || (row.match !== 'word' && row.match !== 'stem')) throw new Error(`it-titles.csv: unusable row ${JSON.stringify(row)}`);
     rules[kind].push({ term, match: row.match });
   }
@@ -27,6 +27,9 @@ export async function readTitleRules(directory = resolve('config')) {
 
 const found = (padded: string, terms: Term[]) => terms.find(({ term, match }) => padded.includes(match === 'word' ? ` ${term} ` : term))?.term ?? null;
 
+/** True when the team has decided that such a title is an IT job, whatever the AI says. */
+export const alwaysIt = (title: string, rules: TitleRules) => found(` ${normalize(title)} `, rules.alwaysIt) !== null;
+
 export type TitleVerdict = { verdict: 'it' | 'not_it' | 'unsure'; term: string | null };
 
 /**
@@ -35,6 +38,8 @@ export type TitleVerdict = { verdict: 'it' | 'not_it' | 'unsure'; term: string |
  */
 export function classifyTitle(title: string, rules: TitleRules): TitleVerdict {
   const padded = ` ${normalize(title)} `;
+  const always = found(padded, rules.alwaysIt);
+  if (always) return { verdict: 'it', term: always };
   const it = found(padded, rules.it);
   const nonIt = found(padded, rules.nonIt);
   if (it && !nonIt) return { verdict: 'it', term: it };

@@ -99,6 +99,8 @@ test('title rules: an IT term passes, a non-IT term without an IT term is reject
   assert.deepEqual(classifyTitle('Sachbearbeiter Einkauf', rules), { verdict: 'unsure', term: null });
   assert.deepEqual(classifyTitle('Kochbuchautor', rules), { verdict: 'unsure', term: null }, 'a whole-word term does not match inside another word');
   assert.throws(() => titleRules([{ kind: 'maybe', match: 'word', term: 'x' }]), /unusable row/);
+  const decided = titleRules([{ kind: 'always_it', match: 'stem', term: 'mediamati' }, { kind: 'non_it', match: 'word', term: 'lehrer' }]);
+  assert.deepEqual(classifyTitle('Lehrer Mediamatik', decided), { verdict: 'it', term: 'mediamati' }, 'a decided title passes the gate');
 
   // The shipped file keeps its promises on typical titles, in the four languages.
   const shipped = await readTitleRules();

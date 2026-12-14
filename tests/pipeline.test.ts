@@ -12,6 +12,8 @@ import { resolveJob, type FamilyInfo, type JobInput, type ResolveConfig } from '
 import { companyAgencyReason, jobAgencyReason } from '../lib/pipeline/rules/agency';
 import { findDuplicates } from '../lib/pipeline/rules/duplicates';
 import { entryTerms, readEntryTerms, titleSignal } from '../lib/pipeline/rules/entry-level';
+import { titleRules } from '../lib/pipeline/rules/it-titles';
+import { reapplyRules } from '../lib/pipeline/reapply';
 import { isStale, qualityFlags, zurichDate } from '../lib/pipeline/rules/flags';
 import { jobLocations } from '../lib/pipeline/rules/locations';
 import { htmlToText } from '../lib/sources/html';
@@ -234,6 +236,16 @@ test('resolve follows the precedence rules of data-model §4', async () => {
   assert.equal(result.fields.role_family.resolved_origin, 'manual');
   assert.deepEqual(result.issues, []);
 
+  // A title the team has decided on stays IT when the AI says no, with no conflict left; a value set by hand still wins.
+  const decided: ResolveConfig = { ...config, titles: titleRules([{ kind: 'always_it', match: 'stem', term: 'mediamati' }]) };
+  const apprentice = { title: 'Lehrstelle Mediamatiker/in EFZ' };
+  result = resolveJob(job({ is_it: value(null, false), role_family: value(null, 'rf:non-it') }, apprentice), decided);
+  assert.deepEqual(result.fields.is_it, { resolved_value: true, resolved_origin: 'rule', status: 'refined' });
+  assert.equal(result.fields.role_family.resolved_value, 'rf:other-it');
+  assert.deepEqual(result.issues, []);
+  result = resolveJob(job({ is_it: value(null, false, false) }, apprentice), decided);
+  assert.equal(result.fields.is_it.resolved_value, false);
+
   // x28 says non-IT, the AI says IT: the AI wins, the family is the AI's, and the IT status is the one issue.
   result = resolveJob(job({ is_it: value(false, true), role_family: value('rf:non-it', 'rf:data-engineer') }), config);
   assert.deepEqual(result.fields.is_it, { resolved_value: true, resolved_origin: 'ai', status: 'conflict' });
@@ -378,6 +390,14 @@ test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothin
   assert.deepEqual(company, { is_agency: false, size_class: 'small', market: 'national' });
   const issues = (await db.query("SELECT job_id, kind, field FROM radar_issues WHERE status = 'open'")).rows;
   assert.deepEqual(issues, [{ job_id: 'x28:1005', kind: 'conflict', field: 'entry_level' }]);
+
+  // A name added to the agency list reaches the stored jobs without a new load; the source's own flag stays.
+  await db.query("INSERT INTO radar_agencies(id, name, name_norm) VALUES ('talent-partner', 'Talent Partner', 'talent partner')");
+  const applied = await reapplyRules(db);
+  assert.deepEqual([applied.agency_companies_changed, applied.agency_jobs_changed], [1, 1]);
+  const reasons = (await db.query("SELECT id, agency_reason FROM radar_jobs WHERE via_agency ORDER BY id")).rows;
+  assert.deepEqual(reasons, [{ id: 'x28:1004', agency_reason: 'agency_list' }, { id: 'x28:1005', agency_reason: 'source_flag' }]);
+  assert.equal((await reapplyRules(db)).agency_jobs_changed, 0);
   const fields = (await db.query("SELECT source_value, resolved_value, resolved_origin, status FROM radar_job_fields WHERE job_id = 'x28:1005' AND field = 'entry_level'")).rows;
   assert.deepEqual(fields, [{ source_value: true, resolved_value: false, resolved_origin: 'rule', status: 'conflict' }]);
 

@@ -94,6 +94,8 @@ Two columns on the job: `seniority` (the finer label) and `seniority_group`.
 
 Rejected records are not deleted. The sources page lists a sample of them with the reason, so that once a month 20 can be read and a rule that throws out real IT jobs is found. The rule "no signal means IT" is kept only for sources declared as IT-only (the x28 clusters).
 
+**Decided titles** (2026-12-14, decided by the user): a title matching an `always_it` term of `config/it-titles.csv` is an IT job even when the AI says otherwise; only a value set by hand overrides it. The first such term is Mediamatiker (EFZ), counted as ICT vocational training. One more recruiter was added to `config/agencies.csv` the same day. After changing either list, `npm run taxonomy -- sync catalogues` (agencies) and `npm run pipeline -- reapply` bring the stored jobs up to date without a new load or AI call (*Claude*).
+
 ## 7. Lifecycle
 
 Each job has `first_seen`, `last_seen` (the dates of loads) and now `closed_at`. A source's closing date goes there; a boolean `deleted: true` from a source keeps meaning "removed, not counted". A closed job is **counted** in the market view for the period it was published in: demand is what employers asked for, not what happens to be open today. An "open now" filter can follow (not in this plan). Metrics that mean "now" (the Overview's current counts) need a decision when that filter comes; until then the pages show what they show today.
