@@ -1,14 +1,14 @@
 # Market Radar: demo script
 
-About 17 minutes, on a local copy. The story: the same pages work for everyone; guests see invented data, staff see the real x28 sample, and every number opens the postings behind it.
+About 20 minutes, on a local copy. The story: the same pages work for everyone; guests see invented data, staff see the real x28 sample, and every number opens the postings behind it.
 
 Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) and from the x28 test sample (357 postings, as of 1 Dec 2026).
 
 ## Before the demo
 
-- `.env.local` has `LOCAL_DATABASE=1`, an `EDITOR_PASSWORD` and a `SESSION_SECRET`. The pages use stored AI answers; only AI Radar needs `OPENROUTER_API_KEY` (without it, its button does not appear).
-- Stop any other `next dev` or pipeline command: the local database serves one process at a time.
-- Run `npm run dev`. Open http://localhost:3000 in a private window (the guest) and in a normal window where you sign in at `/signin` with the editor password and an empty e-mail (staff).
+- `.env.local` has `LOCAL_DATABASE=1`, an `EDITOR_PASSWORD` and a `SESSION_SECRET`. The pages use stored AI answers; only AI Radar needs `OPENROUTER_API_KEY` (without it, its button does not appear), and its voice `ELEVENLABS_API_KEY`.
+- Stop any other `next` or pipeline command: the local database serves one process at a time.
+- Run `npm run build`, then `npm start` (the production build: pages and AI Radar respond faster than with `npm run dev`). Open http://localhost:3000 in a private window (the guest) and in a normal window where you sign in at `/signin` with the editor password and an empty e-mail (staff).
 - Optional: `npm run demo` rebuilds the demo data to the same 900 postings.
 
 ## 1. The guest sees demo data (3 min)
@@ -26,13 +26,16 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 - **Skill profile of each role**: a radar chart of skill areas for up to four role families. **Where are the jobs for our learners?**: the same map, for the 103 jobs our learners can reach.
 - **CSV** and **Copy link**: the link holds the whole question, so it can be shared.
 
-## 3. Ask AI Radar (2 min)
+## 3. Ask AI Radar (5 min)
 
-- As the guest, click **AI Radar** at the bottom right, then the example **What should a beginner learn to get a data job?** The panel says what it is looking at, then answers: SQL in 74% of 46 beginner data jobs, Python 54%, Power BI 35% (the wording varies; the numbers come from the data).
-- Under the answer are the figures it used, each with its selection, source and base, and **Open in Builder** / **Show jobs** to check them.
-- Follow up in another language: **А в Цюрихе?** It keeps the question and answers in Russian for Zürich, with counts instead of shares because the base is small.
+- On the Overview filtered to **ZH**, click **AI Radar** at the bottom right. Its own page opens, with **Here: Zürich** above the question: "here" means the filter of the page it came from. The mode menu has **Tour**, **Grains** and **Chat**; the settings hold the voice, chosen by ear from six.
+- **Tour**: pick it and click **Tell me about this selection**. After about 10 seconds the answer is spoken while the site's own pages move to the left of the chat: each sentence's bar, card or canton lights while it is talked about (274 jobs in Zürich, 71 open to beginners, 21 for our learners; the wording varies, the numbers come from the data). **Show again** replays it.
+- Click ✕ on **Here: Zürich**: the next questions are about all jobs.
+- **Chat**: pick it and type **Where are the most jobs for our learners?** (the same as one of the examples shown in a new conversation). The charts the answer uses appear on the left, each with its selection, source and base, and **Open in Builder** / **Show jobs** to check them; then the text is written on the right: Zürich 21 of 103, Genève and Vaud 18 each. **Listen** reads it aloud with the word being said highlighted.
+- **Grains**: pick it and press the microphone. Ask **What should a beginner learn?** in any language: the words appear in the box as you speak. Press **Enter** to stop, check the text, press **Enter** again to send. One grain is one job: the stage builds bars of grains for what the answer names, and for **Where are the jobs?** it fills the map of the cantons. Hover a grain for its job; a click opens the posting in a new tab. The lit grains are always as many as the number counted.
+- Follow up in another language, or with one of the suggested questions under the answer: it keeps the conversation and answers in the language of the question.
 - Ask **How much does a junior developer earn?**: there are no salaries in the data, and it says so instead of guessing.
-- Say clearly: a question costs about $0.002 and takes 3–7 seconds; guests get answers from the demo data, staff from the real data.
+- Say clearly: every number is checked against the data before it is shown or spoken. A question costs under a cent; the voice is made by ElevenLabs. Guests get answers from the demo data (20 questions an hour), staff from the real data.
 
 ## 4. One posting, and where each value comes from (2 min)
 
@@ -68,13 +71,13 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 
 ## 9. Next (1 min)
 
-- Next (`docs/insights-plan.md`): voice for AI Radar (phase D). Parked: e-mail digests (they need an e-mail provider and a scheduler) and file intake with OCR and transcription.
+- Next: decide what to keep from AI Radar's three modes after the demo (`docs/radar-plan.md`). Parked: e-mail digests (they need an e-mail provider and a scheduler) and file intake with OCR and transcription.
 - The new data source becomes a second adapter in `lib/sources/`, beside x28 and the demo.
 - Open questions for x28: history, seniority for all postings, and the licence terms for AI processing and display (`docs/mvp-plan.md` §12).
-- Open questions for Human are in `docs/changes-from-main.md`.
+- Open questions for Human are in `docs/changes-from-main.md` and `docs/ai-radar-for-human.md`.
 
 ## If something goes wrong
 
 - "Demo data unavailable" for guests: stop the server, run `npm run demo`, start the server again.
 - "Storage unavailable" for staff: check `LOCAL_DATABASE=1` in `.env.local`.
-- A page hangs on start: another process holds the local database. Stop it and restart `npm run dev`.
+- A page hangs on start: another process holds the local database. Stop it and restart `npm start`.

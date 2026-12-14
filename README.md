@@ -2,7 +2,7 @@
 
 Market Radar shows the Swiss IT job market: where the jobs are, which roles and skills employers ask for, which languages they need and how open they are to beginners. Signed-in Powercoders staff see real data, an x28 sample of Swiss job postings that we clean, map to ESCO and check with AI. Guests see invented demo data in the same charts, clearly labelled.
 
-This branch (`feature/restructure`) rebuilds the app around one data model. What changed compared with `main` is in `docs/changes-from-main.md`.
+This branch (`feature/ai-radar`) gives AI Radar its own page with three modes and a voice; what it changes is in `docs/ai-radar-for-human.md`. The rebuild around one data model before it (`feature/restructure`, merged into `main`) is described in `docs/changes-from-main.md`.
 
 ## Pages
 
@@ -16,7 +16,7 @@ This branch (`feature/restructure`) rebuilds the app around one data model. What
 | `/policy` | everyone | People & policy: official population statistics and rule changes with their admin.ch sources; editors draft, check and publish |
 | `/quality` | everyone | A five-number summary, then how the data is built and how far to trust it |
 | `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
-| AI Radar | everyone | A chat behind a button on every page: questions in any language, answered from the same data, with the charts behind each answer. It appears when `OPENROUTER_API_KEY` is set |
+| `/radar` | everyone | AI Radar: questions in any language, typed or dictated (the text appears while you speak), answered from the same data and read aloud. The chat is on the right, what it talks about on the left. Three modes: **Tour** shows the site's own pages and lights what the answer names; **Grains** tells the answer with one grain per job, as bars or on the map of the cantons; **Chat** answers in text with the charts beside it. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
 | `/settings` | everyone | Account, the data you see and the menu |
 | `/signin` | staff environments | Staff sign-in when configured |
 
@@ -27,7 +27,8 @@ Use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env.local` and s
 - `LOCAL_DATABASE=1` for the embedded PostgreSQL (PGlite) under `.market-radar/`, which Git ignores;
 - `EDITOR_PASSWORD` for the local editor sign-in (leave the email empty);
 - `SESSION_SECRET`, a random value of at least 32 characters, for example from `openssl rand -hex 32`;
-- `OPENROUTER_API_KEY` for the AI steps and for AI Radar. It stays in `.env.local` and is never committed. `RADAR_MODEL`, `RADAR_HOURLY_LIMIT` and `RADAR_DAILY_LIMIT` tune AI Radar (`.env.example`).
+- `OPENROUTER_API_KEY` for the AI steps and for AI Radar. It stays in `.env.local` and is never committed. `RADAR_MODEL`, `RADAR_HOURLY_LIMIT` and `RADAR_DAILY_LIMIT` tune AI Radar (`.env.example`);
+- `ELEVENLABS_API_KEY` for AI Radar's voice, also only in `.env.local`. `ELEVENLABS_VOICE_ID` (the default voice; visitors can pick another in the settings), `ELEVENLABS_MODEL` and `RADAR_VOICE_DAILY_CHARACTERS` tune it. `npm run voice-samples` remakes the voice samples in `public/voices/` (six short ElevenLabs calls).
 
 Then run `npm run dev` and open http://localhost:3000.
 
@@ -58,13 +59,17 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 | File | What it covers |
 | --- | --- |
 | `docs/architecture.md` | Data flow, the two databases, the shared filter, code layout, design, privacy |
-| `docs/demo.md` | A 17-minute demo script |
-| `docs/changes-from-main.md` | What this branch changed compared with `main`, and open questions |
+| `docs/demo.md` | A 20-minute demo script |
+| `docs/ai-radar-for-human.md` | What `feature/ai-radar` changes in AI Radar, its settings, the decisions Claude took and open questions |
+| `docs/changes-from-main.md` | What `feature/restructure` changed compared with the earlier `main`, and open questions |
 | `docs/data-model.md` | Tables, field rules and how x28, AI and manual values resolve |
 | `docs/metrics.md` | Exact definitions of the dashboard metrics |
 | `docs/restructure-plan.md` | The plan behind this branch, its decisions and steps |
 | `docs/redesign-plan.md` | The redesign: review findings, design decisions, steps and the later phases |
 | `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, the AI Radar chat, then Human's features (saved reports, the brief, People & policy) |
+| `docs/radar-plan.md` | AI Radar on its own page: modes, voice, answer quality, Tour and Grains |
+| `docs/radar-refine-plan.md` | AI Radar after the user first tried it: live dictation, the layout, whole numbers, highlights in Tour, bars and canton map in Grains |
+| `docs/radar-eval.md` | How AI Radar's answers are checked (`npm run radar-eval`), the results, and the model choice |
 | `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 
 ## Checks and deployment

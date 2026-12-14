@@ -24,6 +24,8 @@ export type ConverseRequest = {
   messages: ConversationMessage[]; tools: ToolDefinition[]; model?: string; maxTokens?: number;
   /** 'none' asks for an answer without further tool calls. */
   toolChoice?: 'auto' | 'none';
+  /** Streams the answer: called with each piece of text as the model writes it. */
+  onText?: (delta: string) => void;
 };
 export type ConverseResult = { text: string; toolCalls: ToolCall[]; model: string; usage: Usage };
 
@@ -36,7 +38,11 @@ export type OpenRouterOptions = {
   model?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** A streamed request that sends nothing for this long is given up, long before timeoutMs. */
+  stallMs?: number;
   retries?: number;
+  /** Told why a request is sent again. */
+  onRetry?: (reason: string) => void;
   /** Waits between retries; tests pass a no-op. */
   sleep?: (ms: number) => Promise<void>;
 };
@@ -59,6 +65,7 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
   const model = options.model ?? configuredModel();
   const fetcher = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? 90_000;
+  const stallMs = options.stallMs ?? 25_000;
   const retries = options.retries ?? 3;
   const sleep = options.sleep ?? ((ms: number) => new Promise(resolve => setTimeout(resolve, ms)));
   const usage = emptyUsage();
@@ -68,10 +75,8 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
     choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[];
   };
 
-  /** One request: sends the body with the privacy settings, counts the usage and returns the parsed answer. */
-  async function post(payload: Record<string, unknown>): Promise<{ body: Body; status: number; usage: Usage }> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+  /** Sends the body with the privacy settings; throws on a network error or an error status. */
+  async function send(payload: Record<string, unknown>, controller: AbortController): Promise<Response> {
     let response: Response;
     try {
       response = await fetcher(`${BASE_URL}/chat/completions`, {
@@ -83,25 +88,109 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
     } catch (error) {
       const timedOut = (error as Error).name === 'AbortError';
       throw new OpenRouterError(timedOut ? `no answer within ${timeoutMs / 1000} s` : `request failed: ${(error as Error).message}`, null, true);
+    }
+    if (!response.ok) {
+      // Error bodies carry a message and never the key; keep them short.
+      const message = (await response.text()).replace(/\s+/g, ' ').slice(0, 1000);
+      throw new OpenRouterError(`HTTP ${response.status}: ${message}`, response.status, response.status === 429 || response.status >= 500);
+    }
+    return response;
+  }
+
+  const usageOf = (body: Body): Usage => ({
+    calls: 1,
+    input_tokens: body.usage?.prompt_tokens ?? 0,
+    output_tokens: body.usage?.completion_tokens ?? 0,
+    cost_usd: body.usage?.cost ?? 0,
+  });
+
+  /** One request: sends the body, counts the usage and returns the parsed answer. */
+  async function post(payload: Record<string, unknown>): Promise<{ body: Body; status: number; usage: Usage }> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await send(payload, controller);
+      const text = await response.text();
+      let body: Body;
+      try { body = JSON.parse(text); } catch { throw new OpenRouterError('the answer is not JSON', response.status, true); }
+      const part = usageOf(body);
+      addUsage(usage, part);
+      return { body, status: response.status, usage: part };
     } finally {
       clearTimeout(timer);
     }
-    const text = await response.text();
-    if (!response.ok) {
-      // Error bodies carry a message and never the key; keep them short.
-      const message = text.replace(/\s+/g, ' ').slice(0, 1000);
-      throw new OpenRouterError(`HTTP ${response.status}: ${message}`, response.status, response.status === 429 || response.status >= 500);
-    }
-    let body: Body;
-    try { body = JSON.parse(text); } catch { throw new OpenRouterError('the answer is not JSON', response.status, true); }
-    const part: Usage = {
-      calls: 1,
-      input_tokens: body.usage?.prompt_tokens ?? 0,
-      output_tokens: body.usage?.completion_tokens ?? 0,
-      cost_usd: body.usage?.cost ?? 0,
+  }
+
+  /**
+   * One streamed request (server-sent events): text pieces go to `onText` as they come, tool calls are put
+   * together from their pieces, and the last event carries the usage. Returns the same shape as `post`.
+   */
+  async function postStream(payload: Record<string, unknown>, onText: (delta: string) => void, started: { text: boolean }): Promise<{ body: Body; usage: Usage }> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // OpenRouter's keep-alive comments do not count: only data shows that the model is still answering.
+    let stalled = false;
+    let silence: ReturnType<typeof setTimeout> | undefined;
+    const heard = () => {
+      clearTimeout(silence);
+      silence = setTimeout(() => { stalled = true; controller.abort(); }, stallMs);
     };
-    addUsage(usage, part);
-    return { body, status: response.status, usage: part };
+    const gaveUp = () => stalled ? `nothing received for ${stallMs / 1000} s` : `no answer within ${timeoutMs / 1000} s`;
+    try {
+      heard();
+      const response = await send({ ...payload, stream: true }, controller);
+      if (!response.body) throw new OpenRouterError('the answer has no body', response.status, true);
+      type Chunk = Body & { choices?: { delta?: { content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
+      let content = '', model: string | undefined, last: Body['usage'];
+      const calls: { id?: string; name: string; arguments: string }[] = [];
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const lines = buffer.split('\n');
+        buffer = done ? '' : lines.pop() ?? '';
+        for (const line of lines) {
+          // Comments (": OPENROUTER PROCESSING") keep the connection alive; "[DONE]" ends the stream.
+          if (!line.startsWith('data:')) continue;
+          heard();
+          const data = line.slice(5).trim();
+          if (!data || data === '[DONE]') continue;
+          let chunk: Chunk & { error?: { message?: string } };
+          try { chunk = JSON.parse(data); } catch { continue; }
+          if (chunk.error) throw new OpenRouterError(`stream error: ${String(chunk.error.message ?? '').slice(0, 300)}`, response.status, !started.text);
+          model ??= chunk.model;
+          if (chunk.usage) last = chunk.usage;
+          const delta = chunk.choices?.[0]?.delta;
+          if (delta?.content) { content += delta.content; started.text = true; onText(delta.content); }
+          for (const piece of delta?.tool_calls ?? []) {
+            const at = piece.index ?? calls.length;
+            calls[at] ??= { name: '', arguments: '' };
+            if (piece.id) calls[at].id = piece.id;
+            if (piece.function?.name) calls[at].name += piece.function.name;
+            if (piece.function?.arguments) calls[at].arguments += piece.function.arguments;
+          }
+        }
+        if (done) break;
+      }
+      const body: Body = {
+        model, usage: last,
+        choices: [{ message: { content, tool_calls: calls.filter(Boolean).map(call => ({ id: call.id, function: { name: call.name, arguments: call.arguments } })) } }],
+      };
+      const part = usageOf(body);
+      addUsage(usage, part);
+      return { body, usage: part };
+    } catch (error) {
+      // A stall before the response arrives comes from `send` as a timeout: say what it was.
+      if (error instanceof OpenRouterError && !stalled) throw error;
+      const timedOut = stalled || (error as Error).name === 'AbortError';
+      // Once text has been shown, a retry would show it twice: the caller decides what to do.
+      throw new OpenRouterError(timedOut ? gaveUp() : `stream failed: ${(error as Error).message}`, null, !started.text);
+    } finally {
+      clearTimeout(silence);
+      clearTimeout(timer);
+    }
   }
 
   async function once(request: ChatRequest): Promise<ChatResult> {
@@ -121,14 +210,15 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
     return { json, model: body.model ?? request.model ?? model, usage: part };
   }
 
-  async function onceWithTools(request: ConverseRequest): Promise<ConverseResult> {
-    const { body, usage: part } = await post({
+  async function onceWithTools(request: ConverseRequest, started: { text: boolean }): Promise<ConverseResult> {
+    const payload = {
       model: request.model ?? model,
       messages: request.messages,
       tools: request.tools.map(tool => ({ type: 'function', function: tool })),
       tool_choice: request.toolChoice ?? 'auto',
       max_tokens: request.maxTokens ?? 2000,
-    });
+    };
+    const { body, usage: part } = request.onText ? await postStream(payload, request.onText, started) : await post(payload);
     const message = body.choices?.[0]?.message;
     const toolCalls = (message?.tool_calls ?? []).map((call, index) => ({
       id: call.id || `call_${index}`, name: call.function?.name ?? '', arguments: call.function?.arguments || '{}',
@@ -145,6 +235,7 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
       } catch (error) {
         const retryable = error instanceof OpenRouterError && error.retryable;
         if (!retryable || attempt >= retries) throw error;
+        options.onRetry?.((error as OpenRouterError).message);
         await sleep(1000 * 2 ** attempt);
         attempt++;
       }
@@ -158,7 +249,11 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
     /** One answer as JSON that follows the schema. */
     chat: (request: ChatRequest): Promise<ChatResult> => retrying(() => once(request)),
     /** One turn of a conversation with tools: the model's text, or the tools it wants to call. */
-    converse: (request: ConverseRequest): Promise<ConverseResult> => retrying(() => onceWithTools(request)),
+    converse: (request: ConverseRequest): Promise<ConverseResult> => {
+      // A streamed answer is retried only until its first text was shown.
+      const started = { text: false };
+      return retrying(() => onceWithTools(request, started));
+    },
   };
 }
 

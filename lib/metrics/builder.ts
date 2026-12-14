@@ -133,21 +133,49 @@ export async function builderTable(db: Connection, filter: Filter, x: DimensionK
   return { x, by, total, rows: order(x, rows), columns: order(by ?? x, columns), cells };
 }
 
+/**
+ * Each job's groups in one dimension, labelled and ordered as builderTable gives them (AI Radar's grains count
+ * the same rows as the figure they show).
+ */
+export async function dimensionMembers(db: Connection, filter: Filter, x: DimensionKey) {
+  const params = new Params();
+  const members = (await db.query<{ job_id: string; key: string; label: string; other: boolean; sort: number | null }>(
+    `WITH ${jobsCte(filter, params)}, a AS (${dimensionSql[x]}) SELECT DISTINCT job_id, key, label, other, sort FROM a`, params.values)).rows;
+  const groups = new Map<string, Group & { ids: Set<string> }>();
+  for (const row of members) {
+    const group = groups.get(row.key) ?? { key: row.key, label: row.label, other: row.other, sort: row.sort, jobs: 0, ids: new Set<string>() };
+    group.ids.add(row.job_id);
+    group.jobs = group.ids.size;
+    groups.set(row.key, group);
+  }
+  const list = [...groups.values()];
+  await labelsFor(db, x, list);
+  const plain = list.map(group => ({ key: group.key, label: group.label, other: group.other, sort: group.sort, jobs: group.jobs }));
+  return { groups: order(x, plain), members: members.map(row => ({ job: row.job_id, key: row.key })) };
+}
+
 export type TrendSeries = { key: string; label: string; counts: number[] };
 export type BuilderTrend = { months: string[]; totals: number[]; series: TrendSeries[]; dimension: DimensionKey | null; more: number };
 export const TREND_SERIES = 4;
 
-/**
- * Jobs per created month for the largest values of one dimension (or all jobs when none), over the complete
- * months before the as-of month: the last DEMAND_MONTHS by default, or the selected period.
- */
-export async function builderTrend(db: Connection, filter: Filter, dimension: DimensionKey | null): Promise<BuilderTrend> {
+/** The months a trend shows: the complete months before the as-of month, the last DEMAND_MONTHS or the selected period. */
+export async function trendMonthList(db: Connection, filter: Filter) {
   const source = await metricSource(db);
   const asOfMonth = (source.asOf ?? new Date().toISOString()).slice(0, 7);
   const last = filter.to && filter.to < asOfMonth ? filter.to : addMonths(asOfMonth, -1);
   const first = filter.from && filter.from <= last ? filter.from : addMonths(last, -(DEMAND_MONTHS - 1));
   const months: string[] = [];
   for (let month = first; month <= last; month = addMonths(month, 1)) months.push(month);
+  return months;
+}
+
+/**
+ * Jobs per created month for the largest values of one dimension (or all jobs when none), over the complete
+ * months before the as-of month: the last DEMAND_MONTHS by default, or the selected period.
+ */
+export async function builderTrend(db: Connection, filter: Filter, dimension: DimensionKey | null): Promise<BuilderTrend> {
+  const months = await trendMonthList(db, filter);
+  const [first, last] = [months[0], months[months.length - 1]];
   const params = new Params();
   const head = `WITH ${jobsCte(filter, params)}, m AS (SELECT j.id AS job_id, ${monthSql('j')} AS month FROM j)`;
   const totalsRows = (await db.query<{ month: string; n: number }>(`${head} SELECT month, count(*)::int AS n FROM m GROUP BY month`, params.values)).rows;

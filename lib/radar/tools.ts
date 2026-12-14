@@ -14,6 +14,7 @@ import { SNAPSHOT_CAVEAT, trendsMetric, type Source, type TrendRow } from '../me
 import { highlightsMetric, insightsMetric, percentChange, pointChange, PROGRAMMING, SQL, technologyLabel } from '../metrics/insights';
 import { JOBS_PATH } from '../metrics/jobs';
 import type { Query } from '../query';
+import { GRAINS_PATH, type GrainScene } from './grains';
 import type { FigureDraft } from './types';
 
 export type ToolContext = { db: Connection; source: Source };
@@ -88,10 +89,15 @@ export const describeSelection = selectionLabel;
 
 // Helpers ----------------------------------------------------------------------------------------------------
 
-/** A share in percent with one decimal, or null when the base is too small to give one (metrics §1.5). */
-const pct = (count: number, base: number) => (base >= MIN_BASE_SHARE ? Math.round((count / base) * 1000) / 10 : null);
+/**
+ * A percentage or a change in points as it is said (docs/radar-refine-plan.md F5): a whole number, because decimals are
+ * hard to follow by ear; only below 1 it keeps one decimal, so that 0.6 does not become 1 or nothing.
+ */
+export const spokenNumber = (value: number) => (Math.abs(value) >= 1 ? Math.round(value) : Math.round(value * 10) / 10);
+/** A share in percent, or null when the base is too small to give one (metrics §1.5). */
+const pct = (count: number, base: number) => (base >= MIN_BASE_SHARE ? spokenNumber((count / base) * 100) : null);
 const share = (count: number, base: number) => (base > 0 ? count / base : null);
-const points = (change: number | null) => (change === null ? null : Math.round(change * 1000) / 10);
+const points = (change: number | null) => (change === null ? null : spokenNumber(change * 100));
 
 async function readToolFilter(db: Connection, input: unknown) {
   const filter = await readFilter(db, toolQuery(input));
@@ -105,6 +111,9 @@ const note = (context: ToolContext, selection: string, base: number) =>
 const builderHref = (filter: Filter, state: Partial<BuilderState> & Pick<BuilderState, 'x'>) =>
   filterHref(BUILDER_PATH, filter, undefined, builderQuery({ by: null, view: 'bars', count: 'jobs', top: null, sort: 'jobs', ...state }));
 const jobsLink = (filter: Filter) => ({ label: 'Show jobs', href: filterHref(JOBS_PATH, filter) });
+/** Where Grains reads the jobs of a figure (lib/radar/grain-data.ts). */
+const grainsHref = (filter: Filter, scene: GrainScene, x?: DimensionKey | null, top?: number) =>
+  filterHref(GRAINS_PATH, filter, undefined, { grains: scene, x: x ?? undefined, top: top ? String(top) : undefined });
 
 // find_values ------------------------------------------------------------------------------------------------
 
@@ -170,7 +179,7 @@ const dimensionList = dimensionKeys.map(key => `${key} (${dimensions[key].label}
 export const radarTools: ToolDefinition[] = [
   {
     name: 'find_values',
-    description: 'Finds the ids of cantons, role families, occupations, hard skills (skill areas, skills, tools and programming languages), soft skills, spoken languages or employers by name, with their number of IT jobs. Use a short keyword in English or a Swiss language ("python", "data", "zurich", "genf"). An empty text lists the largest.',
+    description: 'Looks up the ids of cantons, role families, occupations, hard skills (skill areas, skills, tools and programming languages), soft skills, spoken languages or employers by name, with their number of IT jobs. Call it before filtering by any name, and use the ids it returns. Use a short keyword in English or a Swiss language ("python", "data", "zurich", "genf"). An empty text lists the largest.',
     parameters: {
       type: 'object',
       properties: { kind: { type: 'string', enum: [...kinds] }, text: { type: 'string' } },
@@ -179,12 +188,12 @@ export const radarTools: ToolDefinition[] = [
   },
   {
     name: 'key_figures',
-    description: 'For a selection: the number of IT jobs, of employers hiring directly, and the shares of jobs open to beginners and for our learners, each with its change against the period before.',
+    description: 'The headline numbers of a selection: how many IT jobs, how many companies post their own jobs (a count of companies, not of jobs), and how many jobs are open to beginners and for our learners, each with the change between the last two periods. Use it for "how many" and "what share" questions about one selection.',
     parameters: { type: 'object', properties: { filter: filterSchema }, additionalProperties: false },
   },
   {
     name: 'count_by',
-    description: `Counts the jobs of a selection by one dimension, largest first, with each group's share of the selection. With split_by, a cross table with the share of each row and column. Dimensions: ${dimensionList}.`,
+    description: `Ranks the groups of one dimension within a selection, largest first, with each group's number of jobs and share of the selection. Use it for "which", "where", "top" and "compare" questions; to compare two groups, filter on both or use split_by (a cross table with the share of each row). Dimensions: ${dimensionList}.`,
     parameters: {
       type: 'object',
       properties: {
@@ -198,7 +207,7 @@ export const radarTools: ToolDefinition[] = [
   },
   {
     name: 'trend',
-    description: 'Jobs per created month over the last 12 complete months (or the selected period): for all jobs of the selection, or for the 4 largest groups of a dimension.',
+    description: 'How many of the postings online on the as-of date were created in each month (the last 12 complete months, or the selected period), for the selection or for the 4 largest groups of a dimension. Older postings are taken down over time, so this shows how old the current postings are, not demand: never present it as growth. For what is growing, use rising_and_falling.',
     parameters: {
       type: 'object',
       properties: { dimension: { type: 'string', enum: dimensionKeys.filter(key => key !== 'month') }, filter: filterSchema },
@@ -207,12 +216,12 @@ export const radarTools: ToolDefinition[] = [
   },
   {
     name: 'what_to_learn',
-    description: 'For the beginner jobs of a selection: the technologies (programming languages and tools) they ask for most, with how much more often than in all jobs, and the employers that hire most beginners directly.',
+    description: 'For "what should I learn" questions: the technologies (programming languages and tools) that the beginner jobs of a selection ask for most, with how much more often than in all jobs, and the employers that post the most beginner jobs directly.',
     parameters: { type: 'object', properties: { filter: filterSchema }, additionalProperties: false },
   },
   {
     name: 'rising_and_falling',
-    description: 'The skills and role families whose share of new postings rose or fell significantly between the last two periods of 3 (or 6) complete months, with the number of postings in each period.',
+    description: 'For "what is growing" questions: the skills and role families whose share of new postings rose or fell significantly between the last two periods of 3 (or 6) complete months, with the number of postings in each period. Shares are fairer than counts here, because older postings are taken down over time.',
     parameters: {
       type: 'object',
       properties: { months: { type: 'integer', enum: [3, 6] }, filter: filterSchema },
@@ -251,15 +260,17 @@ async function keyFigures(context: ToolContext, args: Record<string, unknown>): 
       { label: 'For our learners', value: percent(data.reach.share, data.reach.base), detail: `${number(data.reach.count)} of ${number(data.reach.base)} jobs` },
     ],
     links: [{ label: 'Open the Overview', href: filterHref(OVERVIEW_PATH, filter) }, jobsLink(filter)],
+    view: { href: filterHref(OVERVIEW_PATH, filter), target: 'key-figures' },
+    grains: grainsHref(filter, 'all'),
   };
   return {
     result: {
-      selection, it_jobs: data.jobs.total, employers_hiring_directly: data.employers.total,
+      selection, it_jobs: data.jobs.total, companies_posting_directly: data.employers.total,
       open_to_beginners: shareOf(data.entry), for_our_learners: shareOf(data.reach),
       change: {
         compared: `${periodLabel(now.from, now.to)} against ${periodLabel(before.from, before.to)}`,
         new_postings: { now: data.jobs.created.now, before: data.jobs.created.before, change_percent: points(growth) },
-        employers_posting: { now: data.employers.posting.now, before: data.employers.posting.before, change_percent: points(percentChange(data.employers.posting)) },
+        companies_posting: { now: data.employers.posting.now, before: data.employers.posting.before, change_percent: points(percentChange(data.employers.posting)) },
         open_to_beginners_share_change_points: points(pointChange(data.entry.change)),
         for_our_learners_share_change_points: points(pointChange(data.reach.change)),
       },
@@ -288,6 +299,9 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
     return group ? filterHref(JOBS_PATH, group) : null;
   };
   const links = [{ label: 'Open in Builder', href: builderHref(filter, { x, by, view: by ? 'heat' : 'bars', count: by ? 'share' : 'jobs' }) }, jobsLink(filter)];
+  // The Tour shows cantons on the Builder's map, everything else as in the link.
+  const view = { href: x === 'canton' && !by ? builderHref(filter, { x, view: 'map' }) : links[0].href, target: 'result' };
+  const grains = x === 'canton' && !by ? grainsHref(filter, 'map', x) : grainsHref(filter, 'groups', x, by ? Math.min(top, 10) : top);
   if (!by) {
     return {
       result: {
@@ -298,7 +312,7 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
       figures: [{
         kind: 'bars', title, note: note(context, selection, table.total), unit: 'jobs', more: Math.max(0, table.rows.length - rows.length),
         rows: rows.map(row => ({ label: row.label, value: row.jobs, share: share(row.jobs, table.total), href: jobsOf(row.key) })),
-        links,
+        links, view, grains,
       }],
     };
   }
@@ -325,7 +339,7 @@ async function countBy(context: ToolContext, args: Record<string, unknown>): Pro
           return { jobs, share: row.jobs >= MIN_BASE_SHARE ? share(jobs, row.jobs) : null, href: jobs ? jobsOf(row.key, { dimension: by, key: column.key }) : null };
         }),
       })),
-      links,
+      links, view, grains,
     }],
   };
 }
@@ -338,8 +352,8 @@ async function trend(context: ToolContext, args: Record<string, unknown>): Promi
   const total = data.totals.reduce((sum, count) => sum + count, 0);
   return {
     result: {
-      selection, months: data.months, all_jobs_per_month: data.totals,
-      ...(data.dimension ? { series: data.series.map(series => ({ label: series.label, jobs_per_month: series.counts })), more_groups: data.more } : {}),
+      selection, months: data.months, postings_created_per_month: data.totals,
+      ...(data.dimension ? { series: data.series.map(series => ({ label: series.label, postings_created_per_month: series.counts })), more_groups: data.more } : {}),
       caveat: SNAPSHOT_CAVEAT, ...unknown,
     },
     figures: [{
@@ -347,6 +361,8 @@ async function trend(context: ToolContext, args: Record<string, unknown>): Promi
       note: note(context, selection, total), months: data.months,
       series: data.dimension ? data.series.map(series => ({ label: series.label, counts: series.counts })) : [{ label: 'All jobs', counts: data.totals }],
       links: [{ label: 'Open in Builder', href: builderHref(filter, data.dimension ? { x: data.dimension, view: 'trend' } : { x: 'month' }) }, jobsLink(filter)],
+      view: { href: builderHref(filter, data.dimension ? { x: data.dimension, view: 'trend' } : { x: 'month' }), target: 'result' },
+      grains: grainsHref(filter, 'months', data.dimension),
     }],
   };
 }
@@ -374,6 +390,9 @@ async function whatToLearn(context: ToolContext, args: Record<string, unknown>):
         { label: 'Open in Builder', href: builderHref(filter, { x: 'plang', by: 'entry', view: 'heat', count: 'column' }) },
         { label: 'Show jobs', href: filterHref(JOBS_PATH, beginners) },
       ],
+      // The Overview's "What to learn" card is the same metric (insightsMetric) for the same filter.
+      view: { href: filterHref(OVERVIEW_PATH, filter), target: 'insights' },
+      grains: grainsHref(filter, 'skill'),
     }] : [],
   };
 }
@@ -399,8 +418,10 @@ async function risingAndFalling(context: ToolContext, args: Record<string, unkno
     },
     figures: skills.length ? [{
       kind: 'bars', title: `Skills rising and falling, ${compared}`, note: note(context, selection, n0 + n1), unit: 'points', more: 0,
-      rows: skills.map(row => ({ label: row.label, value: Math.round(row.change * 1000) / 10, share: row.p1, href: null })),
+      rows: skills.map(row => ({ label: row.label, value: spokenNumber(row.change * 100), share: row.p1, href: null })),
       links: [{ label: 'Open the Overview', href: filterHref(OVERVIEW_PATH, filter) + '#trends' }],
+      view: { href: filterHref(OVERVIEW_PATH, filter), target: 'trends' },
+      grains: grainsHref(filter, 'compare'),
     }] : [],
   };
 }
