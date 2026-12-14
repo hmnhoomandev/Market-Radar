@@ -19,26 +19,34 @@ Measured on `/quality` with the real data: 2,186 px with everything closed, 9,66
 7. **Age is hidden.** 138 of the 1,120 counted jobs were posted before 2026, the oldest in 2018; the page shows only a
    period "Dec 2018 – Dec 2026".
 
-## Proposal
+## Proposal (second version, after the user's remarks of 2026-12-14)
 
-One page name in the sidebar, four tabs, each answering one question.
+The user's goals for this page: know where the data comes from, load it again from those sources, add files and APIs
+by hand, see how good it is. Only what serves these stays on the first screen.
 
-| Tab | Question | Holds |
-|---|---|---|
-| Overview | What are the market pages built on, can I trust it, is there something to do? | One bar from stored to counted; three trust figures (AI checked by hand, fields filled, how recent); "Needs your attention" with links; one line per source |
-| Sources & loads | What came in, from where? | Sources (with TechMap's quota), "Add data", each load with its steps on demand |
-| Review | What needs a person? | One list with filters: contradictions, tags, failed AI checks, possible duplicates, left out as not IT; the spot check |
-| Method | How are the numbers made? | AI accuracy and models, disagreements already decided, tag mapping, catalogues and role families, pipeline runs |
+| Tab | Holds |
+|---|---|
+| Sources (first) | One card per source with its main action ("Upload a new file", "Get postings"), an "Add data" card, the load history with each load's steps on demand |
+| Quality | Stored → used, with the reasons; three questions (is the AI right, is it complete, how fresh); "Needs your attention"; the lists and the technical tables folded under "Details" |
 
-Rules: every figure appears once; a figure that is zero is not shown as a tile; "needs attention" lists only what a
-person can act on; technical tables are reachable but never on the first screen. Guests keep today's demo view.
+**Add data, a file:** choose → check the columns → preview → load → read with AI (cost shown first). Formats: CSV and
+TXT tables (there today, CSV), JSON and JSON Lines, Excel (XLSX and XLS; needs a library, chosen at that step).
+x28 files are recognised and need no column matching; a session token at the top of such a file is never stored.
+
+**Add data, an API (TechMap):** country, level (beginners or all), period → count (one request, shows what is left of
+the month) → fetch → preview → load → read with AI.
+
+Rules: every figure appears once; plain words; nothing is stored before "Load"; nothing costs money without showing
+the amount first. Guests keep today's demo view.
 
 ## Steps
 
-1. Data: one query for stored → counted with its reasons, age by month, and the actionable counts (tests first).
-2. The four tabs as `/quality`, `/quality/sources`, `/quality/review`, `/quality/method`; Overview built as in the mockup.
-3. Move today's panels into Sources, Review and Method; remove the duplicates and the out-of-date text.
-4. Check at 1366 and 390 px, keyboard, dark theme; tests, lint, docs; local commit.
+1. Data: stored → used with its reasons, age by month, the actionable counts (tests first).
+2. The two tabs; Quality built as in the mockup, today's technical panels under "Details", out-of-date text removed.
+3. Sources: the cards and the load history.
+4. File connectors: JSON and JSON Lines (with column matching for unknown shapes), TXT, then Excel; x28 recognised.
+5. The TechMap dialog (count, fetch, preview, load) on the code of `lib/sources/techmap/`.
+6. "Read with AI" from the page, in the background, with the estimate first.
+7. Check at 1366 and 390 px, keyboard, dark theme; tests, lint, docs. A local commit after each step.
 
-Not in this plan: buttons that decide a duplicate or mark a rejected record as IT (the database has the column, nothing
-writes it yet). The Review tab lists them; deciding is a later step.
+Not in this plan: buttons that decide a duplicate or mark a rejected record as IT, and loading on a schedule.
