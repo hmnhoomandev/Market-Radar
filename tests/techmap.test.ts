@@ -231,7 +231,7 @@ test('a download for beginners only is left out of the beginner share until a wi
   assert.deepEqual([data.jobs.total, data.entry.count, data.entry.base, data.narrow], [4, 0, 1, 3]);
   const postings = await postingsMetric(db, emptyFilter());
   assert.deepEqual([postings.data.total, postings.base], [4, 1]);
-  assert.match(postings.notes.join(' '), /3 jobs come only from downloads that asked for beginners/);
+  assert.match(postings.notes.join(' '), /3 beginner-only downloads are left out/);
 
   // A load for all levels that sees one of them again puts it into the wide sample.
   await load([junior(1)], false);

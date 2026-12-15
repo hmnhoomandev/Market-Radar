@@ -3,10 +3,9 @@ import s from './overview.module.css';
 import { CantonMap } from './canton-map';
 import { Bars } from '../components/bars';
 import { Panel, Segmented } from '../components/panel';
-import { SourceLine } from '../components/source-line';
 import { jobsLabel, monthLabel, number, percent, periodLabel, shortMonth } from '../../lib/format';
 import { MIN_BASE_SHARE } from '../../lib/metrics/constants';
-import { addMonths, OTHER_PROFESSIONAL, SNAPSHOT_CAVEAT, type MetricResult, type TrendRow } from '../../lib/metrics';
+import { addMonths, OTHER_PROFESSIONAL, type MetricResult, type TrendRow } from '../../lib/metrics';
 import { SQL, type overviewMetrics } from '../../lib/metrics/insights';
 import type { Filter } from '../../lib/metrics/filter';
 import { educationLabels, experienceLabels, explorerHref, monthHref, skillRowHref, techRowHref, toggleHref } from '../../lib/metrics/explorer';
@@ -14,17 +13,14 @@ import { educationLabels, experienceLabels, explorerHref, monthHref, skillRowHre
 export type Metrics = Awaited<ReturnType<typeof overviewMetrics>>;
 
 // The Overview's panels (docs/metrics.md M2–M10) in the redesign's form (docs/redesign-plan.md): a title with an ⓘ
-// for the explanation and the metric's notes, the panel's own switch, the chart, and one source line.
+// for the explanation and the metric's notes, the panel's own switch and the chart.
 
 const jobs = jobsLabel;
 const signed = (value: number) => (value > 0 ? `+${number(value)}` : value < 0 ? `−${number(-value)}` : '±0');
 const linkProps = { scroll: false, prefetch: false } as const;
 
-/** The source line of a metric; below the small-number threshold it says that shares are left out (metrics §1.5). */
-function source(result: MetricResult<unknown>, base = result.base, extra?: string) {
-  const small = base > 0 && base < MIN_BASE_SHARE ? 'too few jobs for shares' : undefined;
-  return <SourceLine source={result.source} base={base} extra={[extra, small].filter(Boolean).join(' · ') || undefined} />;
-}
+/** The page names its source once; a panel only says that shares are left out below the small-number threshold (metrics §1.5). */
+const source = (result: MetricResult<unknown>, base = result.base) => (base > 0 && base < MIN_BASE_SHARE ? 'Too few jobs for shares' : undefined);
 
 // M2 -------------------------------------------------------------------------------------------------
 
@@ -33,8 +29,8 @@ export function CantonPanel({ result, filter }: { result: Metrics['cantons']; fi
   const anySelected = filter.canton.length > 0;
   const listed = cantons.filter(canton => canton.count > 0 || filter.canton.includes(canton.code));
   const mapped = cantons.map(canton => ({ ...canton, href: toggleHref(filter, 'canton', canton.code), selected: filter.canton.includes(canton.code) }));
-  return <Panel title="Where are the jobs?" radar="cantons" source={source(result, result.base, 'Map: BFS GEOSTAT')}
-    info={['Postings per canton; darker means more jobs. Click a canton on the map or in the list to filter the page.', ...result.notes]}>
+  return <Panel title="Where are the jobs?" radar="cantons" source={source(result)}
+    info={['Darker means more jobs. Click a canton to filter.', ...result.notes]}>
     <div className={s.mapLayout}>
       <CantonMap cantons={mapped} base={result.base} />
       <Bars caption="Jobs per canton" base={result.base} anySelected={anySelected} top={10} rows={[
@@ -53,7 +49,7 @@ export function RolesPanel({ result, filter }: { result: Metrics['roles']; filte
   const { level, family, rows } = result.data;
   const occupations = level === 'occupation';
   return <Panel title={occupations ? 'Which occupations?' : 'Which roles?'} radar="roles" source={source(result)}
-    info={[occupations ? 'ESCO occupations within the selected role family.' : 'Role families. Click one to filter the page and see its occupations.', ...result.notes]}>
+    info={[occupations ? 'Occupations in this role family (ESCO).' : 'Click a role to filter and see its occupations.', ...result.notes]}>
     {occupations && family && <div className="crumbs">
       <Link href={explorerHref(filter, next => { next.role = []; next.occ = []; })} {...linkProps}>All role families</Link><span>›</span><span>{family.label}</span>
     </div>}
@@ -78,7 +74,7 @@ export function SkillsPanel({ hard, soft, filter }: { hard: Metrics['hardSkills'
     href: explorerHref(filter, next => { next.skillView = kind; }),
   }))} />;
   if (filter.skillView === 'soft') return <Panel title="Which skills?" radar="skills" tools={tools} source={source(soft)}
-    info={['Soft skills: the share of jobs that name each one. Click one to filter the page.', ...soft.notes]}>
+    info={['Share of jobs that name each one. Click to filter.', ...soft.notes]}>
     <Bars caption="Soft skills" base={soft.base} anySelected={filter.soft.length > 0}
       rows={soft.data.rows.map(row => ({ key: row.id, label: row.label, count: row.count, share: row.share,
         href: toggleHref(filter, 'soft', row.id), selected: filter.soft.includes(row.id) }))} />
@@ -91,7 +87,7 @@ export function SkillsPanel({ hard, soft, filter }: { hard: Metrics['hardSkills'
   });
   const what = level === 'category' ? 'Skill categories' : level === 'skill' ? 'Skills' : 'Tools';
   return <Panel title="Which skills?" radar="skills" tools={tools} source={source(hard)}
-    info={[`${what}: the share of jobs that ask for each.${level === 'tool' ? '' : ' Click one to see what it contains.'}`, ...hard.notes]}>
+    info={[`Share of jobs that ask for each.${level === 'tool' ? '' : ' Click one to open it.'}`, ...hard.notes]}>
     {parent && <div className="crumbs">
       <Link href={explorerHref(filter, next => { next.skill = []; })} {...linkProps}>All categories</Link><span>›</span><span>{parent.label}</span>
       {up && <Link href={up} {...linkProps}>One level up</Link>}
@@ -115,10 +111,7 @@ export function TechnologiesPanel({ result, filter }: { result: Metrics['technol
     { label: 'Tools', current: !languages, href: explorerHref(filter, next => { next.techView = 'tools'; }) },
   ]} />;
   return <Panel title="Which technologies?" radar="technologies" tools={tools} source={source(result)}
-    info={[languages
-      ? 'Programming languages, and SQL as the language of databases: the share of jobs that ask for each. A tool counts for its language too (Django for Python).'
-      : 'Tools and products, such as Power BI, Excel, Docker or SAP S/4HANA: the share of jobs that ask for each. Methods such as Scrum or ITIL are under “Which skills?”.',
-    'Click one to filter the page; click it again to remove it.', ...result.notes]}>
+    info={[languages ? 'Share of jobs that ask for each language. Click to filter.' : 'Share of jobs that ask for each tool. Click to filter.', ...result.notes]}>
     <Bars caption={languages ? 'Programming languages' : 'Tools'} base={result.base} anySelected={rows.some(row => filter.skill.includes(row.id))}
       rows={rows.map(row => ({
         key: row.id, label: row.label, count: row.count, share: row.share, tag: row.id === SQL ? 'query language' : undefined,
@@ -139,12 +132,12 @@ export function LanguagesPanel({ result, filter }: { result: Metrics['languages'
     { label: 'German level', current: german, href: explorerHref(filter, next => { next.languageView = 'german'; }) },
   ]} />;
   const info = [
-    german ? 'The minimum German level asked, among jobs that require German.' : 'Required languages per job, as a combination. Preferred languages are left out.',
-    `${percent(germanNotRequired.share, germanNotRequired.base)} of the jobs that name a language do not require German (${number(germanNotRequired.count)} of ${number(germanNotRequired.base)}); ${jobs(noneStated)} name none.`,
+    german ? 'Lowest German level, among jobs that require German.' : 'Required languages of each job.',
+    `${percent(germanNotRequired.share, germanNotRequired.base)} of jobs that name a language do not require German; ${jobs(noneStated)} name none.`,
     ...result.notes,
   ];
   return <Panel title="Which languages?" radar="languages" tools={tools} info={info}
-    source={german ? source(result, germanJobs, 'jobs that require German') : source(result)}>
+    source={german ? source(result, germanJobs) : source(result)}>
     {german
       ? <Bars caption="Minimum German level" base={germanJobs} rows={germanLevels.map(row => ({ key: row.level,
         label: row.level === 'unknown' ? 'Level not stated' : row.level.replace('-', '–'), count: row.count, share: row.share, other: row.level === 'unknown' }))} />
@@ -160,7 +153,7 @@ export function LanguagesPanel({ result, filter }: { result: Metrics['languages'
 export function EmployersPanel({ result, filter }: { result: Metrics['employers']; filter: Filter }) {
   const all = filter.employersWithAgencies;
   return <Panel title="Who is hiring?" radar="employers" source={source(result)}
-    info={[`${percent(result.data.agencyShare, result.base)} of these jobs come through recruitment agencies. "Direct employers" leaves those jobs out of the list.`, ...result.notes]}
+    info={[`${percent(result.data.agencyShare, result.base)} of these jobs come through agencies.`]}
     tools={<Segmented label="Employers" options={[
       { label: 'Direct employers', href: explorerHref(filter, next => { next.employersWithAgencies = false; }), current: !all },
       { label: 'With agencies', href: explorerHref(filter, next => { next.employersWithAgencies = true; }), current: all },
@@ -182,8 +175,8 @@ export function DemandPanel({ result, filter }: { result: Metrics['demand']; fil
     && (!filter.from || month >= filter.from) && (!filter.to || month <= filter.to);
   const anySelected = months.some(row => selected(row.month));
   const notes = [
-    'New postings per month, by the month they were created. Click a month to filter the page; click it again to clear. The hatched column is the month in progress.',
-    ...(earlier > 0 && months.length > 0 ? [`Created before ${monthLabel(months[0].month)}: ${jobs(earlier)}, not shown as columns.`] : []),
+    'New postings per month. Click a month to filter. Hatched: month in progress.',
+    ...(earlier > 0 && months.length > 0 ? [`Older than ${monthLabel(months[0].month)}: ${jobs(earlier)}, not shown.`] : []),
     ...result.notes,
   ];
   return <Panel title="How is demand changing?" radar="demand" info={notes} source={source(result)}>
@@ -227,11 +220,9 @@ function TrendList({ title, rows, href }: { title: string; rows: TrendRow[]; hre
 export function TrendsPanel({ result, filter }: { result: Metrics['trends']; filter: Filter }) {
   const { periods, roles, skills, status } = result.data;
   const message = status === 'base-too-small' ? result.notes[0] : null;
-  const compared = `${periodLabel(periods.p1.from, periods.p1.to)} vs ${periodLabel(periods.p0.from, periods.p0.to)}`;
-  return <Panel id="trends" title="What is rising or falling?" radar="trends" source={source(result, result.base, compared)}
-    info={['The change in the share of jobs between two periods, in percentage points. Listed only when the change is clear (|z| ≥ 1.96).',
-      `${periodLabel(periods.p0.from, periods.p0.to)}: ${jobs(periods.n0)}. ${periodLabel(periods.p1.from, periods.p1.to)}: ${jobs(periods.n1)}.`,
-      ...result.notes.filter(note => note !== message && note !== SNAPSHOT_CAVEAT), SNAPSHOT_CAVEAT]}
+  return <Panel id="trends" title="What is rising or falling?" radar="trends" source={source(result)}
+    info={[`Change in share of jobs: ${periodLabel(periods.p0.from, periods.p0.to)} → ${periodLabel(periods.p1.from, periods.p1.to)}. Only clear changes are listed.`,
+      ...result.notes.filter(note => note !== message)]}
     tools={<Segmented label="Period length" options={[3, 6].map(months => ({
       label: `${months} months`, current: filter.trendMonths === months,
       href: explorerHref(filter, next => { next.trendMonths = months as 3 | 6; }),
@@ -251,7 +242,7 @@ export function EntryBarrierPanel({ result, filter }: { result: Metrics['entryBa
   const { experience, education } = result.data;
   const byEducation = filter.barrierView === 'education';
   return <Panel title="How open to beginners?" radar="entry" source={source(result)}
-    info={[byEducation ? 'The lowest education each job accepts.' : 'The minimum experience each job asks for.', 'Each view adds up to all jobs.', ...result.notes]}
+    info={[byEducation ? 'Lowest education each job accepts.' : 'Minimum experience each job asks for.', ...result.notes]}
     tools={<Segmented label="Barrier" options={[
       { label: 'Experience', current: !byEducation, href: explorerHref(filter, next => { next.barrierView = 'experience'; }) },
       { label: 'Education', current: byEducation, href: explorerHref(filter, next => { next.barrierView = 'education'; }) },

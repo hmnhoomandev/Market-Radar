@@ -277,7 +277,7 @@ test('AI Radar answers from the tools on the demo data', async context => {
   assert.deepEqual(bars.links.map(link => link.label), ['Open in Builder', 'Show jobs']);
   assert.match(bars.links[0].href, /^\/builder\?.*x=role/);
   // Each figure names the page the Tour shows it on, with the same filter, and the panel there.
-  assert.deepEqual(figures.map(figure => figure.view?.target), ['result', 'key-figures', 'insights', 'result']);
+  assert.deepEqual(figures.map(figure => figure.view?.target), ['result', 'key-figures', 'technologies', 'result']);
   assert.equal(bars.view?.href, bars.links[0].href);
   assert.match(figures[1].view?.href ?? '', /^\/\?(.*&)?canton=ZH/);
   assert.match(figures[3].view?.href ?? '', /^\/builder\?.*view=trend/);

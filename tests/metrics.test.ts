@@ -174,8 +174,8 @@ test('the ten metrics on a fixture with known answers', async context => {
     'the canton filter is ignored; 52 locations in ZH count once');
   assert.equal(m2.data.unknown, 1);
   assert.deepEqual(m2.notes, ['1 job lists more than 3 cantons.',
-    'Jobs in several cantons count in each of them, so the cantons add up to more than the total.',
-    'LI (Liechtenstein) is listed but has no shape on the Swiss map.']);
+    'A job in several cantons counts in each.',
+    'Liechtenstein is not on the map.']);
 
   // M3 ---------------------------------------------------------------------------------------------------
   const m3 = await rolesMetric(db, await filter({ role: ['rf:other-it', 'rf:software-developer'] }));

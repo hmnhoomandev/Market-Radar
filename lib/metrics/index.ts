@@ -71,8 +71,7 @@ async function jobCount(db: Connection, filter: Filter, ignore: Dimension[]) {
 const result = <T>(data: T, base: number, source: Source, notes: string[] = []): MetricResult<T> => ({ data, base, source, notes });
 
 /** Says why some jobs are not in a share or a comparison. */
-export const narrowNote = (count: number) => `${number(count)} ${count === 1 ? 'job comes' : 'jobs come'} only from downloads that asked for beginners. `
-  + 'They are left out here, so that this describes the market rather than what was downloaded.';
+export const narrowNote = (count: number) => `${number(count)} beginner-only ${count === 1 ? 'download is' : 'downloads are'} left out, so shares describe the market.`;
 
 /** How many jobs of the selection come only from such downloads. */
 async function narrowCount(db: Connection, filter: Filter, ignore: Dimension[]) {
@@ -123,9 +122,9 @@ export async function cantonsMetric(db: Connection, filter: Filter): Promise<Met
   const notes: string[] = [];
   if (totals.multi) notes.push(`${totals.multi} ${totals.multi === 1 ? 'job lists' : 'jobs list'} more than 3 cantons.`);
   if (rows.reduce((sum, row) => sum + row.count, 0) + totals.unknown > totals.base) {
-    notes.push('Jobs in several cantons count in each of them, so the cantons add up to more than the total.');
+    notes.push('A job in several cantons counts in each.');
   }
-  if (rows.some(row => row.code === 'LI' && row.count)) notes.push('LI (Liechtenstein) is listed but has no shape on the Swiss map.');
+  if (rows.some(row => row.code === 'LI' && row.count)) notes.push('Liechtenstein is not on the map.');
   return result({
     cantons: rows.map(row => ({ ...row, share: share(row.count, totals.base) })), unknown: totals.unknown,
   }, totals.base, await metricSource(db), notes);
@@ -254,7 +253,7 @@ export async function languagesMetric(db: Connection, filter: Filter): Promise<M
     FROM (${statedLanguagesSql}) s JOIN j ON j.id = s.job_id WHERE s.language = 'de' GROUP BY 1`);
   const germanJobs = levels.reduce((sum, row) => sum + row.count, 0);
   const notes = levels.some(row => row.from_source)
-    ? ['Some German levels come from the source and are approximate (elementary = A2, good = B2, native = C2).'] : [];
+    ? ['Some levels come from the source and are approximate.'] : [];
   return result({
     combinations,
     germanNotRequired: { count: withoutGerman, base: statedJobs, share: share(withoutGerman, statedJobs) },
@@ -294,8 +293,7 @@ export type DemandData = {
   earlier: number;
   change: { period: Period; previous: Period; delta: number; pct: number | null } | null;
 };
-export const SNAPSHOT_CAVEAT = 'The file is a snapshot of postings online on the as-of date: older months hold only postings still online, '
-  + 'so the bars show the age of current postings, not demand over time.';
+export const SNAPSHOT_CAVEAT = 'Snapshot data: older months hold only postings still online.';
 
 /**
  * M8. The 12 complete months before the as-of month (extended back to a selected start), the as-of month as a

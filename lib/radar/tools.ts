@@ -392,8 +392,8 @@ async function whatToLearn(context: ToolContext, args: Record<string, unknown>):
         { label: 'Open in Builder', href: builderHref(filter, { x: 'plang', by: 'entry', view: 'heat', count: 'column' }) },
         { label: 'Show jobs', href: filterHref(JOBS_PATH, beginners) },
       ],
-      // The Overview's "What to learn" card is the same metric (insightsMetric) for the same filter.
-      view: { href: filterHref(OVERVIEW_PATH, filter), target: 'insights' },
+      // The closest panel on the Overview: the technologies of the same selection, beginner jobs only.
+      view: { href: filterHref(OVERVIEW_PATH, filter, next => { next.entry = true; }), target: 'technologies' },
       grains: grainsHref(filter, 'skill'),
     }] : [],
   };

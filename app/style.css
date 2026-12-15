@@ -114,7 +114,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 }
 /* The AI Radar button (docs/radar-plan.md E1), and room below the footer so it never hides its end. */
 .radar-launcher {
-  position: fixed; right: 24px; bottom: 24px; z-index: 30; gap: 8px; padding: 10px 17px 10px 14px; border-radius: 999px;
+  position: fixed; right: 10px; bottom: 24px; z-index: 30; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 999px;
   font-size: 13.5px; box-shadow: var(--shadow-lg); color: #fff;
 }
 .radar-launcher:hover { color: #fff; }

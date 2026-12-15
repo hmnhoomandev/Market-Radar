@@ -10,6 +10,7 @@ import { AddFilters, FilterChips, filterFlags, HiddenQuery, OnlyFilters, SwitchC
 import { Icon } from '../components/icons';
 import { PageHead } from '../components/page-head';
 import { SaveReport } from '../components/save-report';
+import { SourceLine } from '../components/source-line';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
 import { JOBS_PATH } from '../../lib/metrics/jobs';
 import { clearHref, explorerHref, filterChips, filterOptions, OVERVIEW_PATH, selectionLabel, type Chip, type FilterOptions } from '../../lib/metrics/explorer';
@@ -17,7 +18,7 @@ import {
   CantonPanel, DemandPanel, EmployersPanel, EntryBarrierPanel, LanguagesPanel, RolesPanel, SkillsPanel, TechnologiesPanel, TrendsPanel,
   type Metrics,
 } from './panels';
-import { InsightCards, KeyFigures } from './cards';
+import { KeyFigures } from './cards';
 
 const linkProps = { scroll: false, prefetch: false } as const;
 
@@ -53,7 +54,6 @@ function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metric
       <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
       : <>
         <KeyFigures filter={filter} metrics={metrics} />
-        <InsightCards filter={filter} metrics={metrics} />
         <CantonPanel result={metrics.cantons} filter={filter} />
         <div className={s.pair}>
           <RolesPanel result={metrics.roles} filter={filter} />
@@ -69,6 +69,7 @@ function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metric
           <EntryBarrierPanel result={metrics.entryBarrier} filter={filter} />
         </div>
         <TrendsPanel result={metrics.trends} filter={filter} />
+        <p className={s.pageSource}><SourceLine source={metrics.postings.source} extra="Map: BFS GEOSTAT" /></p>
       </>}
   </div>;
 }
