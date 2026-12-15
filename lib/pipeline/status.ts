@@ -8,7 +8,7 @@ import { compareModels } from './enrich';
 export type JobSummary = {
   jobs: number;
   universe: number;
-  excluded: { deleted: number; duplicate: number; non_it: number };
+  excluded: { deleted: number; duplicate: number; non_it: number; marked: number };
   duplicate_groups: number;
   flags: { stale: number; multi_region: number; no_location: number; language_unknown: number };
   via_agency: { total: number; source_flag: number; agency_list: number; phrase: number };
@@ -22,7 +22,8 @@ export type JobSummary = {
 export async function jobSummary(db: Connection, source: string | null = null): Promise<JobSummary> {
   const row = (await db.query<Record<string, number>>(
     `SELECT count(*)::int AS jobs,
-       count(*) FILTER (WHERE NOT deleted AND duplicate_of IS NULL AND is_it)::int AS universe,
+       count(*) FILTER (WHERE NOT deleted AND duplicate_of IS NULL AND is_it AND excluded_reason IS NULL)::int AS universe,
+       count(*) FILTER (WHERE excluded_reason IS NOT NULL)::int AS marked,
        count(*) FILTER (WHERE deleted)::int AS deleted,
        count(*) FILTER (WHERE duplicate_of IS NOT NULL)::int AS duplicate,
        count(*) FILTER (WHERE NOT is_it)::int AS non_it,
@@ -49,7 +50,7 @@ export async function jobSummary(db: Connection, source: string | null = null): 
   return {
     jobs: row.jobs,
     universe: row.universe,
-    excluded: { deleted: row.deleted, duplicate: row.duplicate, non_it: row.non_it },
+    excluded: { deleted: row.deleted, duplicate: row.duplicate, non_it: row.non_it, marked: row.marked },
     duplicate_groups: row.duplicate_groups,
     flags: { stale: row.stale, multi_region: row.multi_region, no_location: row.no_location, language_unknown: row.language_unknown },
     via_agency: { total: row.via_agency, source_flag: row.source_flag, agency_list: row.agency_list, phrase: row.phrase },

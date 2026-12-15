@@ -202,7 +202,7 @@ export async function runEnrichment(db: Connection, options: EnrichOptions) {
 async function postingTexts(db: Connection): Promise<Text[]> {
   const rows = (await db.query<{ id: string; title: string; text_clean: string; text_hash: string }>(
     `SELECT id, title, text_clean, text_hash FROM radar_jobs
-     WHERE NOT deleted AND text_clean IS NOT NULL ORDER BY id`)).rows;
+     WHERE NOT deleted AND excluded_reason IS NULL AND text_clean IS NOT NULL ORDER BY id`)).rows;
   const texts = new Map<string, Text>();
   for (const row of rows) {
     const known = texts.get(row.text_hash);

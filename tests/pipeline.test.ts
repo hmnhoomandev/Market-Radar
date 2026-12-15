@@ -347,7 +347,7 @@ test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothin
   const summary = first.report.summary;
   assert.equal(summary.jobs, 5);
   assert.equal(summary.universe, 3);
-  assert.deepEqual(summary.excluded, { deleted: 0, duplicate: 1, non_it: 1 });
+  assert.deepEqual(summary.excluded, { deleted: 0, duplicate: 1, non_it: 1, marked: 0 });
   assert.deepEqual(summary.flags, { stale: 1, multi_region: 1, no_location: 1, language_unknown: 1 });
   assert.deepEqual(summary.via_agency, { total: 2, source_flag: 1, agency_list: 0, phrase: 1 });
   assert.equal(summary.with_occupation, 5);

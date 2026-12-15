@@ -40,7 +40,7 @@ export async function setMark(db: Connection, name: string, reason: ExclusionRea
 }
 
 /** The first marks, from the file when there is one: only names that have no mark yet, on or off. */
-export async function seedMarks(db: Connection, path = resolve(join(...MARKS_FILE.split('/')))) {
+export async function seedMarks(db: Connection, path = resolve(process.env.RADAR_MARKS_FILE || join(...MARKS_FILE.split('/')))) {
   let content: string;
   try { content = await readFile(path, 'utf8'); }
   catch { return 0; }

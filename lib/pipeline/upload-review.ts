@@ -11,6 +11,7 @@ import { adaptPlan, reviewUpload, type CsvPlan } from './csv-ingest';
 import { ingestX28, previewX28 } from './load';
 import { ingestJobs, previewJobs } from './load-generic';
 import { isBeginnerFile } from './techmap-pull';
+import { applyMarks } from './marks';
 import type { Upload } from './uploads';
 
 async function techmap(db: Connection, upload: Upload) {
@@ -42,6 +43,8 @@ export async function loadUpload(db: Connection, upload: Upload, plan: CsvPlan |
       input: upload.file_name,
       profile: { name: upload.name, itOnly: upload.it_only, delimiter: plan.table.delimiter, mapping: plan.mapping as Record<string, string> },
     });
+  // x28 has its own loader: the marks on employers are applied here for every kind of file.
+  await applyMarks(db);
   await refreshStatistics(db);
   return result.report.intake.new + result.report.intake.to_check;
 }

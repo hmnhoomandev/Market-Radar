@@ -9,9 +9,11 @@ import type { Funnel } from './intake';
 const SOURCE_KINDS: Readonly<Record<string, { name: string; kind: string }>> = {
   x28: { name: 'x28', kind: 'file · vendor export' },
   techmap: { name: 'TechMap', kind: 'API' },
+  headcountlabs: { name: 'Headcount Labs', kind: 'API' },
   kof: { name: 'KOF', kind: 'file' },
   demo: { name: 'Demo data', kind: 'generated' },
 };
+export const sourceName = (source: string) => describe(source).name;
 const describe = (source: string) => SOURCE_KINDS[source] ?? { name: source, kind: 'file' };
 
 export type SourceRow = {
@@ -61,7 +63,7 @@ export async function sourcesOverview(db: Connection): Promise<SourcesOverview> 
     canton: number; text: number; workload: number; level: number;
   }>(
     `SELECT j.source, count(*)::int AS jobs,
-       count(*) FILTER (WHERE NOT j.deleted AND j.duplicate_of IS NULL AND j.is_it)::int AS counted,
+       count(*) FILTER (WHERE NOT j.deleted AND j.duplicate_of IS NULL AND j.is_it AND j.excluded_reason IS NULL)::int AS counted,
        min(j.created_at) AS first, max(j.created_at) AS last,
        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM radar_job_locations l WHERE l.job_id = j.id))::int AS canton,
        count(*) FILTER (WHERE j.text_clean IS NOT NULL)::int AS text,

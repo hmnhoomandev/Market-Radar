@@ -264,6 +264,7 @@ details.fold > summary:hover {
 .stack [data-tone='grey'], .legend [data-tone='grey'] { background: var(--bar-other); }
 .stack [data-tone='amber'], .legend [data-tone='amber'] { background: var(--demo-dot); }
 .stack [data-tone='dark'], .legend [data-tone='dark'] { background: var(--muted); }
+.stack [data-tone='marked'], .legend [data-tone='marked'] { background: var(--accent); }
 .legend {
   display: flex;
   flex-wrap: wrap;

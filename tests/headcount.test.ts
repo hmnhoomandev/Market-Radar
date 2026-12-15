@@ -12,6 +12,8 @@ import { adaptHeadcount, levelFromTitle, workloadFromTitle } from '../lib/source
 import { HEADCOUNT_TITLE_GROUPS, headcountPage, headcountUsage } from '../lib/sources/headcountlabs/client';
 import { fakeApi, known, lookup, noWait, record } from './headcount-fixtures';
 
+process.env.RADAR_MARKS_FILE = join(tmpdir(), 'no-such-marks.csv');
+
 const now = () => new Date('2026-12-15T10:00:00Z');
 
 async function fresh(context: TestContext) {

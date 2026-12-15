@@ -38,9 +38,10 @@ function Used({ summary }: { summary: QualitySummary }) {
     { label: 'Left out: not IT', jobs: out.not_it, tone: 'grey' },
     { label: 'Left out: posted twice', jobs: out.repeated, tone: 'amber' },
     { label: 'Left out: removed by the source', jobs: out.removed, tone: 'dark' },
+    { label: 'Left out: marked employer', jobs: out.marked, tone: 'marked' },
   ].filter(part => part.tone === 'used' || part.jobs > 0);
   return <Panel title="How many jobs the market pages use"
-    info="The market pages count IT postings that are not a repeat of another one and were not removed by their source. A job left out stays stored."
+    info="The market pages count IT postings that are not a repeat of another one were not removed by their source and do not come from a marked employer (a reseller, a suspicious one). A job left out stays stored."
     tools={summary.as_of && <span className={s.panelNote}>Data as of {dayLabel(summary.as_of)}</span>}>
     <p className={s.big}>{number(summary.used)} <small>of {number(summary.stored)} stored</small></p>
     <div className={s.stack} aria-hidden="true">{parts.map(part => <i key={part.label} data-tone={part.tone} style={{ flexGrow: part.jobs }} />)}</div>

@@ -56,7 +56,7 @@ test('stored, used and why not; months of the current year; what needs a look', 
 
   const summary = await qualitySummary(db);
   assert.deepEqual([summary.stored, summary.used], [6, 3]);
-  assert.deepEqual(summary.left_out, { removed: 1, repeated: 1, not_it: 1 });
+  assert.deepEqual(summary.left_out, { removed: 1, repeated: 1, not_it: 1, marked: 0 });
   assert.equal(summary.as_of, '2026-12-01');
   assert.equal(summary.year, 2026);
   assert.equal(summary.posted_in_year, 2);

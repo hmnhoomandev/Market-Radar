@@ -7,12 +7,13 @@ import type { Connection } from '../data/db';
 import type { CompanyAgencyReason } from '../domain/vocabulary';
 import { resolvedFields, seniorityGroupOf } from '../domain/vocabulary';
 import type { Adapted, CanonicalJob } from '../sources/canonical';
-import { funnel, gate, writeLinks, type Decision, type GateJob } from './intake';
+import { funnel, gate, SAME_TEXT, textSimilarity, writeLinks, type Decision, type GateJob } from './intake';
+import { applyMarks } from './marks';
 import { canonicalJson, sha256 } from './load';
 import { stripPii } from './pii';
 import { applyResolution, OTHER_IT, readFamilies } from './resolve';
 import { companyAgencyReason, jobAgencyReason, type AgencyLists } from './rules/agency';
-import { findDuplicates } from './rules/duplicates';
+import { findDuplicates, findSameOpenings } from './rules/duplicates';
 import { readEntryTerms } from './rules/entry-level';
 import { qualityFlags, zurichDate } from './rules/flags';
 import { readTitleRules } from './rules/it-titles';
@@ -43,6 +44,8 @@ export type GenericOptions = {
   profile?: SourceProfile;
   /** True when the file holds only postings for beginners (a download that asked for them). */
   beginnersOnly?: boolean;
+  /** Find repeats by employer, place and text instead of title and day (findSameOpenings). */
+  openingDuplicates?: boolean;
 };
 
 type Entry = { job: CanonicalJob; raw: unknown };
@@ -107,8 +110,9 @@ export async function ingestJobs(db: Connection, source: string, adapted: Adapte
              delimiter = excluded.delimiter, mapping = excluded.mapping, updated_at = now()`,
           [source, options.profile.name, options.profile.kind ?? 'file', options.profile.itOnly ?? false, options.profile.delimiter ?? null, JSON.stringify(options.profile.mapping ?? {})]);
       }
-      const loaded = await load(tx, source, runId, entries.filter(({ job }) => stored.has(job.id)), entries, asOf, entry, warn, options.beginnersOnly ?? false);
+      const loaded = await load(tx, source, runId, entries.filter(({ job }) => stored.has(job.id)), entries, asOf, entry, warn, options);
       await writeLinks(tx, source, runId, asOf, decisions);
+      await applyMarks(tx);
       return loaded;
     });
     const report = {
@@ -124,7 +128,8 @@ export async function ingestJobs(db: Connection, source: string, adapted: Adapte
 }
 
 async function load(db: Connection, source: string, runId: string, entries: Entry[], every: Entry[], asOf: string,
-  entry: Awaited<ReturnType<typeof readEntryTerms>>, warn: (message: string) => void, beginnersOnly: boolean) {
+  entry: Awaited<ReturnType<typeof readEntryTerms>>, warn: (message: string) => void, options: GenericOptions) {
+  const beginnersOnly = options.beginnersOnly ?? false;
   const jobs = entries.map(item => item.job);
   const ids = jobs.map(job => job.id);
 
@@ -172,21 +177,23 @@ async function load(db: Connection, source: string, runId: string, entries: Entr
       id: job.id, source, external_id: job.externalId, url: job.url, title: job.title, created_at: job.createdAt, updated_at: job.updatedAt, closed_at: job.closedAt,
       first_seen: asOf, last_seen: asOf, company_id: job.company.id, workload_min: job.workloadMin, workload_max: job.workloadMax,
       via_agency: reason !== null, agency_reason: reason, text_clean: text, text_hash: text ? sha256(text) : null, run_id: runId,
+      date_estimated: job.dateEstimated ?? false,
     };
   });
   const applied = new Map<string, boolean>();
   for (let start = 0; start < jobRows.length; start += 500) {
     const { rows } = await db.query<{ id: string; inserted: boolean }>(
       `INSERT INTO radar_jobs(id, source, external_id, url, title, created_at, updated_at, closed_at, first_seen, last_seen, company_id, workload_min, workload_max,
-         via_agency, agency_reason, text_clean, text_hash, run_id, role_family_id, is_it, beginners_only)
+         via_agency, agency_reason, text_clean, text_hash, run_id, role_family_id, is_it, beginners_only, date_estimated)
        SELECT id, source, external_id, url, title, created_at, updated_at, closed_at, first_seen, last_seen, company_id, workload_min, workload_max,
-         via_agency, agency_reason, text_clean, text_hash, run_id, $2, true, $3
+         via_agency, agency_reason, text_clean, text_hash, run_id, $2, true, $3, date_estimated
        FROM jsonb_to_recordset($1::jsonb) AS t(id text, source text, external_id text, url text, title text, created_at timestamptz, updated_at timestamptz,
          closed_at timestamptz, first_seen date, last_seen date, company_id text, workload_min smallint, workload_max smallint, via_agency boolean,
-         agency_reason text, text_clean text, text_hash text, run_id text)
+         agency_reason text, text_clean text, text_hash text, run_id text, date_estimated boolean)
        ON CONFLICT (id) DO UPDATE SET url = excluded.url, title = excluded.title, created_at = excluded.created_at, updated_at = excluded.updated_at,
          closed_at = excluded.closed_at, company_id = excluded.company_id, workload_min = excluded.workload_min, workload_max = excluded.workload_max,
-         via_agency = excluded.via_agency, agency_reason = excluded.agency_reason, text_clean = excluded.text_clean, text_hash = excluded.text_hash, run_id = excluded.run_id
+         via_agency = excluded.via_agency, agency_reason = excluded.agency_reason, text_clean = excluded.text_clean, text_hash = excluded.text_hash, run_id = excluded.run_id,
+         date_estimated = excluded.date_estimated
        WHERE radar_jobs.updated_at IS NULL OR excluded.updated_at IS NULL OR excluded.updated_at >= radar_jobs.updated_at
        RETURNING id, (xmax = 0) AS inserted`, [JSON.stringify(jobRows.slice(start, start + 500)), OTHER_IT, beginnersOnly]);
     for (const row of rows) applied.set(row.id, row.inserted);
@@ -223,11 +230,15 @@ async function load(db: Connection, source: string, runId: string, entries: Entr
 
   // Rules over the whole source: duplicates inside it, then quality flags at the as-of date.
   const all = (await db.query<{ id: string; title: string; company_id: string; created_at: Date; duplicate_of: string | null;
-    posting_language: string | null; quality_flags: string[]; cantons: number }>(
+    posting_language: string | null; quality_flags: string[]; cantons: number; codes: string[] | null; text: string | null }>(
     `SELECT j.id, j.title, j.company_id, j.created_at, j.duplicate_of, j.posting_language, j.quality_flags,
-       (SELECT count(*)::int FROM radar_job_locations l WHERE l.job_id = j.id) AS cantons
-     FROM radar_jobs j WHERE j.source = $1`, [source])).rows;
-  const duplicates = findDuplicates(all);
+       (SELECT count(*)::int FROM radar_job_locations l WHERE l.job_id = j.id) AS cantons,
+       CASE WHEN $2 THEN (SELECT array_agg(l.canton) FROM radar_job_locations l WHERE l.job_id = j.id) END AS codes,
+       CASE WHEN $2 THEN j.text_clean END AS text
+     FROM radar_jobs j WHERE j.source = $1`, [source, options.openingDuplicates ?? false])).rows;
+  const duplicates = options.openingDuplicates
+    ? findSameOpenings(all.map(job => ({ ...job, cantons: job.codes ?? [] })), textSimilarity, SAME_TEXT)
+    : findDuplicates(all);
   const previousAsOf = (await db.query<{ as_of: string | null }>(
     "SELECT max(as_of) AS as_of FROM radar_pipeline_runs WHERE kind = 'ingest' AND source = $1 AND status = 'ok'", [source])).rows[0].as_of;
   const flagDate = previousAsOf && previousAsOf > asOf ? previousAsOf : asOf;

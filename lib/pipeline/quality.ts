@@ -5,16 +5,16 @@
 import type { Connection } from '../data/db';
 import { zurichDate } from './rules/flags';
 
-const used = 'NOT j.deleted AND j.duplicate_of IS NULL AND j.is_it';
+const used = 'NOT j.deleted AND j.duplicate_of IS NULL AND j.is_it AND j.excluded_reason IS NULL';
 /** A job with a text that no model has answered for: the next AI run reads it. */
-const unread = `NOT j.deleted AND j.text_hash IS NOT NULL
+const unread = `NOT j.deleted AND j.excluded_reason IS NULL AND j.text_hash IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM radar_enrichments e WHERE e.text_hash = j.text_hash AND e.valid)`;
 
 export type QualitySummary = {
   stored: number;
   used: number;
   /** Each job that is not used counts under one reason only, in this order. */
-  left_out: { removed: number; repeated: number; not_it: number };
+  left_out: { removed: number; repeated: number; not_it: number; marked: number };
   /** The day of the latest load, YYYY-MM-DD. */
   as_of: string | null;
   year: number;
@@ -28,12 +28,13 @@ export type QualitySummary = {
 };
 
 export async function qualitySummary(db: Connection): Promise<QualitySummary> {
-  const counts = (await db.query<{ stored: number; used: number; removed: number; repeated: number; not_it: number; place: number; text: number; workload: number; level: number }>(
+  const counts = (await db.query<{ stored: number; used: number; removed: number; repeated: number; not_it: number; marked: number; place: number; text: number; workload: number; level: number }>(
     `SELECT count(*)::int AS stored,
        count(*) FILTER (WHERE ${used})::int AS used,
        count(*) FILTER (WHERE j.deleted)::int AS removed,
        count(*) FILTER (WHERE NOT j.deleted AND j.duplicate_of IS NOT NULL)::int AS repeated,
        count(*) FILTER (WHERE NOT j.deleted AND j.duplicate_of IS NULL AND NOT j.is_it)::int AS not_it,
+       count(*) FILTER (WHERE NOT j.deleted AND j.duplicate_of IS NULL AND j.is_it AND j.excluded_reason IS NOT NULL)::int AS marked,
        count(*) FILTER (WHERE ${used} AND EXISTS (SELECT 1 FROM radar_job_locations l WHERE l.job_id = j.id))::int AS place,
        count(*) FILTER (WHERE ${used} AND j.text_clean IS NOT NULL)::int AS text,
        count(*) FILTER (WHERE ${used} AND j.workload_min IS NOT NULL)::int AS workload,
@@ -65,7 +66,7 @@ export async function qualitySummary(db: Connection): Promise<QualitySummary> {
   return {
     stored: counts.stored,
     used: counts.used,
-    left_out: { removed: counts.removed, repeated: counts.repeated, not_it: counts.not_it },
+    left_out: { removed: counts.removed, repeated: counts.repeated, not_it: counts.not_it, marked: counts.marked },
     as_of: latest,
     year,
     posted_in_year: months.reduce((sum, row) => sum + row.jobs, 0),

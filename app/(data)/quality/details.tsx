@@ -113,6 +113,7 @@ function X28Panel({ jobs, ingest }: { jobs: JobSummary; ingest?: { input: string
         ? `every x28 occupation of the job belongs to Non-IT; ${number(jobs.is_it_by_rule)} jobs count as IT by default because none of their JOB tags has an occupation (generic titles, roles ESCO lacks); the AI step decides them`
         : 'every x28 occupation of the job belongs to Non-IT'}</td></tr>
       <tr><td>Deleted</td><td>{number(jobs.excluded.deleted)}</td><td>x28 marks the posting as deleted</td></tr>
+      <tr><td>Marked employer</td><td>{number(jobs.excluded.marked)}</td><td>a reseller, a suspicious employer or a name that is no employer; marked on the Sources tab, never deleted</td></tr>
     </tbody></table></div>
     <div className="table-scroll"><table><thead><tr><th>Flag</th><th>Jobs</th><th>Meaning</th></tr></thead><tbody>
       <tr><td>stale</td><td>{number(jobs.flags.stale)} ({share(jobs.flags.stale)})</td><td>created more than 365 days before the as-of date; a filter can exclude them</td></tr>
