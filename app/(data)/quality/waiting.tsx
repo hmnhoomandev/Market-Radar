@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { TaskKind, TaskView } from '../../../lib/pipeline/tasks';
+import { RadarSpinner } from '../../components/radar-spinner';
 import s from './quality.module.css';
 
 const texts: Record<TaskKind, { title: string; text: string; count: (done: number, total: number) => string; stopped: string; again: string }> = {
@@ -24,11 +25,6 @@ const headcountDownload = { ...texts.fetch, text: 'Headcount Labs sends up to 25
 const textsFor = (task: TaskView) => (task.kind === 'fetch' && task.retry.includes('add=headcount') ? headcountDownload : texts[task.kind]);
 
 const span = (seconds: number) => (seconds >= 90 ? `about ${Math.round(seconds / 60)} min` : `about ${Math.max(1, Math.round(seconds))} s`);
-
-const Radar = ({ still }: { still?: boolean }) => <div className={s.radar} data-still={still || undefined} aria-hidden="true">
-  <i /><i /><i />
-  <b />
-</div>;
 
 function useNow() {
   const [now, setNow] = useState<number | null>(null);
@@ -97,7 +93,7 @@ export function Waiting({ initial }: { initial: TaskView }) {
       : `${span(elapsed)} so far · ${left > 0 ? `${span(left)} left` : 'almost done'}`;
 
   return <section className={`panel ${s.step} ${s.waiting}`} aria-label={words.title}>
-    <Radar still={silent || task.status === 'ok'} />
+    <RadarSpinner size="lg" still={silent || task.status === 'ok'} />
     <div>
       <h2 role="status">{words.title}</h2>
       <p>{words.text}</p>
@@ -125,7 +121,7 @@ function Slow({ title, seconds }: { title: string; seconds: number }) {
   }, []);
   if (elapsed < 2) return null;
   return <div className={`${s.waiting} ${s.small}`} role="status">
-    <Radar />
+    <RadarSpinner />
     <div><b>{title}</b><p className={s.note}>{elapsed} s so far · {elapsed > seconds * 1.5 ? 'taking longer than usual, still working' : `usually ${span(seconds)}`}</p></div>
   </div>;
 }

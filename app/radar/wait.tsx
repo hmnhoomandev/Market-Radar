@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { PHASES, usualSeconds } from '../../lib/radar/phases';
+import { RadarSpinner } from '../components/radar-spinner';
 import s from './radar.module.css';
 
 const TIMES = 'market-radar-times';
@@ -33,7 +34,7 @@ export function RadarWait({ phase, detail, started, onStop }: { phase: number; d
   const late = usual !== null && elapsed > Math.max(usual * 1.5, usual + 5);
   return <div className={s.wait}>
     <div className={s.waitHead}>
-      <span className={s.radar} aria-hidden="true" />
+      <RadarSpinner />
       <div>
         <b role="status">{PHASES[phase]}…</b>
         <span>{elapsed} s so far{late ? ' · taking longer than usual, still working' : usual !== null ? ` · usually about ${usual} s` : ''}</span>
@@ -42,7 +43,7 @@ export function RadarWait({ phase, detail, started, onStop }: { phase: number; d
     <ol>{PHASES.map((name, index) => <li key={name} data-state={index < phase ? 'done' : index === phase ? 'now' : undefined}>
       <i aria-hidden="true">{index < phase ? '✓' : index + 1}</i>{name}</li>)}</ol>
     <div className={s.waitFoot}>
-      <span>{phase > 0 && detail ? detail : 'Still working, nothing is stuck.'}</span>
+      <span>{phase > 0 ? detail : ''}</span>
       <button type="button" className="quiet" onClick={onStop}>Stop</button>
     </div>
   </div>;

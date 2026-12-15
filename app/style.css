@@ -376,3 +376,34 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- The turning radar (app/components/radar-spinner.tsx) ---------- */
+.radar-spin {
+  position: relative; display: inline-block; flex: none; width: 56px; height: 56px; overflow: hidden;
+  border: 2px solid var(--accent-line); border-radius: 50%; background: var(--card); vertical-align: middle;
+}
+.radar-spin[data-size='sm'] { width: 18px; height: 18px; border-width: 1.5px; border-color: currentColor; background: none; }
+.radar-spin[data-size='lg'] { width: 150px; height: 150px; }
+.radar-spin::before, .radar-spin::after { content: ''; position: absolute; inset: 17%; border: 1px solid var(--accent-line); border-radius: 50%; }
+.radar-spin::after { inset: 34%; }
+.radar-spin b {
+  position: absolute; inset: 0; border-radius: 50%; animation: radar-sweep 1.8s linear infinite;
+  background: conic-gradient(rgba(165, 36, 66, 0) 0 250deg, rgba(165, 36, 66, .6) 360deg);
+}
+.radar-spin[data-size='sm'] b { background: conic-gradient(transparent 0 200deg, currentColor 360deg); }
+.radar-spin[data-size='sm']::before, .radar-spin[data-size='sm']::after, .radar-spin[data-size='sm'] i { display: none; }
+.radar-spin i { position: absolute; width: 5%; height: 5%; border-radius: 50%; background: var(--accent); animation: radar-blip 1.8s infinite; }
+.radar-spin i:nth-of-type(1) { left: 28%; top: 25%; }
+.radar-spin i:nth-of-type(2) { left: 68%; top: 42%; animation-delay: .5s; }
+.radar-spin i:nth-of-type(3) { left: 40%; top: 72%; animation-delay: 1.1s; }
+.radar-spin[data-still] b { display: none; }
+.radar-spin[data-still] i { animation: none; }
+@keyframes radar-sweep { to { transform: rotate(360deg); } }
+@keyframes radar-blip { 0%, 100% { opacity: .15; } 30% { opacity: 1; } }
+.radar-busy {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60; display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px 7px 9px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--card);
+  color: var(--accent); font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow-lg);
+}
+/* With reduced motion it still turns, slowly: it is the sign that work goes on. */
+@media (prefers-reduced-motion: reduce) { .radar-spin b { animation-duration: 6s; } .radar-spin i { animation: none; } }

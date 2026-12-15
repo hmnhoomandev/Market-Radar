@@ -24,6 +24,7 @@ import { pageGrains } from '../../lib/radar/grains';
 import { GrainStage } from './grain-stage';
 import { Stage } from './stage';
 import { rememberWait, RadarWait } from './wait';
+import { RadarSpinner } from '../components/radar-spinner';
 import { openMicrophone } from './_voice/microphone';
 import s from './radar.module.css';
 
@@ -540,7 +541,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
           : <div key={message.id} className={s.answer} data-error={message.error || undefined}>
             {message.status && <RadarWait phase={message.phase ?? 0} detail={message.status} started={message.started ?? 0} onStop={stop} />}
             {(message.text || shownDraft(message.draft)) && <RichText text={message.text || shownDraft(message.draft)} mark={mark(message)} />}
-            {message.voice === 'waiting' && <p className={s.status}><i aria-hidden="true" />Preparing the voice…</p>}
+            {message.voice === 'waiting' && <p className={s.status}><RadarSpinner size="sm" />Preparing the voice…</p>}
             {message.voice === 'ready' && <button type="button" className={s.listen} onClick={() => (playing === message.id ? stopVoice() : void play(message.id, message.frames))}
               aria-pressed={playing === message.id}><Icon name={playing === message.id ? 'stop' : 'speaker'} size={14} />{playing === message.id ? 'Stop' : message.frames.length && settings.mode !== 'chat' ? 'Show again' : 'Listen'}</button>}
             {settings.mode !== 'chat' && message.frames.length > 0 && message.voice !== 'ready' && message.voice !== 'waiting' && <button type="button" className={s.listen}

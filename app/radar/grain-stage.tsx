@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { grainCount, jobHref, type GrainData } from '../../lib/radar/grains';
 import type { Geo } from './_grains/world';
 import { GrainWorld } from './_grains/world';
+import { RadarSpinner } from '../components/radar-spinner';
 import s from './radar.module.css';
 
 /** At most this many figures' jobs are kept loaded. */
@@ -119,7 +120,7 @@ export function GrainStage({ href, title, rows, preload }: { href: string; title
       {tip && <div className={s.grainTip} style={{ left: tip.left, top: tip.top }} aria-hidden="true">
         <strong>{tip.title}</strong>{tip.place && <span>{tip.place}</span>}<em>Click to open the job</em>
       </div>}
-      {!data && !error && <p className={s.stageWait}><i aria-hidden="true" />Gathering the jobs…</p>}
+      {!data && !error && <p className={s.stageWait}><RadarSpinner />Gathering the jobs…</p>}
       {error && <p className={s.stageWait}>{error}</p>}
     </div>
   </section>;
