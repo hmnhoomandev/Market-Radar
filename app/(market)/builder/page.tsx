@@ -240,7 +240,7 @@ function Controls({ state, filter, chips, href, options: choices }: {
       <span className={s.filtersTitle}>Filters
         <Info label="About the filters">The same filters as the Overview and the job list: clicks on the Overview set more of them.</Info></span>
       <FilterChips chips={chips} flags={filterFlags(filter, change => href(change))} clearHref={href(clearAll)} empty="None: every IT job counts." />
-      <AddFilters action={BUILDER_PATH} keep={{ ...filterQuery(filter), ...builderQuery(state) }} filter={filter} options={choices}
+      <AddFilters flags={filterFlags(filter, change => href(change))} action={BUILDER_PATH} keep={{ ...filterQuery(filter), ...builderQuery(state) }} filter={filter} options={choices}
         keys={['canton', 'role', 'occ', 'company', 'skill', 'soft', 'lang', 'exp', 'edu', 'level', 'source']} className={s.adders} />
       <Form key={`${filter.from}|${filter.to}`} action={BUILDER_PATH} className={s.period} scroll={false} prefetch={false}>
         {hidden({ ...filterQuery({ ...filter, from: null, to: null }), ...builderQuery(state) })}

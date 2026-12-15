@@ -40,7 +40,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Que
   return <>
     <Head />
     <section className={s.bar} aria-label="Filters">
-      <AddFilters action={JOBS_PATH} keep={{ ...filterQuery(filter), ...jobsQuery({ sort: state.sort }) }} filter={filter} options={options}
+      <AddFilters flags={filterFlags(filter, filterLink)} action={JOBS_PATH} keep={{ ...filterQuery(filter), ...jobsQuery({ sort: state.sort }) }} filter={filter} options={options}
         keys={['canton', 'role', 'occ', 'company', 'skill', 'level', 'source']} />
       <FilterChips chips={chips} flags={filterFlags(filter, filterLink)} clearHref={filterLink(clearAll)} />
     </section>

@@ -6,7 +6,7 @@ import { monthLabel, number } from '../../lib/format';
 import { url, type Query } from '../../lib/query';
 import { overviewMetrics } from '../../lib/metrics/insights';
 import { AutoSelect } from '../components/controls';
-import { AddFilters, FilterChips, filterFlags, HiddenQuery, OnlyFilters, SwitchChip } from '../components/filters';
+import { AddFilters, FilterChips, filterFlags, HiddenQuery, SwitchChip } from '../components/filters';
 import { Icon } from '../components/icons';
 import { PageHead } from '../components/page-head';
 import { SaveReport } from '../components/save-report';
@@ -76,7 +76,7 @@ function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metric
 
 /**
  * Above everything it scopes, kept in view while the page scrolls: one row with the selects that add a canton, a
- * profession, an employer or an on/off filter ("+ Only"), the period and the job count, which opens these jobs as a
+ * profession, an employer or an on/off filter ("Only"), the period and the job count, which opens these jobs as a
  * list; below it the active filters as chips, only when there are any. Every change applies at once.
  */
 function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metrics: Metrics; chips: Chip[]; options: FilterOptions }) {
@@ -88,8 +88,8 @@ function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metric
   return <>
     <section className={s.filterBar} aria-label="Filters">
       <div className={s.filterRow}>
-        <AddFilters action={OVERVIEW_PATH} keep={filterQuery(filter)} filter={filter} options={options} keys={['canton', 'role', 'occ', 'company', 'level', 'source']} />
-        <OnlyFilters flags={flags} className={s.only} />
+        <AddFilters action={OVERVIEW_PATH} keep={filterQuery(filter)} filter={filter} options={options} flags={flags}
+          keys={['canton', 'role', 'occ', 'company', 'level', 'source']} />
         <span className={s.divider} aria-hidden="true" />
         <Form className={s.period} action={OVERVIEW_PATH} scroll={false} prefetch={false}>
           <HiddenQuery query={filterQuery({ ...filter, from: null, to: null })} />
@@ -105,12 +105,12 @@ function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metric
           : <span className={s.selection}>{count}</span>}
       </div>
       {active && <div className={s.filterRow}>
-        <FilterChips chips={chips} flags={flags.map(flag => ({ ...flag, add: undefined }))} clearHref={clearHref(filter)}>
+        <FilterChips chips={chips} flags={flags} clearHref={clearHref(filter)}>
           {filter.skill.length > 1 && <SwitchChip href={explorerHref(filter, next => { next.skillMatch = next.skillMatch === 'all' ? 'any' : 'all'; })}
             group="Skills" label={filter.skillMatch === 'all' ? 'all of them' : 'any of them'} />}
         </FilterChips>
       </div>}
     </section>
-    {metrics.postings.notes.map(note => <p key={note} className="notice" role="status">{note}</p>)}
+    {metrics.postings.notes.filter(note => note.startsWith('Unknown')).map(note => <p key={note} className="notice" role="status">{note}</p>)}
   </>;
 }

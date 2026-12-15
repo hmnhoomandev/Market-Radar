@@ -59,9 +59,6 @@
   background: var(--line);
 }
 /* "+ Only": a short placeholder, so a narrower select than the other "+" ones. */
-select.only {
-  width: 96px;
-}
 .selection {
   margin-left: auto;
   font-size: 13px;

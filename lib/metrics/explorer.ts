@@ -160,7 +160,7 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
     FROM radar_universe u JOIN radar_occupations o ON o.id = u.occupation_id JOIN radar_role_family_catalog f ON f.id = u.role_family_id
     GROUP BY f.id, f.label_en, f.sort, o.id, o.label_en ORDER BY f.sort, f.label_en, o.label_en`);
   const company = await rows(`SELECT c.id AS value, c.name AS label, count(*)::int AS count FROM radar_universe u
-    JOIN radar_companies c ON c.id = u.company_id GROUP BY c.id, c.name ORDER BY lower(c.name), c.id`);
+    JOIN radar_companies c ON c.id = u.company_id GROUP BY c.id, c.name ORDER BY count(*) DESC, lower(c.name), c.id`);
   const skills = await rows<Row & { level: string; parent: string | null; category: string }>(`
     WITH counts AS (SELECT h.skill_id, count(DISTINCT h.job_id)::int AS count FROM (${hardSkillRowsSql}) h JOIN radar_universe u ON u.id = h.job_id GROUP BY h.skill_id)
     SELECT k.id AS value, k.label_en AS label, k.level, k.parent_id AS parent, counts.count,
