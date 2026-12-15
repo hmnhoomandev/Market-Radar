@@ -70,6 +70,21 @@ test('the OpenRouter client sends no identifying headers, retries and counts usa
   assert.throws(() => openRouterClient({ apiKey: '' }), /OPENROUTER_API_KEY/);
 });
 
+test('an answer cut off at the length limit is asked for again with more room', async () => {
+  const limits: number[] = [];
+  const cut = { model: 't/m', choices: [{ finish_reason: 'length', message: { content: '{"ok":tr' } }], usage: { prompt_tokens: 10, completion_tokens: 4000, cost: 0.002 } };
+  const whole = { model: 't/m', choices: [{ finish_reason: 'stop', message: { content: '{"ok":true}' } }], usage: { prompt_tokens: 10, completion_tokens: 6000, cost: 0.003 } };
+  const answers = [cut, whole];
+  const client = openRouterClient({ apiKey: 'test-key-not-real', sleep: async () => undefined, fetch: async (_url, init) => {
+    limits.push(JSON.parse(String(init!.body)).max_tokens);
+    return Response.json(answers.shift()!);
+  } });
+  const result = await client.chat({ messages: [{ role: 'user', content: 'long' }], schema: { name: 'answer', schema: { type: 'object' } }, maxTokens: 4000 });
+  assert.deepEqual(result.json, { ok: true });
+  assert.deepEqual(limits, [4000, 8000]);
+  assert.equal(client.usage.calls, 2, 'both requests are counted');
+});
+
 /** A client that answers from a function instead of OpenRouter and counts its calls. */
 function fakeClient(answer: (request: ChatRequest, items: Record<string, unknown>[]) => unknown): OpenRouterClient & { sent: Record<string, unknown>[][] } {
   const usage = emptyUsage();
