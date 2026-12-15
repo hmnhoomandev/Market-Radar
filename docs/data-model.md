@@ -386,6 +386,8 @@ Families live in `config/role-families.csv`, members in `config/role-family-memb
 
 **`radar_api_usage`** (migration 011): the requests an API source has used in a calendar month (UTC): `source`, `month` (`YYYY-MM`), `requests`. A connector counts a request before it sends it and stops when the month's quota is spent, so a failed request counts too and the count never falls behind what the provider bills. Today only TechMap uses it.
 
+**Headcount Labs** (migration 017, docs/headcountlabs-plan.md): `radar_source_inbox` holds every downloaded posting whole, one row per source and posting id, until a portion is loaded; `radar_source_sync` holds where a download stands and since when to ask for changes; `radar_record_usage` counts records and requests per month and day. `radar_employer_marks` names employers left out (reseller, suspicious, not a real name, other); their jobs get `radar_jobs.excluded_reason`, which takes them out of `radar_universe`, and are never deleted. `radar_jobs.date_estimated` says that `created_at` is the first-seen date.
+
 ### Star schema
 
 **`radar_companies`**

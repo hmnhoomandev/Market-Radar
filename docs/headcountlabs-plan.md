@@ -99,14 +99,28 @@ Each step ends with lint, type check, tests, build and a local commit.
 
 | # | Step | Done |
 | --- | --- | --- |
-| 1 | This plan and the mockup | |
-| 2 | Connector: adapter, places, client with quota guard, migration, resumable download, tests with a fake service | |
-| 3 | Pipeline: portions, duplicates, marks, exclusion from figures and AI, quality per source, tests | |
-| 4 | Data Sources and Quality: the Headcount Labs steps, card, quality table, marks | |
-| 5 | Level and source filters on the market pages, tests | |
-| 6 | Walkthrough in a browser on a copy of the database with fake services; docs; start the server | |
+| 1 | This plan and the mockup | Done 2026-12-15 |
+| 2 | Connector: adapter, places, client with quota guard, migration, resumable download, tests with a fake service | Done 2026-12-15 |
+| 3 | Pipeline: portions, duplicates, marks, exclusion from figures and AI, quality per source, tests | Done 2026-12-15 |
+| 4 | Data Sources and Quality: the Headcount Labs steps, card, quality table, marks | Done 2026-12-15 |
+| 5 | Level and source filters on the market pages, tests | Done 2026-12-15 |
+| 6 | Walkthrough in a browser on a copy of the database with fake services; docs; start the server | Done 2026-12-15 |
 
-Before step 6 touches the real database, `.market-radar/postgres` is copied.
+Before step 6 touches the real database, `.market-radar/postgres` is copied
+(`.market-radar/postgres-backup-2026-12-15-headcount`).
+
+### What the walkthrough found
+
+On a copy of the database, with made-up postings, a fake model and every other outside request blocked: download,
+portion of 300, load, AI reading, the rest, the market pages with the new filters, and 390 px (no sideways scroll).
+Fixed on the way (*Claude*):
+
+- A finished load did not open the AI step (this was so for TechMap and files too).
+- The download message counted a posting once for each group that returned it.
+- The data badge said "x28 sample" and the brief named one source; with several they are now all named.
+
+**Not tried:** the live Headcount Labs service (no request was made) and a real AI reading of its postings. The first
+real run is the user's: get one page, load a portion of about 300, check it on the Quality tab, then decide on the rest.
 
 ## 5. Risks
 
