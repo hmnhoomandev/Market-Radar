@@ -250,7 +250,6 @@ a.bar-row:hover, a.bar-row:focus-visible { background: var(--hover); }
 .bar-track { height: 12px; }
 .bar-track i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--bar); transition: background .12s; }
 a.bar-row:hover .bar-track i { background: var(--bar-hover); }
-.bar-row[data-muted='true'] .bar-track i { background: var(--bar-muted); }
 .bar-row[data-other='true'] .bar-track i { background: var(--bar-other); }
 .bar-row[data-other='true'] .bar-label { color: var(--muted); }
 .bar-share { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -401,9 +400,9 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
 @keyframes radar-sweep { to { transform: rotate(360deg); } }
 @keyframes radar-blip { 0%, 100% { opacity: .15; } 30% { opacity: 1; } }
 .radar-busy {
-  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 60; display: inline-flex; align-items: center; gap: 8px;
-  padding: 7px 14px 7px 9px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--card);
-  color: var(--accent); font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow-lg);
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 60; display: flex; flex-direction: column;
+  align-items: center; gap: 10px; padding: 18px 26px 14px; border: 1px solid var(--accent-line); border-radius: 18px;
+  background: var(--card); color: var(--accent); font-size: 13px; font-weight: 600; box-shadow: var(--shadow-lg); pointer-events: none;
 }
 /* With reduced motion it still turns, slowly: it is the sign that work goes on. */
 @media (prefers-reduced-motion: reduce) { .radar-spin b { animation-duration: 6s; } .radar-spin i { animation: none; } }

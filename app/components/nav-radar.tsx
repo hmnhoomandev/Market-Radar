@@ -1,6 +1,6 @@
 'use client';
 
-// A small radar at the top of the window while the next view is on its way (a filter, a click in a chart, a page).
+// A radar in the middle of the window while the next view is on its way (a filter, a click in a chart, a page).
 // It starts on a click on a link of this app or on sending a GET form, and ends when the address has changed.
 
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -44,5 +44,5 @@ export function NavRadar() {
     return () => { clearTimeout(show); clearTimeout(stop); };
   }, [busy]);
 
-  return <div role="status">{busy && shown && <span className="radar-busy"><RadarSpinner size="sm" />Updating…</span>}</div>;
+  return <div role="status">{busy && shown && <span className="radar-busy"><RadarSpinner />Updating…</span>}</div>;
 }
