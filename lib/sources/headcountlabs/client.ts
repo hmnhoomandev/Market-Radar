@@ -27,6 +27,15 @@ export const HEADCOUNT_TITLE_GROUPS = [
   '"network engineer" OR "security engineer" OR cybersecurity OR "cyber security" OR "cloud engineer" OR "system engineer" OR "platform engineer"',
   '"business analyst" OR "product owner" OR "scrum master" OR "qa engineer" OR "test engineer" OR "it consultant" OR "ux designer" OR "it project" OR sap',
   'applikationsentwickler OR webentwickler OR programmierer OR programmeur OR informatik OR informatique OR wirtschaftsinformatik OR "web developer" OR "ui designer"',
+  // Beginners (the service has no level filter): phrases that pair a beginner word with an IT word, so that internships
+  // and apprenticeships of other trades are not downloaded.
+  '"junior developer" OR "junior software" OR "junior engineer" OR "junior data" OR "junior it" OR "junior consultant" OR "junior analyst" OR "junior devops" OR "junior frontend" OR "junior backend" OR "junior cloud" OR "junior security" OR "junior qa" OR "junior test" OR "junior sap" OR "junior business analyst" OR "junior project" OR "junior product" OR "junior system" OR "junior network"',
+  '"trainee software" OR "trainee developer" OR "trainee it" OR "internship software" OR "software intern" OR "praktikum informatik" OR "praktikum software" OR "lehrstelle informatik" OR "lehrstelle applikationsentwickler" OR "lehrstelle mediamatiker" OR "stage informatique" OR "apprenti informaticien" OR "werkstudent informatik" OR "graduate software" OR "berufseinsteiger informatik"',
+  // More IT words, by skill, architecture, infrastructure and the other languages of Switzerland.
+  'java OR python OR javascript OR typescript OR react OR angular OR kubernetes OR golang OR embedded OR firmware OR devsecops OR sre OR "site reliability" OR "software architect" OR "solution architect" OR "enterprise architect" OR "it architect" OR "data architect" OR "technical lead" OR "tech lead" OR "engineering manager" OR "tech support"',
+  'salesforce OR servicenow OR abap OR "sap consultant" OR "sap developer" OR "erp consultant" OR "dynamics 365" OR "power bi" OR tableau OR snowflake OR databricks OR etl OR dba OR "database administrator" OR "ml engineer" OR mlops OR llm OR "prompt engineer" OR "research engineer" OR "applied scientist" OR "bi developer"',
+  '"penetration tester" OR "security analyst" OR "information security" OR ciso OR "it security" OR "network administrator" OR "infrastructure engineer" OR "it operations" OR "it manager" OR "it project manager" OR "it projektleiter" OR "application support" OR "technical support" OR "support engineer" OR "service desk" OR "it administrator" OR "software tester"',
+  '"ingénieur logiciel" OR "ingénieur informatique" OR "chef de projet informatique" OR "administrateur système" OR "analyste programmeur" OR "ingegnere software" OR sviluppatore OR informatico OR softwareingenieur OR informatikerin OR "it-spezialist" OR systemspezialist OR "it-projektleiter" OR applikationsverantwortlicher OR testmanager OR "it-berater" OR "it consultant" OR "technischer berater"',
 ] as const;
 
 export type FetchLike = (url: string, init: { headers: Record<string, string> }) => Promise<{

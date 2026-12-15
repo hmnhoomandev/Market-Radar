@@ -46,7 +46,7 @@ async function Download({ db, inbox, interrupted, since }: { db: Connection; inb
     <h2>{interrupted ? 'Continue the download' : changes ? `Get what changed since ${day(since)}` : 'Download all Swiss IT postings'}</h2>
     <p>{interrupted ? `It stopped before the end; ${number(inbox.downloaded)} postings are kept.`
       : changes ? 'New, changed and closed postings.'
-        : 'About 2,000 postings of all levels, in about 2,500 records.'} Free: {number(usage.recordsLeft)} of the 100,000 records of this month are left. About 1 minute. Nothing reaches the market pages yet.</p>
+        : 'Several thousand postings of all levels, in about twice as many records (the service counts two for each).'} Free: {number(usage.recordsLeft)} of the 100,000 records of this month are left. A few minutes. Nothing reaches the market pages yet.</p>
     {!hasKey && <p className="notice" role="alert">Add HEADCOUNT_LABSAPI_KEY to .env.local and restart the server.</p>}
     <form className={s.review} action={downloadPostings}>
       <div className={s.foot}>

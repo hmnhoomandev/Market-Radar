@@ -45,6 +45,12 @@ the next portion continues where it stopped. A new mark or a new place rule need
 
 ### 3.2 Download and changes
 
+- The title words come in 12 groups of at most 400 characters (`HEADCOUNT_TITLE_GROUPS`). After the first portion showed
+  few beginners (12 of 183) the user asked for more words (*Claude* chose them): two groups of phrases that pair a
+  beginner word with an IT word ("junior developer", "lehrstelle informatik", …), and four of more IT words. They are
+  appended, so a download in progress carries on. Words that also name other trades make the gate drop some titles; the
+  portion's funnel shows how many.
+
 - State per source (`radar_source_sync`): the run's kind (all / changes), the group, the cursor, saved in one
   transaction with the page's postings. A stopped run continues there.
 - The first request of a run gives the snapshot time. When the run ends, the next one asks `updated_since` that time
