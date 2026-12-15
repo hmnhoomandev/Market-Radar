@@ -35,6 +35,8 @@ export type CanonicalJob = {
   company: CanonicalCompany;
   workloadMin: number | null;
   workloadMax: number | null;
+  /** True when createdAt is the day the source first saw the posting, because it names no publication date. */
+  dateEstimated?: boolean;
   /** Canton codes, in the source's order. */
   cantons: string[];
 };

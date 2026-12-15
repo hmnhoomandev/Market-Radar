@@ -26,6 +26,8 @@ export const markets = ['national', 'regional', 'international'] as const;
 export const samples = ['junior', 'general', 'both'] as const;
 export const remoteModes = ['onsite', 'hybrid', 'remote'] as const;
 export const qualityFlags = ['stale', 'multi_region', 'no_location', 'language_unknown'] as const;
+/** Why an employer's jobs are left out of the statistics (db/017_headcountlabs.sql). */
+export const exclusionReasons = ['reseller', 'suspicious', 'placeholder', 'other'] as const;
 
 export const x28TagTypes = ['JOB', 'JOB_CLUSTER', 'SKILL', 'JOB_EXPERIENCE', 'LANGUAGE_SKILL'] as const;
 /** The x28 tag types that step 5 maps to concepts (JOB → occupation, the others → skill). */
@@ -70,6 +72,7 @@ export type Market = typeof markets[number];
 export type Sample = typeof samples[number];
 export type RemoteMode = typeof remoteModes[number];
 export type QualityFlag = typeof qualityFlags[number];
+export type ExclusionReason = typeof exclusionReasons[number];
 export type X28TagType = typeof x28TagTypes[number];
 export type X28MappedTagType = typeof x28MappedTagTypes[number];
 export type SkillOrigin = typeof skillOrigins[number];
