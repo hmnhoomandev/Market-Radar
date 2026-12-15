@@ -10,7 +10,10 @@ import { runTask, startTask } from '../../../lib/pipeline/tasks';
 
 export async function readWithAi(form: FormData) {
   await requireEditor();
-  let target = '/quality?add=ai';
+  // The source just loaded travels along, so that its steps stay on screen.
+  const source = String(form.get('source') ?? '');
+  const page = /^[a-z0-9_-]{1,40}$/.test(source) ? `/quality?add=ai&source=${source}` : '/quality?add=ai';
+  let target = page;
   try {
     if (!process.env.OPENROUTER_API_KEY) throw new Error('Add OPENROUTER_API_KEY to .env.local first.');
     const db = await database();
@@ -20,19 +23,19 @@ export async function readWithAi(form: FormData) {
     const reason = refusal(estimate, Number(form.get('texts')) || 0, remaining);
     if (reason) throw new Error(reason);
     const ai = openRouterClient();
-    const task = await startTask(db, 'ai', { total: estimate.to_read, retry: '/quality?add=ai' });
+    const task = await startTask(db, 'ai', { total: estimate.to_read, retry: page });
     // In this server process, after the response; it stops if the server stops. Stored answers are kept either way.
     after(() => runTask(db, task, async progress => {
       await runEnrichment(db, { ai, onProgress: progress });
       await refreshStatistics(db);
-      return '/quality?add=ai&done=read';
+      return `${page}&done=read`;
     }, error => {
       console.error('AI run failed:', error instanceof Error ? error.message : error);
       return error instanceof Error ? error.message : 'The run stopped.';
     }));
     target = `/quality?task=${task.id}`;
   } catch (error) {
-    target = `/quality?add=ai&error=${encodeURIComponent(error instanceof Error ? error.message : 'The run did not start.')}`;
+    target = `${page}&error=${encodeURIComponent(error instanceof Error ? error.message : 'The run did not start.')}`;
   }
   redirect(target);
 }

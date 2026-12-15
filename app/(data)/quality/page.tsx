@@ -73,7 +73,7 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
   // A step of adding data takes the whole page: no tabs, cards or history (docs/guided-data-plan.md §3).
   const taskId = one(query, 'task');
   const task = editor && taskId && db ? await readTask(db, taskId) : null;
-  const step = !editor || tab === 'quality' ? null : task ? 'task' : upload ? 'check' : one(query, 'add') ?? (done === 'loaded' ? 'ai' : null);
+  const step = !editor || tab === 'quality' ? null : task ? 'task' : upload ? 'check' : one(query, 'add') || (done === 'loaded' ? 'ai' : null);
 
   return <><PageHead title="Data Sources and Quality" info="Where the job postings come from, how to add new ones, and how far to trust them. This page is about the data, not the market.">
     {step && <Link className={s.plain} href="/quality">Close and go back</Link>}
@@ -133,7 +133,7 @@ async function Step({ db, step, upload, query }: { db: Db; step: string; upload:
     const loaded = one(query, 'done') === 'loaded' ? Number(one(query, 'n')) || 0 : null;
     return <>
       <FlowSteps kind={!source || source === TECHMAP_SOURCE ? 'techmap' : source === HEADCOUNT_SOURCE ? 'headcount' : 'file'} at={4} />
-      <ReadWithAi db={db} editor done={<AllDone loaded={loaded} />} />
+      <ReadWithAi db={db} editor source={source || undefined} done={<AllDone loaded={loaded} />} />
     </>;
   }
   if (step === 'headcount') return <HeadcountStep db={db} size={one(query, 'n')} again={one(query, 'get') === '1'} />;
@@ -143,7 +143,7 @@ async function Step({ db, step, upload, query }: { db: Db; step: string; upload:
 /** The step a background task belongs to. */
 function Running({ task }: { task: TaskView }) {
   if (task.status === 'ok' && task.href) redirect(task.href);
-  const headcount = task.retry.includes('add=headcount');
+  const headcount = task.retry.includes('headcount');
   return <>
     <FlowSteps kind={headcount ? 'headcount' : 'techmap'} at={task.kind === 'fetch' ? (headcount ? 1 : 2) : task.kind === 'load' ? 3 : 4} />
     <Waiting key={task.id} initial={task} />

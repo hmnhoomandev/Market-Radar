@@ -68,7 +68,7 @@ async function Portion({ db, inbox, interrupted, size }: { db: Connection; inbox
   const fresh = report ? report.new + report.to_check : 0;
   return <section className={`panel ${s.step}`} aria-label="Portion">
     <h2>{inbox.waiting > 0 ? `${number(inbox.waiting)} downloaded ${inbox.waiting === 1 ? 'posting waits' : 'postings wait'}` : inbox.changed > 0 ? `${number(inbox.changed)} loaded postings changed` : 'Everything downloaded is loaded'}</h2>
-    <p>{number(inbox.downloaded)} downloaded, {number(inbox.loaded)} loaded{inbox.marked > 0 && <>, {number(inbox.marked)} held back from marked employers</>}{inbox.unusable > 0 && <>, {number(inbox.unusable)} unusable</>}. Nothing new is stored until you press Load.</p>
+    <p>{number(inbox.downloaded)} downloaded, {number(inbox.loaded)} loaded{inbox.marked > 0 && <>, {number(inbox.marked)} held back from marked employers</>}{inbox.unusable > 0 && <>, {number(inbox.unusable)} unusable</>}.{preview && ' Nothing new is stored until you press Load.'}</p>
     {interrupted && <p className="notice">The last download stopped before the end. <Link href="/quality?add=headcount&get=1">Continue it</Link> before or after loading.</p>}
     {inbox.waiting > 0 && <form className={s.upload} action="/quality">
       <input type="hidden" name="add" value="headcount" />
@@ -98,7 +98,7 @@ async function Portion({ db, inbox, interrupted, size }: { db: Connection; inbox
 }
 
 function Quality({ quality }: { quality: SourceQuality }) {
-  const share = (part: number) => `${Math.round((100 * part) / quality.jobs)} %`;
+  const share = (part: number) => `${Math.round((100 * part) / quality.jobs)}%`;
   const rows: [string, string, string][] = [
     ['With text', share(quality.text), 'without it the AI has nothing to read'],
     ['With a publication date', share(quality.published), 'the others use the day the source first saw them'],

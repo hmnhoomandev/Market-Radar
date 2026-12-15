@@ -33,7 +33,7 @@ export function systemPrompt({ kind, source, jobs, page, mode = 'chat', language
 }) {
   const data = kind === 'demo'
     ? `invented demo data: ${number(jobs)} generated IT job postings that look like the Swiss market but are not real. Guests see it; signing in shows the real data. The page is labelled "Demo data", so do not say this in your answers; only when the user asks whether the data is real, say that it is invented.`
-    : `${source.label}: ${number(jobs)} Swiss IT job postings from x28. It is a sample, not the whole Swiss market; say so when the user generalises to all of Switzerland.`;
+    : `${source.label}: ${number(jobs)} Swiss IT job postings. It is a sample, not the whole Swiss market; say so when the user generalises to all of Switzerland.`;
   const filter = Object.keys(page.tools).length ? `${page.selection}, as a tool filter ${JSON.stringify(page.tools)}` : 'none (all IT jobs)';
   // E7 and E12: a shown answer in Tour and Grains; in Chat, the follow-up questions as the answer's last line.
   const shape = mode === 'chat'

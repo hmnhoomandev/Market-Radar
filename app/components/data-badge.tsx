@@ -5,15 +5,15 @@ import { dayLabel, number } from '../../lib/format';
 
 /**
  * Which data a market page shows, next to its title (docs/redesign-plan.md V3, restructure R4): amber for the
- * invented demo postings guests see, green for the real x28 sample staff see. Hover or focus explains it.
+ * invented demo postings guests see, green for the real postings staff see. Hover or focus explains it.
  */
 export async function DataBadge() {
   const { kind, jobs, asOf } = await datasetSummary();
   if (kind === 'real') return <div className="data-badge" data-kind="real" role="note" tabIndex={0}>
     <span className="dot" aria-hidden="true" /><b>Real data</b><span className="sep" aria-hidden="true" />
-    <Link href="/quality">x28 sample{jobs !== null && <> · {number(jobs)} jobs</>}</Link>
-    <span className="tip">Swiss IT job postings from x28, as of {dayLabel(asOf)}. The file is a test sample, so shares describe the sample,
-      not the whole Swiss market. The link shows how the data was cleaned.</span>
+    <Link href="/quality">{jobs === null ? 'Sources' : <>{number(jobs)} jobs</>}</Link>
+    <span className="tip">Swiss IT job postings from the sources on the data page, as of {dayLabel(asOf)}. They are samples, so shares describe
+      these postings, not the whole Swiss market. The link shows where they come from and how they were cleaned.</span>
   </div>;
   return <div className="data-badge" data-kind="demo" role="note" tabIndex={0}>
     <span className="dot" aria-hidden="true" /><b>Demo data</b>

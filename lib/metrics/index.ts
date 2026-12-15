@@ -6,6 +6,7 @@ import { number, periodLabel } from '../format';
 import {
   DEMAND_MONTHS, SOURCE_LABELS, TOP_COMBINATIONS, TOP_N, TREND_MIN_ITEM_JOBS, TREND_MIN_PERIOD_JOBS, TREND_MIN_Z, TREND_ROWS,
 } from './constants';
+import { sourceName } from '../pipeline/sources';
 import {
   combinationKeySql, educationBuckets, educationBucketSql, experienceBuckets, experienceBucketSql, hardSkillRowsSql, jobsCte, monthSql,
   Params, statedLanguagesSql, wideSql, type Dimension, type EducationBucket, type ExperienceBucket, type Filter,
@@ -33,14 +34,17 @@ export function addMonths(month: string, delta: number) {
 const monthsFrom = (from: string, to: string) => Array.from({ length: Math.max(0, monthIndex(to) - monthIndex(from) + 1) }, (_, index) => addMonths(from, index));
 
 /**
- * The source and as-of date: the snapshot date of the latest successful ingest. A database holds one source,
- * x28 in the real database and the generated postings in the demo database (lib/sources/demo).
+ * The source and as-of date: the snapshot date of the latest successful ingest. The demo database holds one source
+ * (lib/sources/demo); the real one can hold several, which the label then names.
  */
 export async function metricSource(db: Connection): Promise<Source> {
   const row = (await db.query<{ source: string; as_of: string | null }>(
     "SELECT source, as_of FROM radar_pipeline_runs WHERE kind = 'ingest' AND status = 'ok' ORDER BY as_of DESC NULLS LAST, finished_at DESC LIMIT 1")).rows[0];
   const source = row?.source ?? 'x28';
-  return { source, asOf: row?.as_of ?? null, label: SOURCE_LABELS[source] ?? source };
+  const loaded = (await db.query<{ source: string }>(
+    "SELECT source FROM radar_pipeline_runs WHERE kind = 'ingest' AND status = 'ok' AND source IS NOT NULL GROUP BY source ORDER BY min(finished_at)")).rows;
+  const label = loaded.length > 1 ? loaded.map(item => sourceName(item.source)).join(', ') : SOURCE_LABELS[source] ?? sourceName(source);
+  return { source, asOf: row?.as_of ?? null, label };
 }
 
 /**

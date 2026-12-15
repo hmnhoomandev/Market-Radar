@@ -13,7 +13,7 @@ import { SubmitButton } from './submit';
 
 const money = (value: number) => `USD ${value < 0.1 ? value.toFixed(3) : value.toFixed(2)}`;
 
-export async function ReadWithAi({ db, editor, done }: { db: Connection; editor: boolean; /** Shown when there is nothing to read. */ done: ReactNode }) {
+export async function ReadWithAi({ db, editor, done, source }: { db: Connection; editor: boolean; /** Shown when there is nothing to read. */ done: ReactNode; /** The source just loaded, to keep its steps on screen. */ source?: string }) {
   const { estimate, running, failed } = await aiState(db, configuredModel());
   if (!running && estimate.to_read === 0) return done;
   // The key's limit is a free question; without it (no key, no network) the estimate still stands.
@@ -30,6 +30,7 @@ export async function ReadWithAi({ db, editor, done }: { db: Connection; editor:
       {failed && <p className="notice" role="alert">The last run stopped: {failed}</p>}
       {editor && <>
         <input type="hidden" name="texts" value={estimate.to_read} />
+        {source && <input type="hidden" name="source" value={source} />}
         <div className={s.foot}>
           <Link className={s.plain} href="/quality">Not now</Link>
           <SubmitButton className={`button ${s['big-button']}`} formAction={readWithAi} busy="Starting…">Read {number(estimate.to_read)} {estimate.to_read === 1 ? 'text' : 'texts'} (about {money(estimate.estimated_usd)})</SubmitButton>

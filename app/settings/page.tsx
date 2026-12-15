@@ -22,7 +22,7 @@ export default async function Settings() {
       </Panel>}
       <Panel title="Data you see">
         <dl className="facts">
-          <dt>Dataset</dt><dd>{summary.kind === 'real' ? 'Real: the x28 sample of Swiss job postings' : 'Demo: invented postings for guests'}</dd>
+          <dt>Dataset</dt><dd>{summary.kind === 'real' ? 'Real: Swiss job postings from the sources on Data Sources and Quality' : 'Demo: invented postings for guests'}</dd>
           <dt>IT postings</dt><dd>{summary.jobs === null ? 'not available' : number(summary.jobs)}</dd>
           <dt>As of</dt><dd>{summary.asOf ? dayLabel(summary.asOf) : '—'}</dd>
         </dl>

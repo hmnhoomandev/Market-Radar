@@ -33,7 +33,7 @@ export async function downloadPostings(form: FormData) {
     after(() => runTask(db, task, async progress => {
       const result = await downloadHeadcount(db, { key, maxPages, onProgress: maxPages ? undefined : done => progress(done) });
       if (result.error && !result.received) throw new Error(result.error);
-      return `${PAGE}&fetched=${result.received}&requests=${result.requests}${result.error ? `&error=${encodeURIComponent(result.error)}` : ''}`;
+      return `${PAGE}&fetched=${result.added}&requests=${result.requests}${result.error ? `&error=${encodeURIComponent(result.error)}` : ''}`;
     }, message));
     target = `/quality?task=${task.id}`;
   } catch (error) {
