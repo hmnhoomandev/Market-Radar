@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brief for decisions · Market Radar</title>
+<link rel="stylesheet" href="design-system.css"><link rel="stylesheet" href="part2.css">
+<style>
+.brief-period{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);align-items:center;margin:var(--sp-4) 0 var(--sp-5);padding:var(--sp-3) var(--sp-4);background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);font-size:var(--fs-sm);color:var(--muted)}
+.brief-period b{color:var(--ink);font-weight:600}
+.brief-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-4)}
+.brief-card{display:flex;flex-direction:column;break-inside:avoid}
+.brief-card .source{margin-top:auto}
+.brief-kicker{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:var(--sp-2)}
+.brief-kicker i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-style:normal;letter-spacing:0;font-size:var(--fs-xs)}
+.brief-card h2{font-size:var(--fs-xl);line-height:var(--lh-xl);letter-spacing:-.02em;font-weight:700;text-wrap:balance}
+.brief-big{display:flex;align-items:baseline;gap:var(--sp-3);margin:var(--sp-4) 0 var(--sp-2)}
+.brief-big b{font-size:var(--fs-2xl);line-height:var(--lh-2xl);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.brief-big span{color:var(--muted);font-size:var(--fs-sm)}
+.brief-chart{margin:var(--sp-2) 0 var(--sp-3)}.brief-chart svg{width:100%;height:auto;display:block;overflow:visible}.brief-chart text{font:12px var(--font);fill:var(--faint)}
+.brief-bars{display:grid;gap:var(--sp-2);margin:var(--sp-3) 0}
+.brief-bar{display:grid;grid-template-columns:112px 1fr 44px;gap:var(--sp-3);align-items:center;font-size:var(--fs-sm)}
+.brief-bar span:first-child{font-weight:500;color:var(--ink-2)}
+.brief-bar em{display:block;height:10px;border-radius:5px;background:var(--line-soft)}.brief-bar em i{display:block;height:100%;border-radius:5px;background:var(--accent)}
+.brief-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.brief-moves{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4);margin:var(--sp-3) 0}
+.brief-moves h4{font-size:var(--fs-xs);font-weight:600;color:var(--muted);margin-bottom:var(--sp-1)}
+.brief-moves li{display:flex;justify-content:space-between;gap:var(--sp-2);min-height:36px;align-items:center;border-bottom:1px solid var(--line-soft);font-size:var(--fs-md)}
+.brief-moves li:last-child{border-bottom:0}.brief-moves li b{font-variant-numeric:tabular-nums;font-size:var(--fs-sm)}
+.brief-moves .up b{color:var(--up)}.brief-moves .down b{color:var(--down)}
+.brief-act{margin-top:var(--sp-3);padding:var(--sp-3);border-radius:var(--r-sm);background:var(--soft);color:var(--accent-deep);font-size:var(--fs-sm)}
+.brief-act b{font-weight:600}
+.brief-src{margin-top:var(--sp-6)}
+.brief-src h2{font-size:var(--fs-xl);letter-spacing:-.02em;font-weight:700}
+.brief-src>p{color:var(--muted);margin:var(--sp-1) 0 var(--sp-4);max-width:70ch}
+.brief-src :target,.brief-src:target{scroll-margin-top:var(--sp-4)}
+.brief-st{width:100%;border-collapse:collapse;font-size:var(--fs-md)}
+.brief-st th{font-size:var(--fs-xs);font-weight:500;color:var(--muted);text-align:left;padding:var(--sp-2);border-bottom:1px solid var(--line)}
+.brief-st td{padding:var(--sp-3) var(--sp-2);border-bottom:1px solid var(--line-soft);vertical-align:top}
+.brief-st tr:last-child td{border-bottom:0}
+.brief-st td b{font-weight:600;display:block}.brief-st td small{color:var(--muted);font-size:var(--fs-sm)}
+.brief-st a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.brief-st a:hover{color:var(--accent-dark)}
+.brief-how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-4);margin-top:var(--sp-4)}
+.brief-how h4{font-size:var(--fs-sm);font-weight:600}.brief-how p{font-size:var(--fs-sm);color:var(--muted);margin-top:var(--sp-1)}
+.brief-printhead{display:none}
+@media (max-width:760px){
+ .brief-grid,.brief-how,.brief-moves{grid-template-columns:1fr}
+ .brief-bar{grid-template-columns:96px 1fr 40px}
+ .brief-st thead{display:none}.brief-st tr{display:block;padding:var(--sp-3) 0;border-bottom:1px solid var(--line-soft)}.brief-st tr:last-child{border:0}
+ .brief-st td{display:block;padding:2px 0;border:0}.brief-st td:first-child::before{display:none!important}.brief-st td[data-l]::before{content:attr(data-l)': ';color:var(--faint);font-size:var(--fs-xs)}
+}
+@media print{
+ @page{margin:14mm}
+ body{background:#fff}
+ .app .side,.app .topbar,.mr-drawer,.skip,[data-noprint],.set-toast{display:none!important}
+ .app .shell{display:block;min-height:0}.app .main{padding:0;max-width:none}
+ .card{box-shadow:none;break-inside:avoid}
+ .brief-grid{gap:var(--sp-3)}
+ .brief-printhead{display:block;margin-bottom:var(--sp-3);font-size:var(--fs-xs);color:var(--muted)}
+ .brief-src{break-before:page}
+ a{text-decoration:none}.brief-st a::after{content:' (' attr(href) ')';font-weight:400;color:var(--muted);font-size:10px}
+}
+</style></head><body>
+<div id="app-shell">
+<div class="set-wrap">
+ <div class="brief-printhead">Powercoders · Market Radar · Brief for decisions</div>
+ <div class="set-head">
+  <div><h1 class="page-title">Brief for decisions</h1>
+  <p class="set-sub">Four findings on entry-level IT jobs in Switzerland, in plain words. One page to print or paste into a message.</p></div>
+  <div style="display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center" data-noprint>
+   <span class="badge">Demo data · <a href="signin.html">Sign in for real data</a></span>
+   <button class="btn secondary" id="copy" type="button">Copy as text</button>
+   <button class="btn primary" id="print" type="button">Print or save as PDF</button>
+  </div>
+ </div>
+ <div class="brief-period" id="period"></div>
+ <div class="brief-grid" id="findings"></div>
+
+ <section class="brief-src card" id="sources" aria-labelledby="src-h">
+  <h2 id="src-h">Sources and data</h2>
+  <p>Every number in the app links here. We show counts of jobs and shares of jobs. We never show names of people, and we never store personal data.</p>
+  <table class="brief-st"><thead><tr><th>Source</th><th>What it covers</th><th>Last update</th><th>Link</th></tr></thead><tbody id="srcrows"></tbody></table>
+  <div class="brief-how">
+   <div><h4>Open to beginners</h4><p>A job that asks for up to 1 year of experience, or says juniors are welcome.</p></div>
+   <div><h4>Share of jobs</h4><p>Jobs that mention a skill, divided by all jobs in the selection. A job can name several skills.</p></div>
+   <div><h4>Months in progress</h4><p>The current month is shown as “so far” and is not compared with full months.</p></div>
+  </div>
+ </section>
+ <div class="set-foot"><span>Aggregate data only: no names, no personal data.</span><span>Last update <span id="asof"></span>.</span><a href="overview.html">Back to the Overview</a></div>
+</div>
+</div>
+<script src="shell.js"></script>
+<script src="data.js"></script>
+<script src="part2-data.js"></script>
+<script>
+const P=window.P2,$=s=>document.querySelector(s);
+const SRC=(extra='')=>`<div class="source"><span>Source: <a href="#sources">Swiss IT job postings (demo sample)</a></span> <span>· updated ${P.ASOF}</span> <span>· ${extra}aggregate counts only</span></div>`;
+const bars=rows=>`<div class="brief-bars">${rows.map(([l,n,p])=>`<div class="brief-bar"><span>${l}</span><em><i style="width:${p/Math.max(...rows.map(r=>r[2]))*100}%"></i></em><b>${p}%</b></div>`).join('')}</div>`;
+// finding 1: monthly bars (Dec is in progress: outline only)
+const M=P.monthly,mx=Math.max(...M.map(m=>m.share));
+const chart1=`<div class="brief-chart"><svg viewBox="0 0 420 130" role="img" aria-label="Share of jobs open to beginners by month: ${M.map(m=>m.m+' '+m.share+'%').join(', ')}">${M.map((m,i)=>{const h=m.share/mx*84,x=14+i*58,last=i===M.length-1;return `<rect x="${x}" y="${100-h}" width="38" height="${h}" rx="4" fill="${last?'#fff':'#a52442'}" stroke="${last?'#cfd4dc':'none'}" stroke-dasharray="${last?'4 3':''}"/><text x="${x+19}" y="${94-h}" text-anchor="middle" ${last?'':'style="fill:#344054;font-weight:600"'}>${last?'so far':m.share+'%'}</text><text x="${x+19}" y="118" text-anchor="middle">${m.m}</text>`}).join('')}</svg></div>`;
+const first=M[0].share,lastFull=M[5].share;
+const top3=P.employers.slice(0,3).map(e=>e[0]);
+const F=[
+ {k:'Demand',t:`One in three IT jobs is open to beginners, and the share is rising.`,big:[P.begShare+'%',`${P.begN} of ${P.N} jobs, Jun – Dec`],body:chart1,
+  act:'Keep placing learners now: the share of beginner jobs went from '+first+'% in June to '+lastFull+'% in November.',x:`${P.N} jobs · `},
+ {k:'Skills to teach',t:`${P.skills[0][0]} and ${P.skills[1][0]} come up most in beginner jobs.`,big:[P.skills[0][2]+'%',`of beginner jobs ask for ${P.skills[0][0]}`],body:bars(P.skills.slice(0,6)),
+  act:`Teach ${P.skills[0][0]}, ${P.skills[1][0]} and ${P.skills[2][0]} first. They cover most beginner jobs on this list.`,x:`${P.begN} beginner jobs · `},
+ {k:'Who is hiring',t:`${top3[0]}, ${top3[1]} and ${top3[2]} post the most beginner jobs.`,big:[P.employers[0][1],`beginner jobs at ${P.employers[0][0]}`],
+  body:`<table class="rt compact" style="margin:var(--sp-2) 0"><tbody>${P.employers.slice(0,5).map((e,i)=>`<tr><td class="rank">${i+1}</td><td class="name">${e[0]}</td><td class="n">${e[1]}</td></tr>`).join('')}</tbody></table><p class="note">${P.smaller} more beginner jobs come from smaller employers. ${P.cantons[0][2]}% of all beginner jobs are in ${P.cantons[0][0]}.</p>`,
+  act:`Invite ${top3[0]} and ${top3[1]} to the next employer day. They hire beginners all year.`,x:`${P.begN} beginner jobs · `},
+ {k:'What changed',t:`${P.rising[0].s} is up ${P.rising[0].d} points; ${P.falling[0].s} is down ${-P.falling[0].d}.`,big:['+'+P.rising[0].d+' pts',`${P.rising[0].s}: ${P.rising[0].a}% → ${P.rising[0].b}% of beginner jobs`],
+  body:`<div class="brief-moves"><div><h4>Asked more often</h4><ul class="up">${P.rising.slice(0,3).map(x=>`<li>${x.s}<b>+${x.d} pts</b></li>`).join('')}</ul></div><div><h4>Asked less often</h4><ul class="down">${P.falling.slice(0,3).map(x=>`<li>${x.s}<b>−${-x.d} pts</b></li>`).join('')}</ul></div></div><p class="note">Beginner jobs, Jun – Aug compared with Oct – Dec.</p>`,
+  act:`Add ${P.rising[0].s} to the plan. Look at ${P.falling[0].s} again before the next cohort.`,x:`${P.begN} beginner jobs · `}];
+$('#period').innerHTML=`<span><b>Period:</b> Jun – Dec 2026 (December so far)</span><span><b>Selection:</b> IT jobs in Switzerland, open to beginners</span><span><b>Updated:</b> ${P.ASOF}</span>`;
+$('#findings').innerHTML=F.map((f,i)=>`<article class="card brief-card"><div class="brief-kicker"><i>${i+1}</i>${f.k}</div><h2>${f.t}</h2><div class="brief-big"><b class="num">${f.big[0]}</b><span>${f.big[1]}</span></div>${f.body}<div class="brief-act"><b>For the programme:</b> ${f.act}</div>${SRC(f.x)}</article>`).join('');
+const S=[
+ ['Swiss IT job postings','Postings from the x28 sample, grouped by role, canton, experience, language and skill. Real data for signed-in staff, invented demo data for guests.',P.ASOF,'https://www.x28.ch','x28.ch'],
+ ['ESCO skills and occupations','European list of skills and occupations. We use it to give every skill one name in four languages.','2 Dec 2026 (version 1.2.0)','https://esco.ec.europa.eu','esco.ec.europa.eu'],
+ ['ISCO-08 occupation groups','International grouping of jobs. Used to compare roles with official statistics.','2 Dec 2026','https://isco.ilo.org','ilo.org'],
+ ['Employment statistics','Federal Statistical Office figures on IT jobs and unemployment. Context only, not mixed into job counts.','9 Dec 2026','https://www.bfs.admin.ch','bfs.admin.ch'],
+ ['Permit and status rules','State Secretariat for Migration notices that matter for learners with status S or F. Shown in People & policy.','9 Dec 2026','https://www.sem.admin.ch','sem.admin.ch']];
+$('#srcrows').innerHTML=S.map(s=>`<tr><td data-l="Source"><b>${s[0]}</b></td><td data-l="Covers"><small>${s[1]}</small></td><td data-l="Last update" class="num">${s[2]}</td><td data-l="Link"><a href="${s[3]}" target="_blank" rel="noopener">${s[4]}</a></td></tr>`).join('');
+$('#asof').textContent=P.ASOF;
+function toast(t){document.querySelectorAll('.set-toast').forEach(e=>e.remove());const d=document.createElement('div');d.className='set-toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+$('#print').onclick=()=>print();
+$('#copy').onclick=async()=>{const txt=`Brief for decisions (Market Radar, updated ${P.ASOF})\n\n`+F.map((f,i)=>`${i+1}. ${f.t}\n   For the programme: ${f.act}\n   Source: Swiss IT job postings (demo sample), ${P.ASOF}`).join('\n\n')+`\n\nSources and data: ${location.origin}${location.pathname}#sources`;
+ try{await navigator.clipboard.writeText(txt);toast('Copied. Paste it into a message.')}catch(e){const a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('Copied. Paste it into a message.')}};
+if(location.hash==='#sources')requestAnimationFrame(()=>document.getElementById('sources').scrollIntoView());
+</script></body></html>

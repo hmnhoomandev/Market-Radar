@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jobs · Market Radar</title>
+<link rel="stylesheet" href="design-system.css">
+<style>
+.j-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sp-4);flex-wrap:wrap;margin-bottom:var(--sp-4)}
+.j-sub{color:var(--muted);margin-top:var(--sp-2);max-width:70ch}
+.j-search{display:block;width:min(100%,420px);height:var(--h-lg);border:1px solid var(--line-strong);border-radius:var(--r-sm);padding:0 var(--sp-3);font-size:var(--fs-md);background:var(--card);margin-bottom:var(--sp-4);box-shadow:var(--shadow-1)}
+.j-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,460px);gap:var(--sp-4);align-items:start}
+.j-list{display:grid;gap:var(--sp-2)}
+.j-item{display:grid;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);box-shadow:var(--shadow-1);transition:border-color var(--dur),background var(--dur)}
+.j-item:hover{border-color:var(--line-strong)}.j-item[aria-current=true]{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 1px var(--accent)}
+.j-top{display:flex;justify-content:space-between;gap:var(--sp-3);align-items:flex-start}
+.j-title{font-size:var(--fs-lg);font-weight:700;line-height:var(--lh-lg);letter-spacing:-.01em}
+.j-meta{font-size:var(--fs-sm);color:var(--muted)}.j-meta b{color:var(--ink-2);font-weight:600}
+.j-date{font-size:var(--fs-xs);color:var(--faint);white-space:nowrap}
+.j-item[aria-current=true] .j-meta,.j-item[aria-current=true] .j-date{color:var(--ink-2)}
+.j-tags{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-2);align-items:center}
+.j-tag{display:inline-flex;align-items:center;height:24px;padding:0 var(--sp-2);border-radius:var(--r-pill);background:var(--card-2);border:1px solid var(--line);font-size:var(--fs-xs);font-weight:500;color:var(--ink-2)}
+a.j-tag:hover{border-color:var(--faint)}
+.j-badge{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 var(--sp-2);border-radius:var(--r-pill);background:var(--real-bg);border:1px solid var(--real-line);color:var(--real-ink);font-size:var(--fs-xs);font-weight:600}
+.j-detail{position:sticky;top:var(--sp-4);max-height:calc(100vh - 32px);overflow:auto}
+.j-detail h2{font-size:var(--fs-xl);line-height:var(--lh-xl);letter-spacing:-.02em;font-weight:700}
+.j-detail .j-meta{margin-top:var(--sp-1)}
+.j-facts{display:grid;grid-template-columns:132px 1fr;gap:var(--sp-2) var(--sp-3);margin:var(--sp-4) 0;font-size:var(--fs-md)}.j-facts dt{color:var(--muted);font-size:var(--fs-sm)}.j-facts dd{margin:0;font-weight:500}
+.j-detail h3{font-size:var(--fs-md);font-weight:700;margin:var(--sp-4) 0 var(--sp-2)}
+.j-back{display:none}
+.j-more{display:block;width:100%;margin-top:var(--sp-2)}
+@container app (max-width:900px){.j-split{grid-template-columns:minmax(0,1fr)}}
+@container app (max-width:760px){
+ .j-item{padding:var(--sp-3)}
+ .j-detail{position:fixed;inset:0;z-index:var(--z-modal);max-height:none;border-radius:0;display:none;padding:var(--sp-3) var(--sp-3) var(--sp-5)}
+ .j-detail.open{display:block}.j-back{display:inline-flex;margin-bottom:var(--sp-3)}
+ .j-facts{grid-template-columns:110px 1fr}
+ .j-search{width:100%;height:var(--h-touch)}
+}
+</style></head><body>
+<div id="app-shell">
+ <div class="j-head"><div><h1 class="page-title">Open IT jobs</h1><p class="j-sub">Every job that matches the filters, newest first. Pick one to see what it asks for.</p></div><span class="badge">Demo data · <a href="signin.html">Sign in for real data</a></span></div>
+ <input class="j-search" id="q" type="search" placeholder="Search title, employer or skill" aria-label="Search title, employer or skill">
+ <div id="filters"></div>
+ <div class="j-split"><div><div class="j-list" id="list"></div><div id="listfoot"></div></div><aside class="card j-detail" id="detail" aria-label="Job details"></aside></div>
+</div>
+<script src="shell.js"></script>
+<script src="data.js"></script>
+<script src="filters.js"></script>
+<script>
+const { EXP_TEXT, SOURCE } = MR;
+const $ = id => document.getElementById(id);
+const F = MRF.create({ host: $('filters'), extraKeys: ['job'], onChange: () => { shown = 20; draw(); } });
+let shown = 20, mobileOpen = false;
+const narrow = () => matchMedia('(max-width:760px)').matches;
+const where = j => j.cantons.join(', ');
+const badge = j => j.beg ? `<span class="j-badge"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>Open to beginners</span>` : '';
+const src = (n, extra = '') => `<div class="source">Source: <a href="${SOURCE.url}" title="How these figures are made">${SOURCE.name}</a> <span>· updated ${SOURCE.asOf}</span> <span>· ${extra || n + (n === 1 ? ' job' : ' jobs')} · no personal data</span></div>`;
+
+function draw() {
+  const rows = F.rows(), N = rows.length;
+  $('q').value !== F.S.q && ($('q').value = F.S.q);
+  if (!N) {
+    $('list').innerHTML = `<div class="state"><h4>No jobs match these filters</h4><p>Remove a filter, or start again from all jobs.</p><div class="row"><button type="button" class="btn secondary" data-clear-all>Clear all filters</button></div></div>`;
+    $('listfoot').innerHTML = ''; $('detail').innerHTML = '<p class="note">Nothing to show.</p>'; return;
+  }
+  const sel = rows.find(j => j.ref === F.extra.job) || rows[0];
+  $('list').innerHTML = rows.slice(0, shown).map(j => `<a class="j-item" href="${F.href('jobs.html', {}, { job: j.ref })}" data-job="${j.ref}" aria-current="${j.ref === sel.ref}">
+    <div class="j-top"><div><div class="j-title">${j.title}</div><div class="j-meta"><b>${j.employer}</b> · ${where(j)} · ${j.workload}</div></div><span class="j-date">${j.date}</span></div>
+    <div class="j-tags">${badge(j)}${j.skills.slice(0, 3).map(s => `<span class="j-tag">${s}</span>`).join('')}</div></a>`).join('');
+  $('listfoot').innerHTML = (N > shown ? `<button type="button" class="btn secondary j-more" data-more>Show ${Math.min(20, N - shown)} more (${shown} of ${N} shown)</button>` : '') + src(N);
+  const d = $('detail'); d.classList.toggle('open', narrow() && mobileOpen);
+  d.innerHTML = `<button type="button" class="btn secondary j-back" data-back>← Back to the list</button>
+    <h2>${sel.title}</h2><div class="j-meta"><b>${sel.employer}</b> · ${where(sel)} · ${sel.workload}</div>
+    <div class="j-tags" style="margin-top:12px">${badge(sel)}<span class="j-tag">${sel.role}</span></div>
+    <dl class="j-facts"><dt>Posted</dt><dd>${sel.date}</dd><dt>Experience</dt><dd>${EXP_TEXT[sel.exp]}${sel.beg ? ' · juniors welcome' : ''}</dd><dt>Company type</dt><dd>${sel.companyType}</dd><dt>Workload</dt><dd>${sel.workload}</dd><dt>Reference</dt><dd>${sel.ref}</dd></dl>
+    <h3>Skills asked for</h3><div class="j-tags">${sel.skills.map(s => `<a class="j-tag" href="${F.href('jobs.html', { skill: s })}" title="Show jobs that ask for ${s}">${s}</a>`).join('')}</div>
+    <h3>How this role compares</h3><p class="takeaway" style="margin:0"><a href="${F.href('builder.html', { role: [sel.role] }, { tab: 'skill' })}" style="color:var(--accent);font-weight:600">See what ${sel.role} jobs ask for ›</a></p>
+    <p style="margin-top:16px"><a class="btn secondary" href="#" onclick="return false">Open the original posting ›</a></p>
+    <div class="source">Source: <a href="${SOURCE.url}">${SOURCE.name}</a> <span>· posted ${sel.date}</span> <span>· updated ${SOURCE.asOf}</span></div>`;
+}
+document.addEventListener('click', e => {
+  const it = e.target.closest('[data-job]');
+  if (it) { e.preventDefault(); F.setExtra({ job: it.dataset.job }); mobileOpen = true; draw(); if (narrow()) $('detail').scrollTop = 0; return; }
+  if (e.target.closest('[data-more]')) { shown += 20; draw(); }
+  if (e.target.closest('[data-back]')) { mobileOpen = false; draw(); }
+  if (e.target.closest('[data-clear-all]')) F.clear();
+});
+$('q').addEventListener('input', e => F.set({ q: e.target.value.trim() }));
+addEventListener('keydown', e => { if (e.key === 'Escape' && mobileOpen) { mobileOpen = false; draw(); } });
+F.render(); draw();
+</script></body></html>

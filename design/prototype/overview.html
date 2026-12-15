@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overview · Market Radar</title>
+<link rel="stylesheet" href="design-system.css">
+<style>
+.o-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sp-4);flex-wrap:wrap}
+.o-sub{color:var(--muted);margin-top:var(--sp-2);max-width:66ch}
+.o-filters{margin-top:var(--sp-4)}
+.o-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-2) var(--sp-3);align-items:start}
+.o-filters .dd,.o-filters select{max-width:none;min-width:0}.o-filters .help{max-width:none}
+.o-fbtn{display:none}
+.o-sum{display:flex;align-items:center;gap:var(--sp-2) var(--sp-3);flex-wrap:wrap;margin:var(--sp-3) 0 var(--sp-4);min-height:var(--h-md)}
+.o-sum .n{font-size:var(--fs-md);color:var(--ink-2);white-space:nowrap}.o-sum .n b{font-size:var(--fs-xl);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}.o-sum .all{font-size:var(--fs-sm);color:var(--faint)}
+.o-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-3)}.o-kpis .card{padding:var(--sp-4)}
+.kpi .go{font-size:var(--fs-sm);font-weight:600;color:var(--accent);min-height:24px;display:inline-flex;align-items:center}.kpi .go:hover{text-decoration:underline;text-underline-offset:3px}
+.o-kpisrc{font-size:var(--fs-xs);color:var(--faint);margin:var(--sp-2) 0 var(--sp-4)}.o-kpisrc a{color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.o-grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--sp-4);margin-bottom:var(--sp-4)}
+.o-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-4)}
+.rt .pct{width:48px;text-align:right;color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.compact .bar{display:none}
+.chg h4{font-size:var(--fs-xs);font-weight:600;color:var(--muted);margin:var(--sp-3) 0 var(--sp-1)}
+.chg .r{display:grid;grid-template-columns:1fr auto auto;gap:var(--sp-3);align-items:center;min-height:var(--h-touch);border-bottom:1px solid var(--line-soft);font-size:var(--fs-md)}
+.chg .r a.s{font-weight:600}.chg .r a.s:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.chg .d{font-weight:600;font-variant-numeric:tabular-nums;font-size:var(--fs-sm)}.chg .d.up{color:var(--up)}.chg .d.down{color:var(--down)}
+.chg small{color:var(--muted);font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
+.o-chart{margin-top:var(--sp-3)}.o-chart svg{width:100%;height:auto;display:block;overflow:visible}.o-chart text{font:12px var(--font);fill:var(--faint)}
+.o-tip{min-height:20px;font-size:var(--fs-sm);color:var(--ink-2)}
+.o-link{display:inline-flex;align-items:center;min-height:var(--h-md);font-size:var(--fs-sm);font-weight:600;color:var(--accent);margin-top:var(--sp-2)}.o-link:hover{text-decoration:underline;text-underline-offset:3px}
+.o-mapcard{margin-bottom:var(--sp-4)}.o-mapsplit{display:grid;grid-template-columns:minmax(0,640px) minmax(0,1fr);gap:var(--sp-5);align-items:start}
+.o-grid2b{grid-template-columns:repeat(2,minmax(0,1fr))}
+.o-foot{margin-top:var(--sp-6);font-size:var(--fs-xs);color:var(--faint);display:flex;gap:var(--sp-4);flex-wrap:wrap}
+.sheet.o-sheet{position:fixed}
+@container app (max-width:1100px){.o-mapsplit{grid-template-columns:1fr;gap:var(--sp-3)}}
+@container app (max-width:1100px){.o-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container app (max-width:900px){.o-kpis{grid-template-columns:1fr 1fr}.o-grid3{grid-template-columns:1fr 1fr}}
+@container app (max-width:760px){
+ .o-mapsplit{grid-template-columns:1fr;gap:var(--sp-3)}.o-grid2b{grid-template-columns:1fr}
+ .o-kpis{grid-template-columns:1fr 1fr;gap:var(--sp-2)}.o-kpis .card{padding:var(--sp-3)}.kpi .value{font-size:var(--fs-xl)}.kpi .sub{font-size:var(--fs-xs)}
+ .o-grid2,.o-grid3{grid-template-columns:1fr;gap:var(--sp-3);margin-bottom:var(--sp-3)}
+ .o-filters{display:none}.o-fbtn{display:flex}.o-fbtn .btn{flex:1;height:var(--h-touch)}
+ .o-head .badge{order:-1}
+}
+</style></head><body>
+<div id="app-shell">
+ <div class="o-head"><div><h1 class="page-title">Entry-level IT jobs in Switzerland</h1><p class="o-sub" id="sub"></p></div><span class="badge">Demo data · <a href="signin.html">Sign in for real data</a></span></div>
+ <div id="bar"></div>
+ <div id="body"></div>
+ <div class="o-foot"><span>Aggregate data only: no names, no personal data.</span><span id="upd"></span><a href="brief.html#sources" style="text-decoration:underline">About the data</a></div>
+</div>
+<script src="shell.js"></script>
+<script src="data.js"></script>
+<script src="cantons-geo.js"></script>
+<script>
+const { JOBS, CANT, MON, MFULL, ASOF, SOURCE } = MR;
+const $ = id => document.getElementById(id);
+$('upd').textContent = `Last update ${ASOF}.`;
+/* ---------- filters (the Overview has its own small set: role, canton, experience, period) ---------- */
+const FD = {
+  role: { label: 'Role', all: 'All roles', noun: 'roles', multi: true, opts: [...MR.TARGET_ROLES, ...Object.keys(MR.ROLES).filter(r => !MR.TARGET_ROLES.includes(r))].map(k => [k, k]), of: j => [j.role], help: 'The kind of job, taken from the job title.' },
+  canton: { label: 'Canton', all: 'All cantons', noun: 'cantons', multi: true, opts: Object.keys(CANT).map(k => [k, k]), of: j => j.cantons, help: 'Where the job is. A job in several cantons counts in each.' },
+  exp: { label: 'Experience', all: 'Any experience', noun: 'levels', multi: false, noBlank: true, def: 'beg', opts: [['beg', 'Open to beginners'], ['any', 'Any experience'], ['1', '1–3 years'], ['2', '3–5 years'], ['3', '5+ years']], of: j => ['any', ...(j.beg ? ['beg'] : []), String(j.exp)], help: 'Years of experience the job asks for.', helpSel: { beg: 'Open to beginners: asks for up to 1 year of experience, or says juniors are welcome.', any: 'Every job, whatever experience it asks for.' } },
+  period: { label: 'Period', all: 'All months', noun: 'periods', multi: false, opts: [['6', 'Last 6 months, Jul – Dec'], ['3', 'Last 3 months, Oct – Dec']], of: j => [...(j.month >= 1 ? ['6'] : []), ...(j.month >= 4 ? ['3'] : [])], help: 'The month the posting was created.' },
+};
+const DIMS = ['role', 'canton', 'exp', 'period'];
+const blank = () => ({ role: [], canton: [], exp: 'beg', period: '' });
+let S = blank();
+const U = { open: null, q: {}, sheet: false, focus: null };
+const known = (d, v) => FD[d].opts.some(o => o[0] === v);
+function readHash() { const p = new URLSearchParams(location.hash.slice(1)), n = blank();
+  for (const d of ['role', 'canton']) n[d] = (p.get(d) || '').split(',').filter(x => known(d, x));
+  for (const d of ['exp', 'period']) { const v = p.get(d); if (v && known(d, v)) n[d] = v; } S = n; }
+function writeHash() { const p = new URLSearchParams(); for (const d of ['role', 'canton']) if (S[d].length) p.set(d, S[d].join(','));
+  for (const d of ['exp', 'period']) if (S[d] !== (FD[d].def || '')) p.set(d, S[d]); const s = p.toString(); history.replaceState(null, '', location.pathname + (s ? '#' + s : '')); }
+const sel = d => FD[d].multi ? S[d] : (S[d] ? [S[d]] : []);
+const label = (d, k) => (FD[d].opts.find(o => o[0] === k) || [k, k])[1];
+const match = (j, skip = []) => DIMS.every(d => skip.includes(d) || !sel(d).length || sel(d).some(v => FD[d].of(j).includes(v)));
+const facet = d => { const m = new Map(); JOBS.forEach(j => { if (match(j, [d])) new Set(FD[d].of(j)).forEach(k => m.set(k, (m.get(k) || 0) + 1)); }); return m; };
+const total = d => JOBS.filter(j => match(j, [d])).length;
+const activeN = () => S.role.length + S.canton.length + (S.period ? 1 : 0) + (S.exp !== 'beg' ? 1 : 0);
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+function set(patch) { Object.assign(S, patch); writeHash(); draw(); }
+/* links to the other pages keep the filters that apply there */
+function lk(page, over = {}, extra = {}) {
+  const p = new URLSearchParams(); const R = { ...S, ...over };
+  if (R.role.length) p.set('role', R.role.join(',')); if (R.canton.length) p.set('canton', Array.isArray(R.canton) ? R.canton.join(',') : R.canton);
+  if (R.exp !== 'any') p.set('exp', R.exp); if (R.period) p.set('from', R.period === '6' ? '1' : '4');
+  for (const k of ['skill', 'co']) if (R[k]) p.set(k, R[k]);
+  for (const [k, v] of Object.entries(extra)) p.set(k, v);
+  const s = p.toString(); return page + (s ? '#' + s : '');
+}
+const src = n => `<div class="source">Source: <a href="${SOURCE.url}" title="How these figures are made">${SOURCE.name}</a> <span>· updated ${SOURCE.asOf}</span> <span>· ${n} ${n === 1 ? 'job' : 'jobs'} · aggregate counts only</span></div>`;
+
+/* ---------- filter UI ---------- */
+const helpOf = d => (FD[d].helpSel && FD[d].helpSel[S[d]]) || FD[d].help;
+const opts = d => { const f = facet(d), q = (U.q[d] || '').toLowerCase(), multi = FD[d].multi, cur = sel(d), rows = [];
+  if (!multi && !FD[d].noBlank) rows.push(['', FD[d].all, total(d)]);
+  FD[d].opts.filter(([k, l]) => l.toLowerCase().includes(q)).forEach(([k, l]) => rows.push([k, l, k === 'any' && FD[d].noBlank ? total(d) : f.get(k) || 0]));
+  return rows.map(([k, l, n]) => { const on = multi ? cur.includes(k) : S[d] === k, zero = n === 0 && !on;
+    return `<label class="opt ${zero ? 'zero' : ''}"><input type="${multi ? 'checkbox' : 'radio'}" name="${d}-${U.sheet ? 's' : 'p'}" data-${multi ? 'cb' : 'rad'}="${d}" value="${k}" ${on ? 'checked' : ''} ${zero ? 'disabled' : ''}><span>${l}</span><b>${n}</b></label>`; }).join('') || '<div class="empty-q">Nothing matches your search.</div>'; };
+const search = (d, s) => FD[d].multi ? `<input type="search" data-search="${d}" data-scope="${s}" placeholder="Search ${FD[d].noun}" value="${U.q[d] || ''}" aria-label="Search ${FD[d].noun}">` : '';
+const ddLabel = d => { const c = sel(d); return c.length ? `${label(d, c[0])}${c.length > 1 ? ` +${c.length - 1}` : ''}` : FD[d].all; };
+const field = d => { const D = FD[d];
+  if (D.multi) return `<div class="field"><button type="button" class="dd ${sel(d).length ? 'set' : ''}" data-dd="${d}" aria-expanded="${U.open === d}" aria-haspopup="true" aria-label="${D.label}: ${ddLabel(d)}">${ddLabel(d)}</button>${U.open === d ? `<div class="pop" role="group" aria-label="${D.label}">${search(d, 'pop')}<div class="opts">${opts(d)}</div></div>` : ''}<small class="help">${helpOf(d)}</small></div>`;
+  const f = facet(d);
+  return `<div class="field"><select data-sel="${d}" class="${S[d] && S[d] !== D.def ? 'set' : ''}" aria-label="${D.label}">${D.noBlank ? '' : `<option value="">${D.all} (${total(d)})</option>`}${D.opts.map(([k, l]) => { const n = k === 'any' && D.noBlank ? total(d) : f.get(k) || 0; return `<option value="${k}" ${S[d] === k ? 'selected' : ''} ${n === 0 && S[d] !== k ? 'disabled' : ''}>${l} (${n})</option>`; }).join('')}</select><small class="help">${helpOf(d)}</small></div>`; };
+const layer = document.createElement('div'); document.body.appendChild(layer);
+
+/* ---------- the page ---------- */
+const PER = { '': 'all months, Jun – Dec', 6: 'the last 6 months, Jul – Dec', 3: 'the last 3 months, Oct – Dec' };
+function draw() {
+  const rows = JOBS.filter(j => match(j)), N = rows.length, A = activeN(), roleName = S.role.length ? S.role.join(' / ') : 'IT', begOn = S.exp === 'beg';
+  $('sub').textContent = `How many jobs are open to beginners, what they ask for, and how that is changing. Showing ${PER[S.period]}.`;
+  const chips = DIMS.flatMap(d => sel(d).filter(v => !(d === 'exp' && v === 'beg')).map(v => `<span class="chip">${label(d, v)}<button type="button" data-rm="${d}|${v}" aria-label="Remove ${label(d, v)}">✕</button></span>`)).join('');
+  $('bar').innerHTML = `<div class="o-filters" role="group" aria-label="Filters">${DIMS.map(field).join('')}</div>
+   <div class="o-fbtn"><button type="button" class="btn secondary" data-sheet-open ${A ? 'style="border-color:var(--accent-line);background:var(--soft);color:var(--accent-dark)"' : ''}>Filters${A ? ` (${A})` : ''}</button></div>
+   <div class="o-sum"><span class="n"><b>${N}</b> ${N === 1 ? 'job' : 'jobs'}</span><div class="chips">${chips || `<span class="all">${begOn ? 'Open to beginners' : 'Any experience'}${S.role.length ? ' · ' + roleName : ''} · all cantons</span>`}${A ? '<button type="button" class="btn quiet sm" data-clear>Clear all</button>' : ''}</div></div>`;
+  // figures
+  const M = JOBS.filter(j => match(j, ['exp'])).length, by = Array(7).fill(0); JOBS.filter(j => match(j, ['period'])).forEach(j => by[j.month]++);
+  const grp = (arr, f) => { const m = new Map(); arr.forEach(j => new Set(f(j)).forEach(k => m.set(k, (m.get(k) || 0) + 1))); return [...m].sort((a, b) => b[1] - a[1]); };
+  const skills = grp(rows, j => j.skills), cants = grp(rows, j => j.cantons), cos = grp(rows.filter(j => j.co !== 'Smaller employers'), j => [j.co]), smaller = rows.filter(j => j.co === 'Smaller employers').length;
+  const base = JOBS.filter(j => match(j, ['exp', 'period'])), sh = (a, b) => { const g = base.filter(j => j.month >= a && j.month <= b); return [g.length, g.filter(j => j.beg).length]; };
+  const [n0, b0] = sh(0, 2), [n1, b1] = sh(3, 5), shareNow = pct(b1, n1), pp = n0 >= 30 && n1 >= 30 ? (b1 / n1 - b0 / n0) * 100 : null;
+  const cs = JOBS.filter(j => match(j, ['period'])), g0 = cs.filter(j => j.month <= 2), g1 = cs.filter(j => j.month >= 3 && j.month <= 5);
+  const changes = g0.length >= 30 && g1.length >= 30 ? [...new Set(cs.flatMap(j => j.skills))].map(k => { const a = g0.filter(j => j.skills.includes(k)).length / g0.length, b = g1.filter(j => j.skills.includes(k)).length / g1.length; return { k, a, b, d: (b - a) * 100 }; }).sort((x, y) => y.d - x.d) : null;
+  const rising = changes ? changes.filter(c => c.d >= 1.5).slice(0, 3) : [], falling = changes ? changes.filter(c => c.d <= -1.5).reverse().slice(0, 3) : [];
+  const trendPct = by[0] >= 8 ? Math.round((by[5] / by[0] - 1) * 100) : null;
+  const allC = JOBS.filter(j => match(j, ['canton'])), NA = allC.length, cantAll = grp(allC, j => j.cantons), mapCounts = new Map(cantAll);
+  const kpi = (lab, val, sub, extra, go) => `<div class="card kpi"><span class="label">${lab}</span><span class="value">${val}</span><span class="sub">${sub}</span>${extra || ''}${go ? `<a class="go" href="${go}">See these jobs ›</a>` : ''}</div>`;
+  const dl = pp === null ? `<span class="delta">too few jobs to compare</span>` : `<span class="delta ${pp > .05 ? 'up' : pp < -.05 ? 'down' : ''}">${pp > .05 ? '▲' : pp < -.05 ? '▼' : '='} ${Math.abs(pp).toFixed(1)} pp <span>vs Jun–Aug</span></span>`;
+  const spark = by.slice(0, 6), smx = Math.max(...spark, 1), sparkSvg = `<svg viewBox="0 0 84 30" width="84" height="30" aria-hidden="true"><polyline fill="none" stroke="#a52442" stroke-width="2" points="${spark.map((v, i) => `${i * 84 / 5},${27 - v / smx * 24}`).join(' ')}"/></svg>`;
+  const tbl = (arr, head, limit, compact, nameHref, jobsHrefFn, tot = N) => `<table class="rt ${compact ? 'compact' : ''}"><thead><tr><th class="rank">#</th><th>${head}</th><th class="n">Jobs</th><th class="pct">%</th><th class="bar"></th><th class="go"></th></tr></thead><tbody>${arr.slice(0, limit).map(([k, c], i) => `<tr><td class="rank">${i + 1}</td><td class="name">${nameHref(k)}</td><td class="n">${c}</td><td class="pct">${pct(c, tot)}%</td><td class="bar"><span><i style="width:${c / arr[0][1] * 100}%"></i></span></td><td class="go"><a href="${jobsHrefFn(k)}" aria-label="Show ${c} ${c === 1 ? 'job' : 'jobs'}: ${k}">jobs ›</a></td></tr>`).join('')}</tbody></table>`;
+  let body;
+  if (!N) body = `<div class="state"><h4>No jobs match these filters</h4><p>Remove a filter, or start again from all roles.</p><div class="row"><button type="button" class="btn secondary" data-clear>Clear all filters</button></div></div>`;
+  else {
+    const s1 = skills[0];
+    const W = 560, H = 190, L = 34, x = i => L + i * (W - L - 16) / 6, mx = Math.max(...by, 1) * 1.12, y = v => H - 26 - v / mx * (H - 40);
+    const row = (c, up) => `<div class="r"><a class="s" href="${lk('builder.html', { skill: c.k }, { tab: 'company' })}" title="Which employers ask for ${c.k}">${c.k}</a><small>${Math.round(c.a * 100)}% → ${Math.round(c.b * 100)}%</small><span class="d ${up ? 'up' : 'down'}">${up ? '▲ +' : '▼ −'}${Math.abs(c.d).toFixed(1)} pp</span></div>`;
+    body = `<div class="o-kpis">
+     ${kpi(begOn ? 'Jobs open to beginners' : 'Jobs in this selection', `<span>${N}</span>${sparkSvg}`, `${pct(N, M)}% of ${M} ${roleName} jobs`, '', lk('jobs.html'))}
+     ${kpi('Share open to beginners', `${shareNow}%`, `of new ${roleName} jobs, Sep–Nov`, dl, lk('jobs.html', { exp: 'beg' }))}
+     ${kpi('Most jobs in', cants[0][0], `${pct(cants[0][1], N)}% of these jobs`, '', lk('jobs.html', { canton: [cants[0][0]] }))}
+     ${kpi('Skill to teach first', s1 ? s1[0] : '–', s1 ? `asked for in ${pct(s1[1], N)}% of these jobs` : '', '', s1 ? lk('jobs.html', { skill: s1[0] }) : '')}
+    </div><p class="o-kpisrc">Source for the four figures: <a href="${SOURCE.url}">${SOURCE.name}</a> · updated ${SOURCE.asOf} · aggregate counts only</p>
+    <div class="o-grid2">
+     <section class="card"><div class="card-head"><h3>Which skills to teach first</h3></div>
+      ${s1 ? tbl(skills, 'Skill', 8, false, k => `<a href="${lk('builder.html', { skill: k }, { tab: 'company' })}" title="Which employers ask for ${k}">${k}</a>`, k => lk('jobs.html', { skill: k })) : ''}
+      <a class="o-link" href="${lk('builder.html', {}, { tab: 'skill' })}">All skills in the Builder ›</a>${src(N)}</section>
+     <section class="card"><div class="card-head"><h3>Demand over the last months</h3></div>
+      <div class="o-chart"><div class="o-tip" id="tip">Hover or tap a month.</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="New postings per month">${[0, .5, 1].map(k => `<line x1="${L}" x2="${W}" y1="${y(mx / 1.12 * k)}" y2="${y(mx / 1.12 * k)}" stroke="#eef0f3"/><text x="${L - 6}" y="${y(mx / 1.12 * k) + 4}" text-anchor="end">${Math.round(mx / 1.12 * k)}</text>`).join('')}
+      <polyline fill="none" stroke="#a52442" stroke-width="2.5" stroke-linejoin="round" points="${by.slice(0, 6).map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/><polyline fill="none" stroke="#a52442" stroke-width="2.5" stroke-dasharray="4 5" points="${x(5)},${y(by[5])} ${x(6)},${y(by[6])}"/>
+      ${by.map((v, i) => `<circle data-m="${i}" data-n="${v}" cx="${x(i)}" cy="${y(v)}" r="6" fill="#fff" stroke="#a52442" stroke-width="2" tabindex="0"/><text x="${x(i)}" y="${H - 6}" text-anchor="middle">${MON[i]}${i === 6 ? '*' : ''}</text>`).join('')}</svg></div>
+      <p class="note">*December is still in progress. Older months hold fewer jobs because postings expire, so this is the age of postings still online, not demand over time. The Period filter does not change this chart.</p>
+      <a class="o-link" href="${lk('builder.html', {}, { tab: 'time' })}">Jobs per month in the Builder ›</a>${src(by.reduce((a, b) => a + b, 0))}</section></div>
+    <section class="card o-mapcard"><div class="card-head"><h3>Where the jobs are</h3></div>
+     <div class="o-mapsplit"><div id="map"></div><div>${tbl(cantAll, 'Canton', 8, true, k => `<a href="${lk('builder.html', { canton: [k] }, { tab: 'skill' })}">${k}</a>`, k => lk('jobs.html', { canton: [k] }), NA)}
+      <p class="note">A job in several cantons counts in each. Hover or tap a canton on the map for its count. Click, or tap again, to filter by it.</p><a class="o-link" href="${lk('builder.html', {}, { tab: 'canton' })}">Map and all cantons in the Builder ›</a></div></div>
+     <div class="source">Source: <a href="${SOURCE.url}" title="How these figures are made">${SOURCE.name}</a> <span>· map: Bundesamt für Statistik (BFS), GEOSTAT</span> <span>· updated ${SOURCE.asOf}</span> <span>· ${NA} jobs · aggregate counts only</span></div></section>
+    <div class="o-grid3 o-grid2b">
+     <section class="card"><div class="card-head"><h3>What changed</h3></div>
+      ${changes ? `<div class="chg"><h4>Asked for more often</h4>${rising.map(c => row(c, true)).join('') || '<p class="note">None changed clearly.</p>'}<h4>Asked for less often</h4>${falling.map(c => row(c, false)).join('') || '<p class="note">None changed clearly.</p>'}</div><p class="note">Share of new jobs naming the skill, Sep–Nov against Jun–Aug.</p>` : '<p class="note">Too few jobs in this selection to compare the two periods.</p>'}${src(g0.length + g1.length)}</section>
+     <section class="card"><div class="card-head"><h3>Who is hiring</h3></div>
+      ${cos[0] ? tbl(cos, 'Employer', 5, true, k => `<a href="${lk('builder.html', { co: k }, { tab: 'skill' })}">${k}</a>`, k => lk('jobs.html', { co: k })) : '<p class="note">No named employer in this selection.</p>'}
+      <p class="note">${smaller} more jobs come from smaller employers, not named here.</p><a class="o-link" href="${lk('builder.html', {}, { tab: 'company' })}">All employers in the Builder ›</a>${src(N)}</section></div>`;
+  }
+  $('body').innerHTML = body;
+  if ($('map')) MRMap.mount($('map'), { counts: mapCounts, selected: S.canton, onToggle: n => set({ canton: S.canton.includes(n) ? S.canton.filter(x => x !== n) : [...S.canton, n] }) });
+  document.querySelectorAll('[data-m]').forEach(c => { const f = () => $('tip').textContent = `${MFULL[c.dataset.m]} 2026: ${c.dataset.n} jobs${c.dataset.m == 6 ? ' so far (month in progress)' : ''}`; c.onmouseenter = f; c.onfocus = f; c.onclick = f; });
+  layer.innerHTML = U.sheet ? `<div class="sheet o-sheet"><div role="dialog" aria-label="Filters"><header><b>Filters${A ? ` (${A})` : ''}</b><button type="button" class="btn quiet sm" data-clear ${A ? '' : 'hidden'}>Clear all</button></header><div class="body">${DIMS.map(d => `<section><h4>${FD[d].label}</h4><small>${helpOf(d)}</small>${search(d, 'sheet')}<div class="opts">${opts(d)}</div></section>`).join('')}</div><footer><button type="button" class="btn primary" data-sheet-close>Show ${N} ${N === 1 ? 'job' : 'jobs'}</button></footer></div></div>` : '';
+  if (U.focus) { const el = document.querySelector(`[data-search="${U.focus.d}"][data-scope="${U.focus.s}"]`); if (el) { el.focus(); el.setSelectionRange(U.focus.p, U.focus.p); } U.focus = null; }
+}
+function onClick(e) {
+  const T = e.target.closest('[data-dd],[data-rm],[data-clear],[data-sheet-open],[data-sheet-close],.o-sheet'); if (!T) return; const a = T.dataset;
+  if ('dd' in a) { U.open = U.open === a.dd ? null : a.dd; draw(); }
+  else if (a.rm) { const [d, v] = a.rm.split('|'); set({ [d]: FD[d].multi ? S[d].filter(x => x !== v) : (FD[d].def || '') }); }
+  else if ('clear' in a) { U.q = {}; set({ role: [], canton: [], exp: 'beg', period: '' }); }
+  else if ('sheetOpen' in a) { U.sheet = true; draw(); }
+  else if ('sheetClose' in a || (T.classList.contains('o-sheet') && e.target === T)) { U.sheet = false; draw(); }
+}
+const onChange = e => { const t = e.target, a = t.dataset; if (a.cb) set({ [a.cb]: t.checked ? [...S[a.cb], t.value] : S[a.cb].filter(x => x !== t.value) }); else if (a.rad) set({ [a.rad]: t.value }); else if (a.sel) set({ [a.sel]: t.value }); };
+const onInput = e => { const t = e.target; if (t.dataset.search) { U.q[t.dataset.search] = t.value; U.focus = { d: t.dataset.search, s: t.dataset.scope, p: t.selectionStart }; draw(); } };
+for (const el of [document.getElementById('app-shell'), layer]) { el.addEventListener('click', onClick); el.addEventListener('change', onChange); el.addEventListener('input', onInput); }
+document.addEventListener('click', e => { if (U.open && !e.target.closest('.field')) { U.open = null; draw(); } }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') { U.open = null; U.sheet = false; draw(); } });
+addEventListener('hashchange', () => { readHash(); draw(); });
+readHash(); draw();
+</script></body></html>

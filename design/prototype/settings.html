@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings · Market Radar</title>
+<link rel="stylesheet" href="design-system.css"><link rel="stylesheet" href="part2.css">
+</head><body>
+<div id="app-shell">
+<div class="set-wrap">
+ <div class="set-head"><div><h1 class="page-title">Settings</h1><p class="set-sub">Your account, your email digests and how pages look. Changes save as you make them.</p></div><span class="badge" id="badge">Demo data · <a href="signin.html">Sign in for real data</a></span></div>
+ <div class="set-stack">
+  <section class="card" aria-labelledby="h-acc"><h2 class="set-card-title" id="h-acc">Account</h2>
+   <dl class="set-facts"><dt>Signed in</dt><dd id="who">No, you are a guest</dd><dt>Role</dt><dd id="role">Guest: sees invented demo data</dd></dl>
+   <p style="margin-top:var(--sp-4)" id="accbtn"></p></section>
+
+  <section class="card" aria-labelledby="h-dat"><h2 class="set-card-title" id="h-dat">Data you see</h2>
+   <p class="takeaway" id="datatake"></p>
+   <dl class="set-facts"><dt>Dataset</dt><dd id="ds"></dd><dt>IT jobs</dt><dd id="dn"></dd><dt>Last update</dt><dd id="da"></dd></dl>
+   <p style="margin-top:var(--sp-3)"><a class="btn quiet" href="brief.html#sources">Sources and data</a> <a class="btn quiet" href="soon.html?p=quality">How the data was cleaned</a></p>
+   <div class="source"><span>Source: <a href="brief.html#sources">Swiss IT job postings</a></span> <span>· updated <span class="asof"></span></span> <span>· aggregate counts only</span></div></section>
+
+  <section class="card" aria-labelledby="h-dig"><h2 class="set-card-title" id="h-dig">Email digests</h2>
+   <div class="set-row"><div><b id="l-dig">Send me the digests I am on</b><small>You can turn this off without leaving a report.</small></div><button type="button" class="set-switch" role="switch" aria-checked="true" aria-labelledby="l-dig" data-k="digest"></button></div>
+   <div class="set-row"><div><b>Default how often</b><small>Used when you start a new digest.</small></div><div class="set-seg" role="group" aria-label="Default how often"><button type="button" data-seg="freq" data-v="Weekly" aria-pressed="true">Weekly</button><button type="button" data-seg="freq" data-v="Monthly" aria-pressed="false">Monthly</button></div></div>
+   <div class="set-row" style="align-items:flex-end"><div class="set-field" style="flex:1;max-width:340px"><label for="mail">Send to</label><input class="set-input" id="mail" type="email" value="coaches@example.org" autocomplete="off"><span class="set-err" id="merr" role="alert"></span></div></div>
+   <p style="margin-top:var(--sp-2)"><a class="btn quiet" href="reports.html">Manage saved reports</a></p></section>
+
+  <section class="card" aria-labelledby="h-dis"><h2 class="set-card-title" id="h-dis">Display</h2>
+   <div class="set-row"><div class="set-field" style="flex:1;max-width:340px"><label for="start">Start page</label><select class="set-input" id="start" data-sel="start"><option value="overview.html">Overview</option><option value="brief.html">Brief for decisions</option><option value="jobs.html">Jobs</option></select></div></div>
+   <div class="set-row"><div class="set-field" style="flex:1;max-width:340px"><label for="exp">Experience shown first</label><select class="set-input" id="exp" data-sel="exp"><option value="beg">Open to beginners</option><option value="any">Any experience</option></select><span class="help">Pages start with this filter. You can change it on each page.</span></div></div>
+   <div class="set-row"><div><b id="l-ani">Reduce motion</b><small>Stops small animations such as loading shimmer.</small></div><button type="button" class="set-switch" role="switch" aria-checked="false" aria-labelledby="l-ani" data-k="motion"></button></div></section>
+ </div>
+ <div class="set-foot"><span>Aggregate data only: no names, no personal data.</span><span>Last update <span class="asof"></span>.</span></div>
+</div>
+</div>
+<script src="shell.js"></script>
+<script src="data.js"></script>
+<script src="part2-data.js"></script>
+<script>
+const P=window.P2,$=s=>document.querySelector(s),L=localStorage;
+let ST=JSON.parse(L.getItem('mr-settings')||'{}');ST={digest:true,freq:'Weekly',mail:'coaches@example.org',start:'overview.html',exp:'beg',motion:false,...ST};
+const staff=()=>L.getItem('mr-staff');
+document.querySelectorAll('.asof').forEach(e=>e.textContent=P.ASOF);
+function toast(t){document.querySelectorAll('.set-toast').forEach(e=>e.remove());const d=document.createElement('div');d.className='set-toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+function drawAcc(){const s=staff();
+ $('#who').textContent=s?`Staff account (${s})`:'No, you are a guest';
+ $('#role').textContent=s?'Editor: can review jobs and schedule reports':'Guest: sees invented demo data';
+ $('#accbtn').innerHTML=s?'<button class="btn secondary" id="out">Sign out</button>':'<a class="btn primary" href="signin.html">Sign in</a>';
+ $('#badge').innerHTML=s?'Real data · signed in':'Demo data · <a href="signin.html">Sign in for real data</a>';
+ $('#badge').classList.toggle('set-real',!!s);
+ $('#datatake').innerHTML=s?'You see <b>real postings</b> from the x28 sample.':'You see <b>invented demo data</b>. Only signing in switches to real data, so a guest never sees the real market.';
+ $('#ds').textContent=s?'Real: x28 sample of Swiss job postings':'Demo: invented postings';
+ $('#dn').textContent=P.N.toLocaleString('en-CH').replace(/,/g,'’');$('#da').textContent=P.ASOF}
+function save(msg){localStorage.setItem('mr-settings',JSON.stringify(ST));toast(msg||'Saved.')}
+function drawPrefs(){
+ document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-checked',!!ST[b.dataset.k]));
+ document.querySelectorAll('[data-seg]').forEach(b=>b.setAttribute('aria-pressed',ST[b.dataset.seg]===b.dataset.v));
+ document.querySelectorAll('[data-sel]').forEach(s=>s.value=ST[s.dataset.sel]);$('#mail').value=ST.mail}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.k){ST[b.dataset.k]=!ST[b.dataset.k];drawPrefs();save(b.dataset.k==='digest'?(ST.digest?'Digests are on.':'Digests are off.'):'Saved.')}
+ else if(b.dataset.seg){ST[b.dataset.seg]=b.dataset.v;drawPrefs();save()}
+ else if(b.id==='out'){L.removeItem('mr-staff');drawAcc();toast('Signed out. You see demo data again.')}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.sel){ST[t.dataset.sel]=t.value;save()}
+ else if(t.id==='mail'){const v=t.value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){$('#merr').textContent='Enter a full email address, like name@example.org.';t.classList.add('bad');return}
+  $('#merr').textContent='';t.classList.remove('bad');ST.mail=v;save('Saved. Digests go to '+v+'.')}});
+drawAcc();drawPrefs();
+</script></body></html>

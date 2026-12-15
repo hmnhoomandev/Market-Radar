@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reports · Market Radar</title>
+<link rel="stylesheet" href="design-system.css"><link rel="stylesheet" href="part2.css">
+<style>
+.rep-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:var(--sp-4);align-items:start}
+.rep-form{display:grid;gap:var(--sp-4)}
+.rep-form h2,.rep-list h2{font-size:var(--fs-lg);font-weight:700;letter-spacing:-.01em}
+.rep-topics{display:grid;gap:var(--sp-1)}
+.rep-topic{display:grid;grid-template-columns:20px 1fr;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);border:1px solid var(--line);border-radius:var(--r-sm);cursor:pointer;min-height:var(--h-touch);align-items:start}
+.rep-topic:hover{background:var(--card-2)}
+.rep-topic input{width:16px;height:16px;margin:3px 0 0;accent-color:var(--accent)}
+.rep-topic:has(input:checked){border-color:var(--accent-line);background:var(--soft)}
+.rep-topic b{font-weight:600;display:block}.rep-topic small{color:var(--muted);font-size:var(--fs-xs)}
+.rep-two{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}
+.rep-add{display:flex;gap:var(--sp-2)}.rep-add .set-input{flex:1}
+.rep-actions{display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center}
+/* email preview */
+.rep-prev{position:sticky;top:var(--sp-4)}
+.rep-prevhead{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-3)}
+.rep-mail{border:1px solid var(--line-strong);border-radius:var(--r-md);background:#fff;overflow:hidden}
+.rep-meta{padding:var(--sp-3) var(--sp-4);background:var(--card-2);border-bottom:1px solid var(--line);font-size:var(--fs-sm);display:grid;gap:2px;color:var(--muted)}
+.rep-meta b{color:var(--ink);font-weight:600}
+.rep-body{padding:var(--sp-5);display:grid;gap:var(--sp-4);font-size:var(--fs-md)}
+.rep-logo{width:120px;display:block}
+.rep-body h3{font-size:var(--fs-xl);line-height:var(--lh-xl);letter-spacing:-.02em;font-weight:700}
+.rep-blk{padding-top:var(--sp-3);border-top:1px solid var(--line-soft)}
+.rep-blk h4{font-size:var(--fs-md);font-weight:700}.rep-blk p{margin-top:var(--sp-1);color:var(--ink-2)}
+.rep-blk small{display:block;margin-top:var(--sp-2);font-size:var(--fs-xs);color:var(--faint)}
+.rep-blk small a,.rep-body .rep-link{color:var(--accent);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.rep-btn{display:inline-flex;align-items:center;height:var(--h-md);padding:0 var(--sp-4);border-radius:var(--r-sm);background:var(--accent);color:#fff;font-size:var(--fs-sm);font-weight:600;justify-self:start}
+.rep-fine{font-size:var(--fs-xs);color:var(--faint);border-top:1px solid var(--line-soft);padding-top:var(--sp-3)}
+.rep-fine a{text-decoration:underline}
+.rep-none{padding:var(--sp-4);border:1px dashed var(--line-strong);border-radius:var(--r-sm);color:var(--muted);font-size:var(--fs-sm)}
+/* saved list */
+.rep-list{margin-top:var(--sp-4)}
+.rep-t{width:100%;border-collapse:collapse;margin-top:var(--sp-2)}
+.rep-t th{font-size:var(--fs-xs);font-weight:500;color:var(--muted);text-align:left;padding:var(--sp-2);border-bottom:1px solid var(--line)}
+.rep-t td{padding:var(--sp-3) var(--sp-2);border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.rep-t tr:last-child td{border-bottom:0}.rep-t tr.on td{background:var(--soft)}
+.rep-t td b{font-weight:600;display:block}.rep-t td small{color:var(--muted);font-size:var(--fs-sm)}
+.rep-t .acts{text-align:right;white-space:nowrap}
+.rep-t .num{font-variant-numeric:tabular-nums}
+.rep-del{display:inline-flex;gap:var(--sp-2);align-items:center;font-size:var(--fs-sm)}
+.btn.danger{background:var(--down);border-color:var(--down);color:#fff}
+@media (max-width:1100px){.rep-cols{grid-template-columns:1fr}.rep-prev{position:static}}
+@media (max-width:760px){
+ .rep-two{grid-template-columns:1fr}.rep-body{padding:var(--sp-4)}
+ .rep-t thead{display:none}.rep-t tr{display:block;padding:var(--sp-3) 0;border-bottom:1px solid var(--line-soft)}.rep-t tr:last-child{border:0}
+ .rep-t td{display:block;padding:2px var(--sp-1);border:0}.rep-t .acts{text-align:left;padding-top:var(--sp-2)}
+ .rep-add{flex-direction:column}
+}
+</style></head><body>
+<div id="app-shell">
+<div class="set-wrap">
+ <div class="set-head">
+  <div><h1 class="page-title">Reports by email</h1>
+  <p class="set-sub">Pick what you want to hear about and how often. Market Radar writes a short plain-language email with a link to the source for every number.</p></div>
+  <span class="badge">Demo data · <a href="signin.html">Sign in for real data</a></span>
+ </div>
+ <div class="rep-cols">
+  <form class="card rep-form" id="form" novalidate>
+   <div><h2 id="ftitle">New digest</h2></div>
+   <div class="set-field"><label for="name">Name</label><input class="set-input" id="name" placeholder="For example: IT support, weekly" maxlength="60" autocomplete="off"><span class="help">Only you and your colleagues see this name.</span></div>
+   <div class="set-field"><span class="set-label" id="tl">What should it tell you about?</span><div class="rep-topics" id="topics" role="group" aria-labelledby="tl"></div><span class="set-err" id="terr" role="alert"></span></div>
+   <div class="rep-two">
+    <div class="set-field"><span class="set-label">How often</span><div class="set-seg" role="group" aria-label="How often"><button type="button" data-f="Weekly" aria-pressed="true">Weekly</button><button type="button" data-f="Monthly" aria-pressed="false">Monthly</button></div></div>
+    <div class="set-field"><label for="day" id="daylbl">Day</label><select class="set-input" id="day"></select></div>
+   </div>
+   <div class="set-field"><label for="rcpt">Who gets it?</label>
+    <div class="chips" id="chips" aria-live="polite"></div>
+    <div class="rep-add"><input class="set-input" id="rcpt" type="email" placeholder="name@example.org" autocomplete="off"><button type="button" class="btn secondary lg" id="addr">Add</button></div>
+    <span class="set-err" id="rerr" role="alert"></span><span class="help">Work email addresses of colleagues. Each email has an unsubscribe link.</span></div>
+   <div class="rep-actions"><button class="btn primary lg" type="submit" id="save">Schedule digest</button><button class="btn secondary lg" type="button" id="test">Send me a test</button><button class="btn quiet" type="button" id="reset" hidden>Start a new one</button></div>
+  </form>
+
+  <aside class="card rep-prev" aria-label="Email preview">
+   <div class="rep-prevhead"><h2 class="set-card-title">What the email looks like</h2><span class="set-pill soon" id="nextpill"></span></div>
+   <div class="rep-mail"><div class="rep-meta" id="meta"></div><div class="rep-body" id="mail"></div></div>
+   <div class="source"><span>Sources in the email: <a href="brief.html#sources">see all sources</a></span> <span>· numbers as of <span id="asof"></span></span> <span>· aggregate counts only</span></div>
+  </aside>
+ </div>
+
+ <section class="card rep-list" aria-labelledby="lt">
+  <h2 id="lt">Saved reports</h2>
+  <p class="takeaway" id="ltake"></p>
+  <div id="list"></div>
+  <div class="source"><span>Digests are sent from the same data as the Overview. <a href="brief.html#sources">Sources and data</a></span> <span>· updated <span class="asof"></span></span></div>
+ </section>
+ <div class="set-foot"><span>Aggregate data only: no names, no personal data.</span><span>Last update <span class="asof"></span>.</span></div>
+</div>
+</div>
+<script src="shell.js"></script>
+<script src="data.js"></script>
+<script src="part2-data.js"></script>
+<script>
+const P=window.P2,$=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.querySelectorAll('.asof,#asof').forEach(e=>e.textContent=P.ASOF);
+const roleTxt=r=>{const x=P.role(r);return `${x.share}% of ${r.toLowerCase()} jobs are open to beginners (${x.beg} of ${x.total}). Asked most: ${x.skills.slice(0,3).map(s=>`${s[0]} (${s[2]}%)`).join(', ')}.`};
+const SRCJ=['Swiss IT job postings (demo sample)','brief.html#sources'];
+const T={
+ it:{l:'Skills for IT support',d:'What beginner IT support jobs ask for',h:'IT support: what to teach',p:roleTxt('IT support'),s:SRCJ,go:['overview.html#role=IT%20support','See it in the Overview']},
+ web:{l:'Skills for web developers',d:'What beginner web jobs ask for',h:'Web developers: what to teach',p:roleTxt('Web developer'),s:SRCJ,go:['overview.html#role=Web%20developer','See it in the Overview']},
+ data:{l:'Skills for data analysts',d:'What beginner data jobs ask for',h:'Data analysts: what to teach',p:roleTxt('Data analyst'),s:SRCJ,go:['overview.html#role=Data%20analyst','See it in the Overview']},
+ who:{l:'Who is hiring beginners',d:'Employers with the most beginner jobs',h:'Who is hiring',p:`${P.employers[0][0]} posted the most beginner jobs (${P.employers[0][1]}), then ${P.employers[1][0]} (${P.employers[1][1]}) and ${P.employers[2][0]} (${P.employers[2][1]}).`,s:SRCJ,go:['brief.html','Read the brief']},
+ chg:{l:'What changed',d:'Skills asked more or less than before',h:'What changed',p:`${P.rising[0].s} is up ${P.rising[0].d} points in beginner jobs since the summer. ${P.falling[0].s} is down ${-P.falling[0].d} points.`,s:SRCJ,go:['brief.html','Read the brief']},
+ pol:{l:'New policy on status',d:'Permit and status rules that affect learners',h:'Policy watch',p:'One new notice on work permits for status S was added on 9 Dec. Read the short summary before your next coaching session.',s:['State Secretariat for Migration notices','brief.html#sources'],go:['policy.html','Open People & policy']}};
+let R=[
+ {id:1,name:'IT support, weekly',topics:['it','who'],freq:'Weekly',day:'Monday',to:['coaches@example.org','lead@example.org','info@example.org','team@example.org'],status:'sent',when:'Last sent 7 Dec'},
+ {id:2,name:'Employer update',topics:['who','chg'],freq:'Monthly',day:'1st of the month',to:['coaches@example.org','lead@example.org','board@example.org','info@example.org','team@example.org','ops@example.org'],status:'scheduled',when:'Next on 1 Jan 2027'},
+ {id:3,name:'Policy watch',topics:['pol'],freq:'Weekly',day:'Friday',to:['coaches@example.org','lead@example.org','legal@example.org'],status:'scheduled',when:'Next on 18 Dec'},
+ {id:4,name:'Web developer skills',topics:['web','chg'],freq:'Monthly',day:'1st of the month',to:['coaches@example.org','team@example.org'],status:'sent',when:'Last sent 1 Dec'}];
+let F={id:0,name:'',topics:['it','who','pol'],freq:'Weekly',day:'Monday',to:['coaches@example.org']},nid=5,confirm=0;
+const DAYS={Weekly:['Monday','Tuesday','Wednesday','Thursday','Friday'],Monthly:['1st of the month','15th of the month','Last working day']};
+const subject=()=>`Market Radar · ${F.freq.toLowerCase()} digest · ${P.ASOF}`;
+function toast(t){document.querySelectorAll('.set-toast').forEach(e=>e.remove());const d=document.createElement('div');d.className='set-toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
+function nextWhen(){return F.freq==='Weekly'?`Next ${F.day==='Monday'?'Mon 21 Dec':'this '+F.day}`:'Next 1 Jan 2027'}
+function mail(tp,subj,to){
+ $('#meta').innerHTML=`<span><b>From:</b> Market Radar</span><span><b>To:</b> ${to.length?esc(to[0])+(to.length>1?` and ${to.length-1} more`:''):'nobody yet'}</span><span><b>Subject:</b> ${esc(subj)}</span>`;
+ $('#mail').innerHTML=`<img class="rep-logo" src="powercoders.svg" alt="Powercoders"><h3>Hello, here is your Market Radar digest.</h3><p>Short and in plain words. Every number has a source you can open.</p>`+
+ (tp.length?tp.map(k=>{const t=T[k];return `<div class="rep-blk"><h4>${t.h}</h4><p>${esc(t.p)}</p><a class="rep-link" href="${t.go[0]}" style="font-size:var(--fs-sm)">${t.go[1]} →</a><small>Source: <a href="${t.s[1]}">${t.s[0]}</a> · updated ${P.ASOF}</small></div>`}).join(''):`<div class="rep-none">Pick at least one topic to see the email.</div>`)+
+ `<a class="rep-btn" href="brief.html">Open the full brief</a><p class="rep-fine">You get this because a colleague added you. It contains counts of jobs only, no personal data. <a href="settings.html">Manage digests</a> · <a href="#" data-unsub>Unsubscribe</a></p>`;
+}
+function drawForm(){
+ $('#name').value=F.name;$('#ftitle').textContent=F.id?'Edit digest':'New digest';$('#save').textContent=F.id?'Save changes':'Schedule digest';$('#reset').hidden=!F.id;
+ $('#topics').innerHTML=Object.entries(T).map(([k,t])=>`<label class="rep-topic"><input type="checkbox" value="${k}" ${F.topics.includes(k)?'checked':''}><span><b>${t.l}</b><small>${t.d}</small></span></label>`).join('');
+ document.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===F.freq));
+ $('#daylbl').textContent=F.freq==='Weekly'?'Day of the week':'Day of the month';
+ $('#day').innerHTML=DAYS[F.freq].map(d=>`<option ${d===F.day?'selected':''}>${d}</option>`).join('');
+ drawChips();drawPrev();
+}
+function drawChips(){$('#chips').innerHTML=F.to.length?F.to.map((e,i)=>`<span class="chip">${esc(e)}<button type="button" data-rm="${i}" aria-label="Remove ${esc(e)}">✕</button></span>`).join(''):'<span class="help" style="font-size:var(--fs-xs);color:var(--faint)">No recipients yet.</span>'}
+function drawPrev(){mail(F.topics,subject(),F.to);$('#nextpill').textContent=nextWhen()}
+function drawList(){
+ const n=R.length;$('#ltake').innerHTML=n?`<b>${R.filter(r=>r.status==='scheduled').length} of ${n}</b> reports are scheduled. The others were sent recently or are paused.`:'Nothing saved yet.';
+ $('#list').innerHTML=n?`<table class="rep-t"><thead><tr><th>Report</th><th>Topics</th><th>How often</th><th>Recipients</th><th>Status</th><th><span class="sr" style="position:absolute;left:-9999px">Actions</span></th></tr></thead><tbody>${R.map(r=>`<tr class="${F.id===r.id?'on':''}"><td><b>${esc(r.name)}</b><small>${r.when}</small></td><td><small>${r.topics.map(k=>T[k].l).join(', ')}</small></td><td>${r.freq}<br><small>${r.day}</small></td><td class="num">${r.to.length}</td><td><span class="set-pill ${r.status==='sent'?'ok':r.status==='paused'?'warn':'soon'}">${{sent:'Sent',scheduled:'Scheduled',paused:'Paused'}[r.status]}</span></td><td class="acts">${confirm===r.id?`<span class="rep-del">Delete it?<button class="btn danger sm" data-del="${r.id}">Delete</button><button class="btn quiet sm" data-nodel>Keep</button></span>`:`<button class="btn quiet sm" data-open="${r.id}">Preview</button><button class="btn quiet sm" data-pause="${r.id}">${r.status==='paused'?'Resume':'Pause'}</button><button class="btn quiet sm" data-ask="${r.id}">Delete</button>`}</td></tr>`).join('')}</tbody></table>`
+ :`<div class="state" style="margin-top:var(--sp-3)"><h4>No saved reports yet</h4><p>Pick topics above and press Schedule digest. The first email goes out on the day you choose.</p></div>`;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,a[data-unsub]');if(!b)return;const d=b.dataset;
+ if('unsub' in d){e.preventDefault();toast('This is a preview: nothing is sent.')}
+ else if(d.f){F.freq=d.f;F.day=DAYS[d.f][0];drawForm()}
+ else if(d.rm!==undefined){F.to.splice(+d.rm,1);drawChips();drawPrev()}
+ else if(b.id==='addr')addRcpt();
+ else if(b.id==='test'){if(!F.topics.length){$('#terr').textContent='Pick at least one topic first.';return}toast('Test email sent to you. This is a prototype: nothing leaves the page.')}
+ else if(b.id==='reset'){F={id:0,name:'',topics:['it','who','pol'],freq:'Weekly',day:'Monday',to:['coaches@example.org']};drawForm();drawList()}
+ else if(d.open){const r=R.find(x=>x.id==d.open);F={...r,topics:[...r.topics],to:[...r.to]};drawForm();drawList();$('#form').scrollIntoView({behavior:'smooth',block:'start'})}
+ else if(d.pause){const r=R.find(x=>x.id==d.pause);r.status=r.status==='paused'?'scheduled':'paused';r.when=r.status==='paused'?'Paused':'Back on schedule';drawList();toast(r.status==='paused'?'Paused. No emails go out until you resume.':'Resumed.')}
+ else if(d.ask){confirm=+d.ask;drawList()}else if('nodel' in d){confirm=0;drawList()}
+ else if(d.del){R=R.filter(x=>x.id!=d.del);confirm=0;if(F.id==d.del)F.id=0;drawList();drawForm();toast('Deleted.')}});
+function addRcpt(){const v=$('#rcpt').value.trim(),er=$('#rerr');
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){er.textContent='Enter a full email address, like name@example.org.';$('#rcpt').classList.add('bad');return}
+ if(F.to.includes(v)){er.textContent='That address is already on the list.';return}
+ F.to.push(v);$('#rcpt').value='';er.textContent='';$('#rcpt').classList.remove('bad');drawChips();drawPrev()}
+$('#rcpt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addRcpt()}});
+$('#rcpt').addEventListener('input',()=>{$('#rerr').textContent='';$('#rcpt').classList.remove('bad')});
+$('#name').addEventListener('input',e=>F.name=e.target.value);
+$('#day').addEventListener('change',e=>{F.day=e.target.value;drawPrev()});
+$('#topics').addEventListener('change',e=>{const v=e.target.value;F.topics=e.target.checked?[...F.topics,v]:F.topics.filter(x=>x!==v);F.topics=Object.keys(T).filter(k=>F.topics.includes(k));$('#terr').textContent='';drawPrev()});
+$('#form').addEventListener('submit',e=>{e.preventDefault();
+ if(!F.topics.length){$('#terr').textContent='Pick at least one topic.';return}
+ if(!F.to.length){$('#rerr').textContent='Add at least one recipient.';$('#rcpt').focus();return}
+ const name=F.name.trim()||`${T[F.topics[0]].l}, ${F.freq.toLowerCase()}`,when=nextWhen();
+ if(F.id){Object.assign(R.find(r=>r.id===F.id),{...F,name,status:'scheduled',when})}else R.unshift({...F,id:nid++,name,status:'scheduled',when});
+ F={id:0,name:'',topics:['it','who','pol'],freq:'Weekly',day:'Monday',to:['coaches@example.org']};drawForm();drawList();toast(`Scheduled: ${name}. ${when}.`);$('#list').scrollIntoView({behavior:'smooth',block:'center'})});
+drawForm();drawList();
+</script></body></html>

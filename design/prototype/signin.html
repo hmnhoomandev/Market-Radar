@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Market Radar</title>
+<link rel="stylesheet" href="design-system.css"><link rel="stylesheet" href="part2.css">
+<style>
+.set-in{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:var(--sp-5);align-items:start;max-width:960px}
+.set-in form{display:grid;gap:var(--sp-4)}
+.set-in h2{font-size:var(--fs-xl);line-height:var(--lh-xl);letter-spacing:-.02em;font-weight:700}
+.set-note{font-size:var(--fs-sm);color:var(--muted)}
+.set-alert{padding:var(--sp-3);border:1px solid #fda29b;border-radius:var(--r-sm);background:#fef3f2;color:var(--down-dark);font-size:var(--fs-sm);font-weight:500}
+.set-ok{display:grid;gap:var(--sp-2);justify-items:start}
+.set-cmp{display:grid;gap:0;margin-top:var(--sp-3)}
+.set-cmp .r{display:grid;grid-template-columns:1fr 92px 92px;gap:var(--sp-2);align-items:center;min-height:var(--h-touch);border-bottom:1px solid var(--line-soft);font-size:var(--fs-md)}
+.set-cmp .r:last-child{border-bottom:0}
+.set-cmp .h{font-size:var(--fs-xs);font-weight:600;color:var(--muted);min-height:32px}
+.set-cmp .h span,.set-cmp .r span{text-align:center}
+.set-cmp .yes{color:var(--up);font-weight:700}.set-cmp .no{color:var(--faint)}
+.set-cmp small{display:block;color:var(--muted);font-size:var(--fs-xs)}
+.set-pw{position:relative}.set-pw .set-input{padding-right:64px}
+.set-pw button{position:absolute;right:4px;top:4px;height:calc(var(--h-lg) - 8px);border:0;background:none;color:var(--accent);font-weight:600;font-size:var(--fs-sm);border-radius:6px;padding:0 var(--sp-2)}
+@media (max-width:900px){.set-in{grid-template-columns:1fr}}
+@media (max-width:760px){.set-pw button{height:calc(var(--h-touch) - 8px)}.set-cmp .r{grid-template-columns:1fr 64px 64px}}
+</style></head><body>
+<div id="app-shell">
+<div class="set-wrap">
+ <div class="set-head"><div><h1 class="page-title">Sign in</h1><p class="set-sub">For Powercoders staff. Everyone else can look around with demo data, no account needed.</p></div></div>
+ <div class="set-in">
+  <section class="card" aria-labelledby="h-f">
+   <div id="formbox"><form id="f" novalidate>
+    <h2 id="h-f">Staff sign-in</h2>
+    <div class="set-alert" id="alert" role="alert" hidden></div>
+    <div class="set-field"><label for="em">Email</label><input class="set-input" id="em" type="email" autocomplete="username" placeholder="name@powercoders.org"><span class="set-err" id="eerr" role="alert"></span></div>
+    <div class="set-field"><label for="pw">Password</label><div class="set-pw"><input class="set-input" id="pw" type="password" autocomplete="current-password"><button type="button" id="show" aria-label="Show the password">Show</button></div><span class="set-err" id="perr" role="alert"></span></div>
+    <button class="btn primary lg" type="submit" id="go">Sign in</button>
+    <p class="set-note">Forgot your password? Ask the person who runs Market Radar for your team. This prototype accepts any email and password.</p>
+   </form></div>
+   <div class="source"><span>No personal data is stored about job seekers. <a href="brief.html#sources">How the data is made</a></span></div>
+  </section>
+  <section class="card" aria-labelledby="h-u"><h2 id="h-u">What signing in unlocks</h2>
+   <p class="takeaway">Real postings from the x28 sample, plus the team tools. Guests keep the demo.</p>
+   <div class="set-cmp" role="table" aria-label="Demo compared with signed in">
+    <div class="r h" role="row"><div role="columnheader"></div><span role="columnheader">Demo</span><span role="columnheader">Signed in</span></div>
+    <div class="r" role="row"><div role="cell">Overview, Builder, Jobs, Brief</div><span class="yes" role="cell">✓<small>invented data</small></span><span class="yes" role="cell">✓<small>real data</small></span></div>
+    <div class="r" role="row"><div role="cell">Real Swiss IT postings</div><span class="no" role="cell">–</span><span class="yes" role="cell">✓</span></div>
+    <div class="r" role="row"><div role="cell">Review of jobs and spot checks</div><span class="no" role="cell">–</span><span class="yes" role="cell">✓</span></div>
+    <div class="r" role="row"><div role="cell">Saved reports and email digests</div><span class="no" role="cell">–</span><span class="yes" role="cell">✓</span></div>
+    <div class="r" role="row"><div role="cell">People &amp; policy, data quality</div><span class="no" role="cell">–</span><span class="yes" role="cell">✓</span></div>
+   </div>
+   <p style="margin-top:var(--sp-4)"><a class="btn secondary" href="overview.html">Continue with the demo</a></p>
+   <div class="source"><span>Source: <a href="brief.html#sources">Swiss IT job postings</a></span> <span>· updated <span id="asof"></span></span> <span>· aggregate counts only</span></div>
+  </section>
+ </div>
+ <div class="set-foot"><span>Aggregate data only: no names, no personal data.</span></div>
+</div>
+</div>
+<script src="shell.js"></script>
+<script src="data.js"></script>
+<script src="part2-data.js"></script>
+<script>
+const $=s=>document.querySelector(s);$('#asof').textContent=window.P2.ASOF;
+$('#show').onclick=()=>{const p=$('#pw'),h=p.type==='password';p.type=h?'text':'password';$('#show').textContent=h?'Hide':'Show';$('#show').setAttribute('aria-label',h?'Hide the password':'Show the password')};
+const mark=(id,eid,msg)=>{$('#'+id).classList.toggle('bad',!!msg);$('#'+eid).textContent=msg||''};
+$('#f').addEventListener('submit',e=>{e.preventDefault();$('#alert').hidden=true;
+ const em=$('#em').value.trim(),pw=$('#pw').value;
+ const bad1=!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em);
+ mark('em','eerr',bad1?(em?'Enter a full email address, like name@powercoders.org.':'Enter your email.'):'');
+ mark('pw','perr',pw?'':'Enter your password.');
+ if(bad1||!pw){(bad1?$('#em'):$('#pw')).focus();return}
+ if(pw==='wrong'){$('#alert').hidden=false;$('#alert').textContent='Sign-in failed. Check the email and password.';return}
+ const b=$('#go');b.classList.add('loading');b.textContent='Signing in';
+ setTimeout(()=>{localStorage.setItem('mr-staff',em);
+  $('#formbox').innerHTML=`<div class="set-ok" role="status"><h2>You are signed in</h2><p class="set-note">Welcome. You now see real data, review and reports.</p><a class="btn primary lg" href="overview.html">Open the Overview</a></div>`},700)});
+</script></body></html>

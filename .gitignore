@@ -8,3 +8,4 @@ private/
 vendor-data/
 *.tsbuildinfo
 next-env.d.ts
+.claude/

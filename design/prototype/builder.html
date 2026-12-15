@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Builder · Market Radar</title>
+<link rel="stylesheet" href="design-system.css">
+<style>
+.bd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sp-4);flex-wrap:wrap}
+.bd-head .page-title{max-width:none}
+.bd-sub{color:var(--muted);margin-top:var(--sp-2);max-width:70ch}
+.bd-h2{font-size:var(--fs-md);font-weight:600;margin:var(--sp-5) 0 var(--sp-2);display:flex;gap:var(--sp-2);align-items:baseline}.bd-h2 small{font-weight:400;font-size:var(--fs-sm);color:var(--muted)}
+/* saved charts */
+.bd-saved{display:flex;gap:var(--sp-3);overflow-x:auto;padding:2px 2px var(--sp-2);scroll-snap-type:x proximity;scrollbar-width:thin}
+.bd-sc{flex:0 0 212px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-1);padding:var(--sp-3);display:grid;gap:var(--sp-2);align-content:start}
+.bd-sc.on{border-color:var(--accent-line)}
+.bd-sc .pv{display:block;width:100%;height:52px;background:var(--card-2);border-radius:var(--r-sm)}
+.bd-sc .nm{font-size:var(--fs-md);font-weight:600;text-align:left;border:0;background:none;padding:0;color:var(--ink);line-height:1.25;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+.bd-sc .nm:hover{color:var(--accent)}
+.bd-sc .dt{font-size:var(--fs-xs);color:var(--faint)}
+.bd-sc .ac{display:flex;gap:var(--sp-1);flex-wrap:wrap}
+.bd-sc .ac .btn{height:28px;padding:0 var(--sp-2);font-size:var(--fs-xs)}
+.bd-sc input{width:100%;height:32px;border:1px solid var(--line-strong);border-radius:var(--r-sm);padding:0 var(--sp-2);font:inherit;font-size:var(--fs-sm)}
+/* setup */
+.bd-setup{margin-top:var(--sp-4)}
+.bd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2) var(--sp-3);align-items:start}
+.bd-grid .field label{font-size:var(--fs-sm);font-weight:600;color:var(--ink-2)}
+.bd-grid .field select{max-width:none;min-width:0}.bd-grid .field .help{max-width:none}
+.bd-types{display:flex;gap:var(--sp-3);flex-wrap:wrap;align-items:center;margin-top:var(--sp-4)}
+.bd-types b{font-size:var(--fs-sm);color:var(--ink-2)}
+.bd-types .why{flex-basis:100%;font-size:var(--fs-xs);color:var(--faint)}
+.bd-nd{display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap;margin-top:var(--sp-4);padding-top:var(--sp-3);border-top:1px solid var(--line-soft)}
+#filters{margin-top:var(--sp-2)}
+.bd-nd-closed .mr-filters{display:none}
+.mr-filters{margin-top:var(--sp-2)}
+/* chart */
+.bd-chart{margin-top:var(--sp-4)}
+.bd-chart .card-head h3{font-size:var(--fs-lg)}
+.bd-subt{color:var(--muted);font-size:var(--fs-sm);margin-top:var(--sp-1)}
+.bd-body{margin-top:var(--sp-4);min-width:0}
+.bd-legend{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);font-size:var(--fs-sm);color:var(--ink-2);margin-bottom:var(--sp-3)}
+.bd-legend i,.bd-sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
+.bd-row{display:grid;grid-template-columns:150px minmax(0,1fr) 64px 52px;gap:var(--sp-3);align-items:center;min-height:34px;border-bottom:1px solid var(--line-soft);font-size:var(--fs-md)}
+.bd-row .lb{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-row .vl{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.bd-row .go{font-size:var(--fs-sm);font-weight:600;color:var(--accent);text-align:right;white-space:nowrap}.bd-row .go:hover{text-decoration:underline;text-underline-offset:3px}
+.bd-row-s{grid-template-columns:150px minmax(0,1fr) 64px}
+.bd-trk{position:relative;height:14px;background:var(--card-2);border-radius:4px}
+.bd-trk i{position:absolute;top:0;bottom:0;border-radius:4px;min-width:2px}
+.bd-trk .z{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--line-strong)}
+.bd-grp{padding:var(--sp-3) 0;border-bottom:1px solid var(--line-soft)}
+.bd-grp>b{display:block;font-size:var(--fs-md);margin-bottom:var(--sp-2)}
+.bd-grp .bd-row{grid-template-columns:160px minmax(0,1fr) 64px;border:0;min-height:22px;font-size:var(--fs-sm)}
+.bd-grp .bd-trk{height:10px}
+.bd-stk{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--card-2)}
+.bd-stk i{display:block;height:100%}
+.bd-line svg{width:100%;height:auto;display:block;overflow:visible}.bd-line text{font:12px var(--font);fill:var(--faint)}
+.bd-tip{min-height:20px;font-size:var(--fs-sm);color:var(--ink-2);margin-bottom:var(--sp-2)}
+.bd-tw{overflow-x:auto}
+.bd-tw table{min-width:100%}
+.bd-tw td.n,.bd-tw th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bd-more{display:block;width:100%;margin-top:var(--sp-2)}
+.bd-act{display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center;margin-top:var(--sp-4);padding-top:var(--sp-4);border-top:1px solid var(--line-soft)}
+.bd-act input{height:var(--h-md);min-width:220px;border:1px solid var(--line-strong);border-radius:var(--r-sm);padding:0 var(--sp-3);font:inherit}
+.bd-msg{font-size:var(--fs-sm);color:var(--up);font-weight:600}
+.bd-mapwrap{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:var(--sp-5);align-items:start}
+@container app (max-width:1100px){.bd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bd-mapwrap{grid-template-columns:1fr}}
+@container app (max-width:760px){
+ .bd-grid{grid-template-columns:1fr}
+ .bd-types{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(var(--sp-3)*-1);padding-inline:var(--sp-3);scrollbar-width:none}.bd-types .why{flex-basis:auto}
+ .bd-types .why{display:none}.bd-whyline{display:block!important}
+ .bd-nd .bd-ndbtn{display:none}
+ .bd-row{grid-template-columns:96px minmax(0,1fr) 52px 44px;gap:var(--sp-2)}.bd-grp .bd-row{grid-template-columns:118px minmax(0,1fr) 44px}.bd-grp .bd-row .lb{font-size:var(--fs-xs);white-space:normal;line-height:1.2}.bd-grp .bd-row{min-height:26px}.bd-row-s{grid-template-columns:96px minmax(0,1fr) 40px}
+ .bd-sc{flex-basis:188px}
+ .bd-act input{min-width:0;flex:1}
+}
+.bd-ic{width:28px;padding:0!important;justify-content:center}
+.bd-dl{position:fixed;z-index:60;min-width:230px;background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r-md);box-shadow:0 8px 24px rgba(16,24,40,.16);padding:var(--sp-1);display:grid}
+.bd-dl button{display:grid;gap:1px;text-align:left;border:0;background:none;padding:var(--sp-2) var(--sp-3);min-height:44px;border-radius:var(--r-sm);font-size:var(--fs-md);font-weight:600;color:var(--ink);align-content:center}
+.bd-dl button small{font-weight:400;font-size:var(--fs-xs);color:var(--muted)}
+.bd-dl button:hover,.bd-dl button:focus-visible{background:var(--soft);outline:none;color:var(--accent-dark)}
+.bd-dl-back{position:fixed;inset:0;background:rgba(16,24,40,.4);z-index:59}
+.bd-dl.sheet-m{left:0;right:0;bottom:0;top:auto;border-radius:var(--r-md) var(--r-md) 0 0;padding:var(--sp-3) var(--sp-4) var(--sp-5);gap:var(--sp-1);min-width:0}
+.bd-dl-h{font-size:var(--fs-sm);color:var(--muted);padding:0 var(--sp-3) var(--sp-2)}
+.bd-dl.sheet-m button{min-height:52px;border:1px solid var(--line);border-radius:var(--r-sm)}
+.bd-dl .bd-dl-x{text-align:center;font-weight:500;color:var(--ink-2)}
+.bd-toast{position:fixed;left:50%;bottom:var(--sp-5);transform:translateX(-50%);background:var(--ink);color:#fff;padding:var(--sp-2) var(--sp-4);border-radius:var(--r-pill);font-size:var(--fs-sm);z-index:70}
+@media (max-width:760px){.bd-ic{width:44px;height:44px!important}.bd-act .btn{min-height:44px}.bd-sc .ac .btn{height:44px;padding:0 var(--sp-3);font-size:var(--fs-sm)}.bd-sc .ac{gap:var(--sp-1)}.bd-sc{flex-basis:236px}}
+.bd-whyline{display:none;font-size:var(--fs-xs);color:var(--faint);margin-top:var(--sp-2)}
+</style></head><body>
+<div id="app-shell">
+ <div class="bd-head"><div><h1 class="page-title">Chart builder</h1><p class="bd-sub">Choose what to show and how to group it. The chart updates as you go. Save the ones you want to come back to.</p></div><span class="badge">Demo data · <a href="signin.html">Sign in for real data</a></span></div>
+ <h2 class="bd-h2" id="h-saved">Saved charts <small id="sv-n"></small></h2>
+ <div class="bd-saved" id="saved" aria-labelledby="h-saved"></div>
+ <section class="card bd-setup" aria-label="Chart setup">
+  <div class="bd-grid" id="setup"></div>
+  <div class="bd-types" id="types"></div><p class="bd-whyline" id="whyline"></p>
+  <div class="bd-nd"><button type="button" class="btn secondary bd-ndbtn" id="ndbtn" aria-expanded="false"></button><span class="help" style="font-size:var(--fs-xs);color:var(--faint)" id="ndhelp"></span></div>
+  <div id="filters" class="bd-nd-closed"></div>
+ </section>
+ <section class="card bd-chart" aria-label="Chart" id="chartcard">
+  <div class="card-head"><h3 id="ctitle"></h3><p class="bd-subt" id="csub"></p></div>
+  <div class="bd-body" id="cbody" aria-live="polite"></div>
+  <div id="cnote"></div>
+  <div id="csrc"></div>
+  <div class="bd-act" id="cact"></div>
+ </section>
+</div>
+<script src="shell.js"></script>
+<script src="data.js"></script>
+<script src="filters.js"></script>
+<script src="cantons-geo.js"></script>
+<script src="builder-export.js"></script>
+<script>
+const { JOBS, MON, MFULL, ASOF, SOURCE, NAME, CANT, EXP_TEXT } = MR;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+
+/* ---------- what can be shown, grouped and split ---------- */
+const SHOW = { count: ['Number of jobs', 'How many jobs match.'], share: ['Share of jobs (%)', 'Each value as a percentage of the jobs. With a split: of that group’s jobs.'], change: ['Change vs previous period', 'Sep–Nov compared with Jun–Aug. By month: against the month before.'] };
+const EXPL = ['Open to beginners', '1–3 years', '3–5 years', '5+ years'];
+const AX = {
+  month: { label: 'Month', lc: 'month', key: j => [j.month], name: k => MFULL[k] + (k == 6 ? ' (so far)' : ''), short: k => MON[k] + (k == 6 ? '*' : ''), order: [0, 1, 2, 3, 4, 5, 6], link: k => ({ month: String(k) }) },
+  role: { label: 'Role', lc: 'role', key: j => [j.role], link: k => ({ role: [k] }) },
+  canton: { label: 'Canton', lc: 'canton', key: j => j.cantons, link: k => ({ canton: [k] }), multi: true },
+  company: { label: 'Employer', lc: 'employer', key: j => [j.co], link: k => k === 'Smaller employers' ? null : { co: k } },
+  ctype: { label: 'Company type', lc: 'company type', key: j => [j.companyType], link: k => ({ ctype: k }) },
+  exp: { label: 'Experience level', lc: 'experience level', key: j => [j.beg ? EXPL[0] : EXP_TEXT[j.exp]], order: EXPL, link: () => null },
+  skill: { label: 'Skill', lc: 'skill', key: j => j.skills, link: k => ({ skill: k }), multi: true },
+};
+const TYPES = { bar: 'Bar', stack: 'Stacked bar', line: 'Line', table: 'Table', map: 'Map' };
+const PAL = ['#a52442', '#2f6f9f', '#d9902f', '#2a8f86', '#7a5ea8', '#5b8c3a', '#c2578a'], OTHER_COL = '#8b93a1';
+
+function avail(sp) {
+  const why = {};
+  if (!(sp.split && sp.show !== 'change')) why.stack = sp.show === 'change' ? 'needs Show to be a count or share' : 'needs a Split by';
+  if (sp.by !== 'month') why.line = 'needs Group by Month';
+  if (!(sp.by === 'canton' && !sp.split && sp.show === 'count')) why.map = sp.by !== 'canton' ? 'needs Group by Canton' : sp.split ? 'needs no Split by' : 'needs Show to be Number of jobs';
+  return why;   // a key present = hidden, with its reason
+}
+const DEF = { show: 'count', by: 'role', split: '', type: 'bar' };
+function specOf(get) {
+  const sp = { show: get('show') in SHOW ? get('show') : DEF.show, by: AX[get('by')] ? get('by') : DEF.by, split: AX[get('split')] ? get('split') : '', type: TYPES[get('type')] ? get('type') : DEF.type };
+  if (sp.split === sp.by) sp.split = '';
+  if (avail(sp)[sp.type]) sp.type = 'bar';
+  return sp;
+}
+
+/* ---------- filters (same as before; stored in the hash next to the chart setup) ---------- */
+const F = MRF.create({ host: $('filters'), extraKeys: ['show', 'by', 'split', 'type'], fbLabel: 'Narrow down', onChange: () => draw() });
+const spec = () => specOf(k => F.extra[k] || '');
+// the same matching rules for the live chart and for saved previews, from a plain parameter string
+function filtersOf(P) {
+  const L = k => (P.get(k) || '').split(',').filter(Boolean);
+  return { canton: L('canton'), role: L('role'), exp: P.get('exp') || '', ctype: P.get('ctype') || '', month: P.get('month') || '', skill: P.get('skill') || '', co: P.get('co') || '', from: /^[0-6]$/.test(P.get('from') || '') ? +P.get('from') : -1, q: (P.get('q') || '').toLowerCase() };
+}
+function rowsOf(S) {
+  return JOBS.filter(j => (!S.canton.length || S.canton.some(c => j.cantons.includes(c))) && (!S.role.length || S.role.includes(j.role))
+    && (!S.exp || (S.exp === 'beg' ? j.beg : String(j.exp) === S.exp)) && (!S.ctype || j.companyType === S.ctype) && (S.month === '' || String(j.month) === S.month)
+    && (!S.skill || j.skills.includes(S.skill)) && (!S.co || j.co === S.co || j.employer === S.co) && j.month >= S.from
+    && (!S.q || S.q.split(/\s+/).every(w => (j.title + ' ' + j.employer + ' ' + j.skills.join(' ') + ' ' + j.cantons.join(' ')).toLowerCase().includes(w))));
+}
+
+/* ---------- the numbers for one setup ---------- */
+function build(sp, rows) {
+  const A = AX[sp.by], B = sp.split ? AX[sp.split] : null, N = rows.length;
+  // split values: the six biggest, the rest merged into Other
+  let sKeys = [''], merge = null;
+  if (B) { const m = new Map(); rows.forEach(j => new Set(B.key(j)).forEach(k => m.set(k, (m.get(k) || 0) + 1)));
+    sKeys = B.order ? B.order.filter(k => m.has(k)) : [...m].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    if (sKeys.length > 7) { const keep = sKeys.slice(0, 6); merge = new Set(sKeys.slice(6)); sKeys = [...keep, 'Other']; } }
+  const tally = list => { const t = new Map(), gt = new Map(); list.forEach(j => { const gs = new Set(A.key(j)), ss = B ? new Set(B.key(j).map(k => merge && merge.has(k) ? 'Other' : k)) : [''];
+    gs.forEach(g => { gt.set(g, (gt.get(g) || 0) + 1); if (!t.has(g)) t.set(g, new Map()); ss.forEach(s => t.get(g).set(s, (t.get(g).get(s) || 0) + 1)); }); }); return { t, gt }; };
+  const all = tally(rows);
+  let gKeys = [...all.gt.keys()];
+  if (A.order) gKeys = sp.show === 'change' && sp.by === 'month' ? [1, 2, 3, 4, 5] : A.order.filter(k => A.order === AX.month.order ? true : all.gt.has(k));
+  else gKeys.sort((a, b) => all.gt.get(b) - all.gt.get(a));
+  const cnt = (tl, g, s) => (tl.t.get(g) && tl.t.get(g).get(s)) || 0, tot = (tl, g) => tl.gt.get(g) || 0;
+  let val;
+  if (sp.show === 'count') val = (g, s) => cnt(all, g, s);
+  else if (sp.show === 'share') val = (g, s) => B ? (tot(all, g) ? cnt(all, g, s) / tot(all, g) * 100 : null) : (N ? cnt(all, g, s) / N * 100 : null);
+  else if (sp.by === 'month') val = (g, s) => { const p = cnt(all, g - 1, s); return p >= 8 ? (cnt(all, g, s) - p) / p * 100 : null; };
+  else if (sp.split === 'month') val = (g, s) => { if (s < 1 || s > 5) return null; const p = cnt(all, g, s - 1); return p >= 8 ? (cnt(all, g, s) - p) / p * 100 : null; };   // series are months: each against the month before; Dec is partial
+  else { const a = tally(rows.filter(j => j.month <= 2)), b = tally(rows.filter(j => j.month >= 3 && j.month <= 5));
+    val = (g, s) => { const p = cnt(a, g, s); return p >= 8 ? (cnt(b, g, s) - p) / p * 100 : null; }; }
+  // with a split the series are the split values only (named, never the raw key); without one there is a single series
+  const nameOf = k => B ? (k === 'Other' ? 'Other' : (B.name ? B.name(k) : String(k))) : SHOW[sp.show][0];
+  const series = sKeys.map((k, i) => ({ key: k, label: nameOf(k), color: k === 'Other' ? OTHER_COL : PAL[(B && B.order ? B.order.indexOf(k) : i) % PAL.length] }));
+  const groups = gKeys.map(g => ({ key: g, label: A.name ? A.name(g) : String(g), short: A.short ? A.short(g) : String(g), jobs: tot(all, g), vals: sKeys.map(s => val(g, s)) }));
+  return { sp, N, groups, series, split: !!B, multi: A.multi || (B && B.multi) };
+}
+const fmt = (v, show) => v === null || v === undefined ? '–' : show === 'count' ? String(v) : show === 'share' ? (v >= 10 ? Math.round(v) : v.toFixed(1)) + '%' : (v > 0.5 ? '+' : v < -0.5 ? '−' : '') + Math.abs(Math.round(v)) + '%';
+const sumOf = g => g.vals.reduce((a, v) => a + (v > 0 ? v : 0), 0);
+const linkOf = (sp, key) => { const o = AX[sp.by].link(key); return o ? F.href('jobs.html', o) : null; };
+
+/* ---------- drawing the chart types ---------- */
+let showAll = false;
+const LIMIT = 12;
+function trackHTML(v, lo, hi, color, show) {
+  if (v === null) return '<div class="bd-trk"></div>';
+  const span = (hi - lo) || 1, z = -lo / span * 100, a = Math.min(z, (v - lo) / span * 100), w = Math.abs(v) / span * 100;
+  const c = show === 'change' ? (v >= 0 ? 'var(--up)' : 'var(--down)') : color;
+  return `<div class="bd-trk">${lo < 0 ? `<span class="z" style="left:${z}%"></span>` : ''}<i style="left:${a}%;width:${w}%;background:${c}"></i></div>`;
+}
+function ranges(R) { const all = R.groups.flatMap(g => g.vals).filter(v => v !== null); return [Math.min(0, ...all), Math.max(0, ...all, 1)]; }
+function drawBar(R, opts = {}) {
+  const sp = R.sp, [lo, hi] = ranges(R), g = showAll ? R.groups : R.groups.slice(0, R.split ? 8 : LIMIT);
+  let h;
+  if (!R.split) h = g.map(r => { const href = linkOf(sp, r.key); return `<div class="bd-row"><span class="lb" title="${esc(r.label)}">${esc(r.label)}</span>${trackHTML(r.vals[0], lo, hi, PAL[0], sp.show)}<span class="vl">${fmt(r.vals[0], sp.show)}</span>${href ? `<a class="go" href="${href}" aria-label="Show ${r.jobs} jobs: ${esc(r.label)}">jobs ›</a>` : '<span></span>'}</div>`; }).join('');
+  else h = `<div class="bd-legend">${R.series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>`).join('')}</div>` + g.map(r => `<div class="bd-grp"><b>${esc(r.label)}</b>${R.series.map((s, i) => `<div class="bd-row"><span class="lb"><span class="bd-sw" style="background:${s.color}"></span>${esc(s.label)}</span>${trackHTML(r.vals[i], lo, hi, s.color, sp.show)}<span class="vl">${fmt(r.vals[i], sp.show)}</span></div>`).join('')}</div>`).join('');
+  return h + moreBtn(R, R.split ? 8 : LIMIT);
+}
+function drawStack(R) {
+  const sp = R.sp, g = showAll ? R.groups : R.groups.slice(0, LIMIT), mx = Math.max(...g.map(sumOf), 1);
+  return `<div class="bd-legend">${R.series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>`).join('')}</div>` + g.map(r => { const t = sumOf(r);
+    return `<div class="bd-row bd-row-s"><span class="lb" title="${esc(r.label)}">${esc(r.label)}</span><div class="bd-stk" role="img" aria-label="${esc(r.label)}: ${R.series.map((s, i) => s.label + ' ' + fmt(r.vals[i], sp.show)).join(', ')}">${R.series.map((s, i) => r.vals[i] > 0 ? `<i title="${esc(s.label)}: ${fmt(r.vals[i], sp.show)}" style="width:${r.vals[i] / mx * 100}%;background:${s.color}"></i>` : '').join('')}</div><span class="vl">${sp.show === 'count' ? t : ''}</span></div>`; }).join('') + moreBtn(R, LIMIT);
+}
+function drawLine(R) {
+  const sp = R.sp, W = Math.max(($('cbody').clientWidth || 640), 280), H = W < 480 ? 220 : 280, L = 40, Rg = 14, T = 12, Bm = 28, vs = R.groups.flatMap(g => g.vals).filter(v => v !== null);
+  const lo = Math.min(0, ...vs), hi = Math.max(1, ...vs) * 1.1, n = R.groups.length, x = i => L + (n < 2 ? 0 : i * (W - L - Rg) / (n - 1)), y = v => T + (hi - v) / ((hi - lo) || 1) * (H - T - Bm);
+  const ticks = [lo, (lo + hi) / 2, hi].map(v => Math.round(v));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titleOf(sp))}">` + ticks.map(v => `<line x1="${L}" x2="${W - Rg}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f3"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${sp.show === 'count' ? v : v + '%'}</text>`).join('');
+  if (lo < 0) svg += `<line x1="${L}" x2="${W - Rg}" y1="${y(0)}" y2="${y(0)}" stroke="#cdd2d9"/>`;
+  R.series.forEach((s, si) => { const col = R.split ? s.color : PAL[0]; let d = '', dash = '';
+    R.groups.forEach((g, i) => { const v = g.vals[si]; if (v === null) return; d += (d && R.groups[i - 1] && R.groups[i - 1].vals[si] !== null ? 'L' : 'M') + x(i) + ',' + y(v); });
+    const lastFull = sp.by === 'month' && sp.show !== 'change' ? 5 : n; // December is still running
+    const solid = R.groups.map((g, i) => i <= lastFull && g.vals[si] !== null ? [x(i), y(g.vals[si])] : null);
+    const pathS = solid.reduce((a, p, i) => p ? a + (a && solid[i - 1] ? 'L' : 'M') + p[0] + ',' + p[1] : a, '');
+    svg += `<path d="${pathS}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    if (lastFull < n - 1 && R.groups[lastFull + 1] && R.groups[lastFull + 1].vals[si] !== null && R.groups[lastFull].vals[si] !== null) svg += `<path d="M${x(lastFull)},${y(R.groups[lastFull].vals[si])}L${x(lastFull + 1)},${y(R.groups[lastFull + 1].vals[si])}" fill="none" stroke="${col}" stroke-width="2.5" stroke-dasharray="4 5"/>`;
+    R.groups.forEach((g, i) => { const v = g.vals[si]; if (v !== null) svg += `<circle data-t="${esc((R.split ? s.label + ', ' : '') + g.label + ': ' + fmt(v, sp.show))}" cx="${x(i)}" cy="${y(v)}" r="5.5" fill="#fff" stroke="${col}" stroke-width="2" tabindex="0"><title>${esc((R.split ? s.label + ', ' : '') + g.label + ': ' + fmt(v, sp.show))}</title></circle>`; }); });
+  svg += R.groups.map((g, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(g.short)}</text>`).join('') + '</svg>';
+  return (R.split ? `<div class="bd-legend">${R.series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>`).join('')}</div>` : '') + `<div class="bd-tip" id="tip">Hover or tap a point.</div><div class="bd-line">${svg}</div>${sp.by === 'month' && sp.show !== 'change' ? '<p class="note">*December is still running, so its last part is dashed. Older months hold fewer jobs because postings expire.</p>' : ''}`;
+}
+function drawTable(R) {
+  const sp = R.sp, g = showAll ? R.groups : R.groups.slice(0, LIMIT * (R.split ? 1 : 1)), tcol = sp.show === 'count' && R.split;
+  const lnk = g.some(r => linkOf(sp, r.key)) && !R.split;
+  return `<div class="bd-tw"><table class="rt"><thead><tr><th class="rank">#</th><th>${AX[sp.by].label}</th>${R.series.map(s => `<th class="n">${esc(R.split ? s.label : SHOW[sp.show][0])}</th>`).join('')}${tcol ? '<th class="n">Jobs</th>' : ''}${lnk ? '<th class="go"></th>' : ''}</tr></thead><tbody>${g.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="name">${esc(r.label)}</td>${r.vals.map(v => `<td class="n">${fmt(v, sp.show)}</td>`).join('')}${tcol ? `<td class="n"><b>${r.jobs}</b></td>` : ''}${lnk ? `<td class="go">${linkOf(sp, r.key) ? `<a href="${linkOf(sp, r.key)}" aria-label="Show ${r.jobs} jobs: ${esc(r.label)}">jobs ›</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` + moreBtn(R, LIMIT);
+}
+function moreBtn(R, lim) { return R.groups.length > lim ? `<button type="button" class="btn secondary bd-more" data-all>${showAll ? 'Show fewer' : `Show all ${R.groups.length}`}</button>` : ''; }
+let mapCounts = null;
+function drawMap(R) { mapCounts = new Map(R.groups.map(g => [g.key, g.vals[0]])); return `<div class="bd-mapwrap"><div id="map"></div><div>${drawBar(R)}</div></div>`; }
+
+/* ---------- titles, notes, source ---------- */
+function titleOf(sp) {
+  const noun = { count: 'Jobs', share: 'Share of jobs', change: 'Change in jobs' }[sp.show];
+  return (sp.by === 'month' ? `${noun} per month` : `${noun} by ${AX[sp.by].lc}`) + (sp.split ? `, split by ${AX[sp.split].lc}` : '');
+}
+const src = n => `<div class="source">Source: <a href="${SOURCE.url}" title="How these figures are made">${SOURCE.name}</a> <span>· updated ${SOURCE.asOf}</span> <span>· ${n} ${n === 1 ? 'job' : 'jobs'} · aggregate counts only</span>${'' }</div>`;
+const srcMap = n => `<div class="source">Source: <a href="${SOURCE.url}" title="How these figures are made">${SOURCE.name}</a> <span>· map: Bundesamt für Statistik (BFS), GEOSTAT</span> <span>· updated ${SOURCE.asOf}</span> <span>· ${n} jobs · aggregate counts only</span></div>`;
+function subOf(sp, R) {
+  const f = F.describe(), basis = sp.show === 'share' ? (sp.split ? `Percent of each ${AX[sp.by].lc}’s jobs.` : `Percent of ${R.N} jobs.`) : sp.show === 'change' ? (sp.by === 'month' || sp.split === 'month' ? 'Each month against the month before.' : 'Sep–Nov against Jun–Aug.') : '';
+  return [f ? `Narrowed to: ${f}.` : 'All IT jobs.', basis].filter(Boolean).join(' ');
+}
+
+/* ---------- the setup panel ---------- */
+const sel = (id, label, help, opts, cur) => `<div class="field"><label for="${id}">${label}</label><select id="${id}" data-setup="${id}" class="${cur && id === 'split' ? 'set' : ''}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><small class="help">${help}</small></div>`;
+function drawSetup(sp) {
+  $('setup').innerHTML = sel('show', 'Show', SHOW[sp.show][1], Object.entries(SHOW).map(([k, v]) => [k, v[0]]), sp.show)
+    + sel('by', 'Group by', 'What each bar, row or point stands for.', Object.entries(AX).map(([k, v]) => [k, v.label]), sp.by)
+    + sel('split', 'Split by (optional)', 'Break each group down further.', [['', 'No split'], ...Object.entries(AX).filter(([k]) => k !== sp.by).map(([k, v]) => [k, v.label])], sp.split);
+  const why = avail(sp), hidden = Object.keys(TYPES).filter(t => why[t]);
+  $('types').innerHTML = `<b>Chart type</b>` + Object.keys(TYPES).filter(t => !why[t]).map(t => `<button type="button" class="tab" data-type="${t}" ${t === sp.type ? 'aria-current="page"' : ''}>${TYPES[t]}</button>`).join('')
+    + (hidden.length ? `<span class="why">Not shown: ${hidden.map(t => `${TYPES[t]} (${why[t]})`).join(' · ')}.</span>` : '');
+  $('whyline').textContent = hidden.length ? `Not shown: ${hidden.map(t => `${TYPES[t]} (${why[t]})`).join(' · ')}.` : '';
+}
+let ndOpen = false;
+function drawNd() { const n = F.activeCount(); $('ndbtn').textContent = `Narrow down${n ? ` (${n})` : ''}`; $('ndbtn').setAttribute('aria-expanded', ndOpen); $('filters').classList.toggle('bd-nd-closed', !ndOpen); $('ndhelp').textContent = n ? '' : 'Optional: limit the chart to some cantons, roles, experience levels, company types or months.'; }
+
+/* ---------- saved charts ---------- */
+const KEY = 'mr-charts-v1';
+const loadSaved = () => { try { const a = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const store = a => { try { localStorage.setItem(KEY, JSON.stringify(a)); return true; } catch (e) { return false; } };
+const STARTERS = [
+  { id: 'x1', name: 'Jobs by role', q: 'show=count&by=role&type=bar' },
+  { id: 'x2', name: 'Jobs per month for IT support in Zürich', q: 'show=count&by=month&type=line&role=IT+support&canton=Z%C3%BCrich' },
+  { id: 'x3', name: 'Beginner share by canton', q: 'show=share&by=canton&split=exp&type=stack' },
+];
+const dateOf = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+function previewOf(q) {
+  const P = new URLSearchParams(q), sp = specOf(k => P.get(k) || ''), R = build(sp, rowsOf(filtersOf(P))), W = 188, H = 52;
+  const g = R.groups.slice(0, sp.by === 'month' ? 7 : 8), vs = g.map(r => sp.type === 'stack' || R.split ? r.vals.reduce((a, v) => a + (v > 0 ? v : 0), 0) : r.vals[0] || 0), mx = Math.max(...vs, 1);
+  if (sp.type === 'line') { const pts = vs.map((v, i) => `${8 + i * (W - 16) / Math.max(vs.length - 1, 1)},${H - 8 - v / mx * (H - 16)}`).join(' '); return `<svg class="pv" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${PAL[0]}" stroke-width="2.5" stroke-linejoin="round"/></svg>`; }
+  const bw = (W - 16) / Math.max(vs.length, 1); return `<svg class="pv" viewBox="0 0 ${W} ${H}" aria-hidden="true">${vs.map((v, i) => `<rect x="${8 + i * bw + 2}" y="${H - 6 - v / mx * (H - 14)}" width="${Math.max(bw - 4, 3)}" height="${v / mx * (H - 14)}" rx="2" fill="${PAL[0]}" opacity="${1 - i * .07}"/>`).join('')}</svg>`;
+}
+let editing = null, confirming = null;
+const dlBtn = c => `<button type="button" class="btn quiet sm bd-ic" data-dl="${c.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Download ${esc(c.name)}" title="Download"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></button>`;
+function drawSaved() {
+  const saved = loadSaved(), list = saved.length ? saved : STARTERS, cur = curQ();
+  $('sv-n').textContent = saved.length ? `${saved.length} saved on this device` : 'Examples to start from. Save your own and they appear here.';
+  $('saved').innerHTML = list.map(c => { const ex = !saved.length;
+    return `<div class="bd-sc ${c.q === cur ? 'on' : ''}" data-id="${c.id}">${previewOf(c.q)}
+      ${editing === c.id ? `<input type="text" value="${esc(c.name)}" aria-label="Chart name" data-rename="${c.id}" maxlength="80">` : `<button type="button" class="nm" data-open="${c.id}">${esc(c.name)}</button>`}
+      <span class="dt">${ex ? 'Example' : 'Saved ' + dateOf(c.date)}</span>
+      <div class="ac">${ex ? `<button type="button" class="btn secondary sm" data-open="${c.id}">Open</button>${dlBtn(c)}` : editing === c.id ? `<button type="button" class="btn primary sm" data-rename-ok="${c.id}">Save name</button><button type="button" class="btn quiet sm" data-rename-no>Cancel</button>`
+        : `<button type="button" class="btn secondary sm" data-open="${c.id}">Open</button><button type="button" class="btn quiet sm" data-edit="${c.id}">Rename</button><button type="button" class="btn quiet sm" data-dup="${c.id}">Duplicate</button>${dlBtn(c)}<button type="button" class="btn quiet sm" data-del="${c.id}" ${confirming === c.id ? 'style="color:var(--down)"' : ''}>${confirming === c.id ? 'Delete?' : 'Delete'}</button>`}</div></div>`; }).join('');
+  const inp = $('saved').querySelector('[data-rename]'); if (inp) { inp.focus(); inp.select(); }
+}
+const curQ = () => { const p = F.params(); for (const [k, v] of Object.entries(F.extra)) if (v) p.set(k, v); return p.toString(); };
+const fullQ = sp => { const p = F.params(); for (const k of ['show', 'by', 'split', 'type']) if (sp[k]) p.set(k, sp[k]); return p.toString(); };
+
+/* ---------- plain-words description of a filter string (used for download images) ---------- */
+function describeQ(P) {
+  const L = k => (P.get(k) || '').split(',').filter(Boolean), lab = (d, v) => (MRF.FD[d].opts.find(o => o[0] === v) || [v, v])[1], o = [];
+  o.push(...L('canton'), ...L('role'));
+  if (P.get('exp')) o.push(lab('exp', P.get('exp')));
+  if (P.get('ctype')) o.push(P.get('ctype'));
+  if (P.get('month') !== null && P.get('month') !== '') o.push(lab('month', P.get('month')));
+  if (P.get('skill')) o.push('Skill: ' + P.get('skill'));
+  if (P.get('co')) o.push('Employer: ' + P.get('co'));
+  if (/^[0-6]$/.test(P.get('from') || '')) o.push('Since ' + MON[+P.get('from')]);
+  if (P.get('q')) o.push('\u201c' + P.get('q') + '\u201d');
+  return o.join(' \u00b7 ');
+}
+/* ---------- download menu (Image PNG, Vector SVG, Data CSV) ---------- */
+let dlFor = null;
+function closeDl(back) { const m = document.getElementById('dlmenu'); if (m) m.remove(); const b = document.getElementById('dlback'); if (b) b.remove(); document.querySelectorAll('[data-dl][aria-expanded="true"]').forEach(x => x.setAttribute('aria-expanded', 'false')); if (back && dlFor && dlFor.btn && document.body.contains(dlFor.btn)) dlFor.btn.focus(); }
+function openDl(btn, q, name) {
+  closeDl(); dlFor = { btn, q, name }; btn.setAttribute('aria-expanded', 'true');
+  const sheet = innerWidth <= 760, m = document.createElement('div'); m.id = 'dlmenu'; m.setAttribute('role', 'menu'); m.className = 'bd-dl' + (sheet ? ' sheet-m' : '');
+  m.innerHTML = (sheet ? '<b class="bd-dl-h">Download chart</b>' : '') + [['png', 'Image (PNG)', 'For slides and documents'], ['svg', 'Vector (SVG)', 'Sharp at any size'], ['csv', 'Data (CSV)', 'For Excel or Sheets']].map(([f, l, d]) => `<button type="button" role="menuitem" data-fmt="${f}"><span>${l}</span><small>${d}</small></button>`).join('') + (sheet ? '<button type="button" class="bd-dl-x" data-fmt="">Cancel</button>' : '');
+  if (sheet) { const bk = document.createElement('div'); bk.id = 'dlback'; bk.className = 'bd-dl-back'; document.body.appendChild(bk); }
+  document.body.appendChild(m);
+  if (!sheet) { const r = btn.getBoundingClientRect(), w = m.offsetWidth; m.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px'; const below = r.bottom + 6 + m.offsetHeight < innerHeight; m.style.top = (below ? r.bottom + 6 : r.top - 6 - m.offsetHeight) + 'px'; }
+  m.querySelector('[data-fmt]').focus();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-dl]'), f = e.target.closest('[data-fmt]');
+  if (b) { if (document.getElementById('dlmenu') && dlFor && dlFor.btn === b) { closeDl(true); return; }
+    if (b.dataset.dl === 'live') openDl(b, fullQ(spec()), ''); else { const c = [...loadSaved(), ...STARTERS].find(x => x.id === b.dataset.dl); if (c) openDl(b, c.q, c.name); } return; }
+  if (f && dlFor) { const fmt = f.dataset.fmt, d = dlFor; closeDl(true); if (!fmt) return; flash0(`Preparing ${fmt.toUpperCase()}\u2026`);
+    BDX.download(d.q, fmt, d.name).then(n => flash0(`Downloaded ${n}`), () => flash0('Could not create the file')); return; }
+  if (!e.target.closest('#dlmenu')) closeDl(false);
+});
+document.addEventListener('keydown', e => { const m = document.getElementById('dlmenu'); if (!m) return; if (e.key === 'Escape') { closeDl(true); e.stopPropagation(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const it = [...m.querySelectorAll('[data-fmt]')], i = it.indexOf(document.activeElement); it[(i + (e.key === 'ArrowDown' ? 1 : it.length - 1)) % it.length].focus(); e.preventDefault(); } });
+addEventListener('scroll', () => closeDl(false), { passive: true });
+const flash0 = t => { let el = document.getElementById('dlstatus'); if (!el) { el = document.createElement('div'); el.id = 'dlstatus'; el.setAttribute('role', 'status'); el.className = 'bd-toast'; document.body.appendChild(el); } el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 3500); };
+
+/* ---------- the page ---------- */
+let R = null, saving = false, msg = '';
+function draw() {
+  const sp = spec(), rows = rowsOf(filtersOf(F.params())); R = build(sp, rows);
+  if (!document.querySelector('#filters .mr-sum') || F.dirty) F.render();
+  drawSetup(sp); drawNd();
+  $('ctitle').textContent = titleOf(sp); $('csub').textContent = subOf(sp, R);
+  let h;
+  if (!rows.length) h = `<div class="state"><h4>No jobs match these filters</h4><p>Open “Narrow down” and remove a filter.</p><div class="row"><button type="button" class="btn secondary" data-clearall>Clear all filters</button></div></div>`;
+  else h = { bar: drawBar, stack: drawStack, line: drawLine, table: drawTable, map: drawMap }[sp.type](R);
+  $('cbody').innerHTML = h;
+  if (rows.length && sp.type === 'map') MRMap.mount($('map'), { counts: mapCounts, selected: F.S.canton, onToggle: n => F.set({ canton: F.S.canton.includes(n) ? F.S.canton.filter(x => x !== n) : [...F.S.canton, n] }) });
+  document.querySelectorAll('#cbody [data-t]').forEach(c => { const f = () => $('tip').textContent = c.dataset.t; c.onmouseenter = f; c.onfocus = f; c.onclick = f; });
+  $('cnote').innerHTML = R.multi && rows.length ? `<p class="note">A job can count under several ${[AX[sp.by].multi ? AX[sp.by].lc + 's' : '', sp.split && AX[sp.split].multi ? AX[sp.split].lc + 's' : ''].filter(Boolean).join(' and ')}, so totals can add up to more than ${R.N}.</p>` : '';
+  $('csrc').innerHTML = sp.type === 'map' ? srcMap(R.N) : src(R.N);
+  drawActions(sp); drawSaved();
+}
+function drawActions(sp) {
+  $('cact').innerHTML = saving ? `<input type="text" id="svname" value="${esc(titleOf(sp))}" aria-label="Chart name" maxlength="80"><button type="button" class="btn primary" data-save-ok>Save</button><button type="button" class="btn quiet" data-save-no>Cancel</button>`
+    : `<button type="button" class="btn primary" data-save>Save chart</button><button type="button" class="btn secondary" data-copy>Copy link</button><button type="button" class="btn secondary" data-dl="live" aria-haspopup="menu" aria-expanded="false" ${R.N ? '' : 'disabled'}>Download <span aria-hidden="true">\u25BE</span></button><span class="bd-msg" role="status">${esc(msg)}</span>`;
+  if (saving) { const i = $('svname'); i.focus(); i.select(); }
+}
+const flash = t => { msg = t; const m = document.querySelector('.bd-msg'); if (m) m.textContent = t; setTimeout(() => { if (msg === t) { msg = ''; const m2 = document.querySelector('.bd-msg'); if (m2) m2.textContent = ''; } }, 2500); };
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset.setup) return;
+  const sp = spec(); sp[t.dataset.setup] = t.value; if (sp.split === sp.by) sp.split = ''; if (avail(sp)[sp.type]) sp.type = 'bar'; showAll = false; F.setExtra({ show: sp.show, by: sp.by, split: sp.split, type: sp.type }); draw(); });
+document.addEventListener('click', e => { const T = e.target.closest('[data-type],[data-all],[data-clearall],[data-save],[data-save-ok],[data-save-no],[data-copy],[data-open],[data-edit],[data-rename-ok],[data-rename-no],[data-dup],[data-del],#ndbtn'); if (!T) { if (confirming) { confirming = null; drawSaved(); } return; } const a = T.dataset;
+  if (a.type) { F.setExtra({ type: a.type }); showAll = false; draw(); }
+  else if ('all' in a) { showAll = !showAll; draw(); }
+  else if ('clearall' in a) F.clear();
+  else if (T.id === 'ndbtn') { ndOpen = !ndOpen; drawNd(); }
+  else if ('save' in a) { saving = true; drawActions(spec()); }
+  else if ('saveNo' in a) { saving = false; drawActions(spec()); }
+  else if ('saveOk' in a) { const name = ($('svname').value || '').trim() || titleOf(spec()), all = loadSaved(); all.unshift({ id: Date.now().toString(36), name, date: new Date().toISOString(), q: fullQ(spec()) }); saving = false; flash(store(all) ? `Saved as “${name}”` : 'Could not save: browser storage is off'); drawActions(spec()); drawSaved(); }
+  else if ('copy' in a) { const done = () => flash('Link copied'); (navigator.clipboard ? navigator.clipboard.writeText(location.href).then(done, () => flash('Copy the address bar instead')) : flash('Copy the address bar instead')); }
+  else if (a.open) { const c = [...loadSaved(), ...STARTERS].find(x => x.id === a.open); if (c) { showAll = false; saving = false; location.hash = c.q; document.getElementById('chartcard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+  else if (a.edit) { editing = a.edit; confirming = null; drawSaved(); }
+  else if ('renameNo' in a) { editing = null; drawSaved(); }
+  else if (a.renameOk) renameDone(a.renameOk);
+  else if (a.dup) { const all = loadSaved(), i = all.findIndex(x => x.id === a.dup); if (i > -1) { all.splice(i + 1, 0, { ...all[i], id: Date.now().toString(36), name: all[i].name + ' (copy)', date: new Date().toISOString() }); store(all); drawSaved(); } }
+  else if (a.del) { if (confirming === a.del) { store(loadSaved().filter(x => x.id !== a.del)); confirming = null; } else confirming = a.del; drawSaved(); } });
+function renameDone(id) { const inp = document.querySelector(`[data-rename="${id}"]`), all = loadSaved(), c = all.find(x => x.id === id); if (c && inp && inp.value.trim()) { c.name = inp.value.trim(); store(all); } editing = null; drawSaved(); }
+document.addEventListener('keydown', e => { const r = e.target.dataset && e.target.dataset.rename; if (r && e.key === 'Enter') renameDone(r); else if (r && e.key === 'Escape') { editing = null; drawSaved(); }
+  else if (e.target.id === 'svname' && e.key === 'Enter') document.querySelector('[data-save-ok]').click(); else if (e.target.id === 'svname' && e.key === 'Escape') { saving = false; drawActions(spec()); } });
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (spec().type === 'line' || spec().type === 'map') draw(); }, 200); });
+draw();
+</script></body></html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Not part of this prototype · Market Radar</title>
+<link rel="stylesheet" href="design-system.css">
+</head><body>
+<div id="app-shell">
+ <h1 class="page-title" id="t">Not part of this prototype</h1>
+ <div class="state" style="margin-top:var(--sp-5)">
+  <h2 style="font-size:var(--fs-4,20px);font-weight:600">This page is not built yet</h2>
+  <p>This prototype shows the Overview, Builder, Jobs, Reports, Settings and Sign in. <span id="n">This page</span> is planned but not designed here.</p>
+  <p style="margin-top:var(--sp-4)"><a class="btn primary" href="overview.html">Back to the Overview</a> <a class="btn secondary" href="jobs.html">See the jobs</a></p>
+ </div>
+</div>
+<script>
+const p=new URLSearchParams(location.search).get('p'),N={policy:'People & policy',review:'Review',quality:'Data quality'};
+document.getElementById('app-shell').dataset.page='soon.html'+(p?'?p='+p:'');
+if(N[p]){document.getElementById('t').textContent=N[p];document.getElementById('n').textContent=N[p];document.title=N[p]+' · Market Radar'}
+</script>
+<script src="shell.js"></script>
+</body></html>
