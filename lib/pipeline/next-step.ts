@@ -14,6 +14,8 @@ export type DataState = {
   unchecked: string | null;
   /** The last day loaded from TechMap, YYYY-MM-DD. */
   loadedThrough: string | null;
+  /** Downloaded Headcount Labs postings, when none of them is loaded yet. */
+  trial?: number | null;
 };
 
 export type NextStep = { kind: 'watch' | 'load' | 'read' | 'check' | 'add'; title: string; text: string; button: string; href: string };
@@ -31,6 +33,12 @@ export function nextStep(state: DataState): NextStep {
     return {
       kind: 'load', title: 'Load the downloaded postings', text: 'They are downloaded and wait for you. Look at what the load would do, then load.',
       button: 'Look and load', href: `/quality?upload=${state.waiting.id}`,
+    };
+  }
+  if (state.trial) {
+    return {
+      kind: 'load', title: 'Try a portion of the Headcount Labs postings', text: `${number(state.trial)} are downloaded. Load about 300 first and check them.`,
+      button: 'Choose the portion', href: '/quality?add=headcount',
     };
   }
   if (state.unread.texts > 0) {

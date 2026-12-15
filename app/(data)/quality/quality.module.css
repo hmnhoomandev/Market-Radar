@@ -889,3 +889,20 @@ button.plain:hover,
 :global(body):has(.step, .checkGrid, .done) :global(.radar-launcher) {
   display: none;
 }
+
+/* Employers left out (headcount.tsx). */
+.marks {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.marks li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}

@@ -20,6 +20,9 @@ const texts: Record<TaskKind, { title: string; text: string; count: (done: numbe
 /** Lost contact for this long, the card says so instead of turning for ever. */
 const SILENT_MS = 60_000;
 
+const headcountDownload = { ...texts.fetch, text: 'Headcount Labs sends up to 250 at a time.', count: (done: number, total: number) => (total > 1 ? `${done} of ${total} searches` : '') };
+const textsFor = (task: TaskView) => (task.kind === 'fetch' && task.retry.includes('add=headcount') ? headcountDownload : texts[task.kind]);
+
 const span = (seconds: number) => (seconds >= 90 ? `about ${Math.round(seconds / 60)} min` : `about ${Math.max(1, Math.round(seconds))} s`);
 
 const Radar = ({ still }: { still?: boolean }) => <div className={s.radar} data-still={still || undefined} aria-hidden="true">
@@ -71,7 +74,7 @@ export function Waiting({ initial }: { initial: TaskView }) {
     return () => document.removeEventListener('visibilitychange', go);
   }, [task.status, task.href, router]);
 
-  const words = texts[task.kind];
+  const words = textsFor(task);
   if (task.status === 'failed') {
     return <section className={`panel ${s.step}`} role="alert">
       <h2>{words.stopped}</h2>

@@ -6,6 +6,7 @@ import s from './quality.module.css';
 import { Panel } from '../../components/panel';
 import { dayLabel, number, periodLabel } from '../../../lib/format';
 import { missingDays } from '../../../lib/pipeline/next-step';
+import { HEADCOUNT_ATTRIBUTION, HEADCOUNT_SOURCE } from '../../../lib/sources/headcountlabs/adapter';
 import type { LoadRow, SourceRow } from '../../../lib/pipeline/sources';
 
 const when = (value: string | null) => value
@@ -16,11 +17,14 @@ const addHref = (source: string) => `/quality?add=file&source=${source}`;
 
 export type TechmapCard = { left: number; resetAt: string | null; loadedThrough: string | null; today: string; waiting: { id: string }[] };
 
-/** TechMap has its card before anything was loaded from it: it is where the first postings come from. */
-const unloaded: SourceRow = { source: 'techmap', name: 'TechMap', kind: 'API', jobs: 0, counted: 0, linked: 0, not_it: 0, to_check: 0, from: null, to: null, complete: null, last_load: null };
+export type HeadcountCard = { waiting: number; recordsLeft: number };
 
-export function SourceCards({ sources, editor, techmap }: { sources: SourceRow[]; editor: boolean; techmap: TechmapCard }) {
-  const rows = sources.some(row => row.source === 'techmap') ? sources : [...sources, unloaded];
+/** TechMap and Headcount Labs have their cards before anything was loaded from them: it is where postings come from. */
+const unloaded = (source: string, name: string): SourceRow => ({ source, name, kind: 'API', jobs: 0, counted: 0, linked: 0, not_it: 0, to_check: 0, from: null, to: null, complete: null, last_load: null });
+
+export function SourceCards({ sources, editor, techmap, headcount }: { sources: SourceRow[]; editor: boolean; techmap: TechmapCard; headcount: HeadcountCard }) {
+  const rows = [...sources];
+  for (const [source, name] of [['techmap', 'TechMap'], [HEADCOUNT_SOURCE, 'Headcount Labs']]) if (!rows.some(row => row.source === source)) rows.push(unloaded(source, name));
   const gap = missingDays(techmap.loadedThrough, techmap.today);
   return <div className={s.cards}>
     {rows.map(row => <section className={`panel ${s.source}`} key={row.source} aria-label={row.name}>
@@ -35,13 +39,16 @@ export function SourceCards({ sources, editor, techmap }: { sources: SourceRow[]
         {row.source === 'techmap' && <><br />{number(techmap.left)} requests left on the free plan{techmap.resetAt && `, new ones on ${dayLabel(techmap.resetAt)}`}</>}
         {row.source === 'techmap' && editor && techmap.waiting.length > 0 && <><br /><Link className="text-link" href={`/quality?upload=${techmap.waiting[0].id}`}>Downloaded postings wait to be loaded</Link></>}
       </p>
-      {editor && (row.source === 'techmap'
-        ? <Link className="button quiet" href="/quality?add=techmap">Get postings</Link>
+      {row.source === HEADCOUNT_SOURCE && <p className={s.note}>
+        {number(headcount.waiting)} downloaded postings wait<br />{number(headcount.recordsLeft)} free records left this month<br /><small>{HEADCOUNT_ATTRIBUTION}</small>
+      </p>}
+      {editor && (row.source === 'techmap' || row.source === HEADCOUNT_SOURCE
+        ? <Link className="button quiet" href={`/quality?add=${row.source === 'techmap' ? 'techmap' : 'headcount'}`}>Get postings</Link>
         : <Link className="button quiet" href={addHref(row.source)}>Upload a new file</Link>)}
     </section>)}
     {editor && <section className={`panel ${s.source} ${s.add}`} aria-label="Add data">
       <h2>Add data</h2>
-      <p className={s.note}>From TechMap or from a file of a new provider.</p>
+      <p className={s.note}>From Headcount Labs, TechMap or a file of a new provider.</p>
       <Link className="button quiet" href="/quality?add=source">Add data</Link>
     </section>}
   </div>;

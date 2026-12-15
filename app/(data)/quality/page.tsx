@@ -25,11 +25,15 @@ import { aiState } from '../../../lib/pipeline/ai-run';
 import { configuredModel } from '../../../lib/ai/openrouter';
 import { readUpload } from '../../../lib/pipeline/uploads';
 import { reviewFile } from '../../../lib/pipeline/upload-review';
-import { sourcesOverview } from '../../../lib/pipeline/sources';
 import { techmapLoadedThrough, waitingFetches } from '../../../lib/pipeline/techmap-pull';
 import { quotaResetAt, requestsLeft, TECHMAP_MONTHLY_REQUESTS, TECHMAP_SOURCE } from '../../../lib/sources/techmap/client';
 import { zurichDate } from '../../../lib/pipeline/rules/flags';
 import { TechmapDialog } from './techmap';
+import { HeadcountStep } from './headcount';
+import { sourceName, sourcesOverview } from '../../../lib/pipeline/sources';
+import { inboxSummary } from '../../../lib/pipeline/headcount-load';
+import { headcountUsage } from '../../../lib/sources/headcountlabs/client';
+import { HEADCOUNT_SOURCE } from '../../../lib/sources/headcountlabs/adapter';
 import { ReadWithAi } from './ai';
 
 export const metadata = { title: 'Data Sources and Quality · Market Radar' };
@@ -76,7 +80,7 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
     {(checking || result) && <Link className={s.plain} href="/quality?tab=quality">Close and go back</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
     {one(query, 'fetched') && <p className="notice" role="status" data-tone="ok">Downloaded {number(Number(one(query, 'fetched')) || 0)} postings with {number(Number(one(query, 'requests')) || 0)} requests.</p>}
-    {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {one(query, 'source') === TECHMAP_SOURCE ? 'TechMap' : one(query, 'source')}.</p>}
+    {done === 'loaded' && <p className="notice" role="status" data-tone="ok">Loaded {number(Number(one(query, 'n')) || 0)} new jobs from {sourceName(one(query, 'source') ?? '')}.</p>}
     {done === 'catalogues' && <p className="notice" role="status" data-tone="ok">Catalogues loaded from config/.</p>}
     {done === 'esco-started' && <p className="notice" role="status" data-tone="ok">ESCO sync started. It takes about 30 minutes; reload this page to follow it.</p>}
     {!db && <Panel title="Storage unavailable"><p className="empty">Configure PostgreSQL or enable the local development database.</p></Panel>}
@@ -128,18 +132,20 @@ async function Step({ db, step, upload, query }: { db: Db; step: string; upload:
   if (step === 'ai') {
     const loaded = one(query, 'done') === 'loaded' ? Number(one(query, 'n')) || 0 : null;
     return <>
-      <FlowSteps kind={!source || source === TECHMAP_SOURCE ? 'techmap' : 'file'} at={4} />
+      <FlowSteps kind={!source || source === TECHMAP_SOURCE ? 'techmap' : source === HEADCOUNT_SOURCE ? 'headcount' : 'file'} at={4} />
       <ReadWithAi db={db} editor done={<AllDone loaded={loaded} />} />
     </>;
   }
+  if (step === 'headcount') return <HeadcountStep db={db} size={one(query, 'n')} again={one(query, 'get') === '1'} />;
   return <ChooseSource />;
 }
 
 /** The step a background task belongs to. */
 function Running({ task }: { task: TaskView }) {
   if (task.status === 'ok' && task.href) redirect(task.href);
+  const headcount = task.retry.includes('add=headcount');
   return <>
-    <FlowSteps kind="techmap" at={task.kind === 'fetch' ? 2 : task.kind === 'load' ? 3 : 4} />
+    <FlowSteps kind={headcount ? 'headcount' : 'techmap'} at={task.kind === 'fetch' ? (headcount ? 1 : 2) : task.kind === 'load' ? 3 : 4} />
     <Waiting key={task.id} initial={task} />
   </>;
 }
@@ -148,6 +154,7 @@ async function Home({ db, editor }: { db: Db; editor: boolean }) {
   const overview = await sourcesOverview(db);
   const waiting = await waitingFetches(db);
   const loadedThrough = await techmapLoadedThrough(db);
+  const inbox = await inboxSummary(db);
   let next = null;
   if (editor) {
     const task = await runningTask(db);
@@ -159,6 +166,7 @@ async function Home({ db, editor }: { db: Db; editor: boolean }) {
       unread: { texts: estimate.to_read, usd: estimate.estimated_usd },
       unchecked: unchecked && (overview.sources.find(row => row.source === unchecked)?.name ?? unchecked),
       loadedThrough,
+      trial: inbox.loaded === 0 && inbox.waiting > 0 ? inbox.waiting : null,
     });
   }
   return <>
@@ -166,7 +174,7 @@ async function Home({ db, editor }: { db: Db; editor: boolean }) {
     <SourceCards sources={overview.sources} editor={editor} techmap={{
       left: await requestsLeft(db, TECHMAP_SOURCE, TECHMAP_MONTHLY_REQUESTS), resetAt: await quotaResetAt(db, TECHMAP_SOURCE),
       loadedThrough, today: zurichDate(new Date()), waiting,
-    }} />
+    }} headcount={{ waiting: inbox.waiting, recordsLeft: (await headcountUsage(db)).recordsLeft }} />
     <HowItWorks />
     <LoadHistory loads={overview.loads} />
   </>;
