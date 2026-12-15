@@ -3,6 +3,7 @@
 // different parameters with AND.
 
 import type { Connection } from '../data/db';
+import { seniorityGroups } from '../domain/vocabulary';
 import { many, one, type Query } from '../query';
 import { TREND_MONTHS } from './constants';
 
@@ -10,6 +11,9 @@ export const experienceBuckets = ['0-1', '2-3', '4+', 'unknown'] as const;
 export type ExperienceBucket = typeof experienceBuckets[number];
 export const educationBuckets = ['none', 'vocational', 'tertiary', 'unknown'] as const;
 export type EducationBucket = typeof educationBuckets[number];
+/** The level of a posting in groups (db/006_levels.sql); unknown = not stated. */
+export const levelBuckets = [...seniorityGroups, 'unknown'] as const;
+export type LevelBucket = typeof levelBuckets[number];
 
 export type Filter = {
   /** Created months, YYYY-MM, inclusive; either end may be absent. */
@@ -26,6 +30,9 @@ export type Filter = {
   company: string[];
   exp: ExperienceBucket[];
   edu: EducationBucket[];
+  level: LevelBucket[];
+  /** Where the posting came from: x28, techmap, headcountlabs, … */
+  source: string[];
   entry: boolean;
   /** "For our learners" (docs/insights-plan.md I5): open to beginners and no German above B1. */
   reach: boolean;
@@ -46,11 +53,11 @@ export type Filter = {
 };
 
 /** A filter dimension a panel can ignore under the own-dimension rule (§1.3). */
-export type Dimension = 'period' | 'canton' | 'role' | 'occ' | 'skill' | 'soft' | 'lang' | 'langset' | 'company' | 'exp' | 'edu' | 'entry' | 'reach';
+export type Dimension = 'period' | 'canton' | 'role' | 'occ' | 'skill' | 'soft' | 'lang' | 'langset' | 'company' | 'exp' | 'edu' | 'level' | 'source' | 'entry' | 'reach';
 
 export const emptyFilter = (): Filter => ({
   from: null, to: null, canton: [], role: [], occ: [], skill: [], skillMatch: 'any', soft: [], lang: [], langset: [],
-  company: [], exp: [], edu: [], entry: false, reach: false, excludeAgencies: false, excludeStale: false,
+  company: [], exp: [], edu: [], level: [], source: [], entry: false, reach: false, excludeAgencies: false, excludeStale: false,
   employersWithAgencies: false, trendMonths: 3, skillView: 'hard', barrierView: 'experience', languageView: 'combinations', techView: 'languages', dropped: [],
 });
 
@@ -114,6 +121,8 @@ export async function readFilter(db: Connection, query: Query): Promise<Filter> 
   filter.company = many(query, 'company').length ? pick('company', await ids('SELECT id FROM radar_companies')) : [];
   filter.exp = pick<ExperienceBucket>('exp', experienceBuckets, value => (value === '4' ? '4+' : value));
   filter.edu = pick<EducationBucket>('edu', educationBuckets);
+  filter.level = pick<LevelBucket>('level', levelBuckets);
+  filter.source = many(query, 'source').length ? pick('source', await ids('SELECT DISTINCT source AS id FROM radar_jobs')) : [];
   filter.entry = one(query, 'entry') === '1';
   filter.reach = one(query, 'reach') === '1';
   filter.excludeAgencies = one(query, 'agencies') === 'exclude';
@@ -132,7 +141,7 @@ export function filterQuery(filter: Filter): Query {
   const query: Query = {};
   if (filter.from) query.from = filter.from;
   if (filter.to) query.to = filter.to;
-  for (const key of ['canton', 'role', 'occ', 'skill', 'soft', 'lang', 'langset', 'company', 'exp', 'edu'] as const) {
+  for (const key of ['canton', 'role', 'occ', 'skill', 'soft', 'lang', 'langset', 'company', 'exp', 'edu', 'level', 'source'] as const) {
     if (filter[key].length) query[key] = [...filter[key]];
   }
   if (filter.skillMatch === 'all') query.skill_match = 'all';
@@ -218,6 +227,8 @@ export function filterConditions(filter: Filter, params: Params, ignore: Dimensi
   if (!skip.has('company') && filter.company.length) conditions.push(`${alias}.company_id = ANY(${list(filter.company)})`);
   if (!skip.has('exp') && filter.exp.length) conditions.push(`(${experienceBucketSql(alias)}) = ANY(${list(filter.exp)})`);
   if (!skip.has('edu') && filter.edu.length) conditions.push(`${educationBucketSql(alias)} = ANY(${list(filter.edu)})`);
+  if (!skip.has('level') && filter.level.length) conditions.push(`coalesce(${alias}.seniority_group, 'unknown') = ANY(${list(filter.level)})`);
+  if (!skip.has('source') && filter.source.length) conditions.push(`${alias}.source = ANY(${list(filter.source)})`);
   if (!skip.has('entry') && filter.entry) conditions.push(`${alias}.is_entry_level IS TRUE`);
   if (!skip.has('reach') && filter.reach) conditions.push(reachableSql(alias));
   if (filter.excludeAgencies) conditions.push(`NOT ${alias}.via_agency`);

@@ -13,6 +13,8 @@ import { url } from '../../../lib/query';
 import { JOBS_PATH, type FieldRow, type JobDetail, type JobField, type Origin } from '../../../lib/metrics/jobs';
 import { dayLabel } from '../../../lib/format';
 import { highlight, type Quote } from '../../../lib/metrics/highlight';
+import { levelLabels } from '../../../lib/metrics/explorer';
+import { HEADCOUNT_ATTRIBUTION, HEADCOUNT_SOURCE } from '../../../lib/sources/headcountlabs/adapter';
 
 const fieldLabels: Record<JobField, string> = {
   is_it: 'IT job', role_family: 'Role family', occupation: 'Occupation (ESCO)', entry_level: 'Open to beginners',
@@ -128,7 +130,7 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
     <p className={s.who}>
       <Link href={url(JOBS_PATH, { company: job.company.id })} prefetch={false}>{job.company.name}</Link>
       {job.cantons.length > 0 && <> · {job.cantons.map(canton => canton.label).join(', ')}</>}
-      {' '}· posted {dayLabel(job.created)}
+      {' '}· {job.firstSeenDate ? 'first seen' : 'posted'} {dayLabel(job.created)}
       {job.text && <> · <a href="#posting-text">Read the text ↓</a></>}
       {staff && job.url && <> · <a href={job.url} target="_blank" rel="noopener noreferrer">Open original ↗</a></>}
     </p>
@@ -138,6 +140,8 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
     </ul>}
     <dl className={s.facts}>
       {facts}
+      <dt>Level</dt>
+      <dd>{job.level ? <b>{levelLabels[job.level]}</b> : <span className={s.unknown}>Not stated</span>}</dd>
       <dt>Workload · remote</dt>
       <dd>{job.workload ?? <span className={s.unknown}>Workload not stated</span>} · {remote.value
         ? <>{remote.value}<OriginLabel origin={remote.origin} quote={remote.quote} /></> : <span className={s.unknown}>remote not stated</span>}
@@ -169,6 +173,7 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
     </ul> : <p className={s.unknown}>None named.</p>}
 
     <PostingText job={job} demo={demo} />
+    {job.source === HEADCOUNT_SOURCE && <p className={s.implied}>{HEADCOUNT_ATTRIBUTION}</p>}
   </article>;
 }
 

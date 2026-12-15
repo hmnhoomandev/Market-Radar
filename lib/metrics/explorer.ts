@@ -2,8 +2,9 @@ import { monthLabel, periodLabel } from '../format';
 import type { Connection } from '../data/db';
 import { url, type Query } from '../query';
 import {
-  educationBuckets, emptyFilter, experienceBuckets, filterQuery, hardSkillRowsSql, monthSql, statedLanguagesSql, type EducationBucket, type ExperienceBucket, type Filter,
+  educationBuckets, levelBuckets, type LevelBucket, emptyFilter, experienceBuckets, filterQuery, hardSkillRowsSql, monthSql, statedLanguagesSql, type EducationBucket, type ExperienceBucket, type Filter,
 } from './filter';
+import { sourceName } from '../pipeline/sources';
 
 /** Helpers for the Overview dashboard: links that change the filter, and labels for the active-filter chips. */
 
@@ -16,8 +17,10 @@ export const educationLabels: Record<EducationBucket, string> = {
   none: 'No formal qualification', vocational: 'Vocational (EBA, EFZ)', tertiary: 'Tertiary (HF, FH, university)', unknown: 'Not stated',
 };
 
-type ListKey = 'canton' | 'role' | 'occ' | 'skill' | 'soft' | 'lang' | 'langset' | 'company' | 'exp' | 'edu';
-export const listKeys: ListKey[] = ['canton', 'role', 'occ', 'skill', 'soft', 'lang', 'langset', 'company', 'exp', 'edu'];
+export const levelLabels: Record<LevelBucket, string> = { junior: 'Junior', middle: 'Middle', senior: 'Senior', unknown: 'Not stated' };
+
+type ListKey = 'canton' | 'role' | 'occ' | 'skill' | 'soft' | 'lang' | 'langset' | 'company' | 'exp' | 'edu' | 'level' | 'source';
+export const listKeys: ListKey[] = ['canton', 'role', 'occ', 'skill', 'soft', 'lang', 'langset', 'company', 'exp', 'edu', 'level', 'source'];
 
 const copy = (filter: Filter): Filter => ({
   ...filter,
@@ -91,6 +94,8 @@ export async function filterChips(db: Connection, filter: Filter, href: (change:
     company: await lookup('SELECT id, name AS label FROM radar_companies WHERE id = ANY($1)', filter.company),
     exp: new Map(Object.entries(experienceLabels)),
     edu: new Map(Object.entries(educationLabels)),
+    level: new Map(Object.entries(levelLabels)),
+    source: new Map(filter.source.map(source => [source, sourceName(source)])),
   };
   if (filter.canton.includes('unknown')) labels.canton.set('unknown', 'No location');
   const languages = filter.langset.length ? await lookup('SELECT code AS id, label_en AS label FROM radar_languages WHERE code = ANY($1)',
@@ -101,6 +106,7 @@ export async function filterChips(db: Connection, filter: Filter, href: (change:
   const groups: Record<ListKey, string> = {
     canton: 'Canton', role: 'Role', occ: 'Occupation', skill: 'Skill', soft: 'Soft skill', lang: 'Language',
     langset: 'Languages', company: 'Employer', exp: 'Experience', edu: 'Education',
+    level: 'Level', source: 'Source',
   };
   const chips: Chip[] = [];
   if (filter.from || filter.to) {
@@ -131,7 +137,9 @@ export type ChoiceGroup = { key: string; label: string; options: Choice[] };
 /** The values a filter can take, with their jobs in the whole universe; values without jobs are left out. */
 export type FilterOptions = {
   canton: Choice[]; role: Choice[]; occ: ChoiceGroup[]; company: Choice[]; skill: ChoiceGroup[];
-  soft: Choice[]; lang: Choice[]; exp: Choice[]; edu: Choice[];
+  soft: Choice[]; lang: Choice[]; exp: Choice[]; edu: Choice[]; level: Choice[];
+  /** Offered only when the counted jobs come from more than one source. */
+  source: Choice[];
   /** Created months with jobs, newest first, for the period selects. */
   month: Choice[];
 };
@@ -164,6 +172,9 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
   const lang = await rows(`SELECT g.code AS value, g.label_en AS label, count(DISTINCT s.job_id)::int AS count FROM (${statedLanguagesSql}) s
     JOIN radar_universe u ON u.id = s.job_id JOIN radar_languages g ON g.code = s.language GROUP BY g.code, g.label_en ORDER BY count(DISTINCT s.job_id) DESC, g.label_en`);
 
+  const level = await rows(`SELECT coalesce(u.seniority_group, 'unknown') AS value, '' AS label, count(*)::int AS count
+    FROM radar_universe u GROUP BY 1`);
+  const source = await rows(`SELECT u.source AS value, '' AS label, count(*)::int AS count FROM radar_universe u GROUP BY u.source ORDER BY count(*) DESC, u.source`);
   const months = await rows<{ month: string }>(`SELECT DISTINCT ${monthSql('u')} AS month FROM radar_universe u ORDER BY 1 DESC`);
   const families = new Map<string, ChoiceGroup>();
   for (const row of occ) {
@@ -189,6 +200,9 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
     role: plain(role), occ: [...families.values()], company: plain(company), skill, soft: plain(soft), lang: plain(lang),
     exp: experienceBuckets.map(bucket => ({ value: bucket, label: experienceLabels[bucket] })),
     edu: educationBuckets.map(bucket => ({ value: bucket, label: educationLabels[bucket] })),
+    level: levelBuckets.flatMap(bucket => level.filter(row => row.value === bucket)
+      .map(row => ({ value: bucket, label: counted(levelLabels[bucket], row.count) }))),
+    source: source.length > 1 ? source.map(row => ({ value: row.value, label: counted(sourceName(row.value), row.count) })) : [],
     month: months.map(row => ({ value: row.month, label: monthLabel(row.month) })),
   };
 }

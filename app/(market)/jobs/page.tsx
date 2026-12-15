@@ -8,7 +8,7 @@ import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
 import { filterQuery, readFilter, type Filter } from '../../../lib/metrics/filter';
-import { clearAll, filterChips, filterHref, filterOptions, type FilterChange } from '../../../lib/metrics/explorer';
+import { clearAll, filterChips, filterHref, filterOptions, levelLabels, type FilterChange } from '../../../lib/metrics/explorer';
 import { AddFilters, FilterChips, filterFlags } from '../../components/filters';
 import { PageHead } from '../../components/page-head';
 import { Panel } from '../../components/panel';
@@ -41,7 +41,7 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Que
     <Head />
     <section className={s.bar} aria-label="Filters">
       <AddFilters action={JOBS_PATH} keep={{ ...filterQuery(filter), ...jobsQuery({ sort: state.sort }) }} filter={filter} options={options}
-        keys={['canton', 'role', 'occ', 'company', 'skill']} />
+        keys={['canton', 'role', 'occ', 'company', 'skill', 'level', 'source']} />
       <FilterChips chips={chips} flags={filterFlags(filter, filterLink)} clearHref={filterLink(clearAll)} />
     </section>
     <div className={s.split} data-picked={String(Boolean(picked))}>
@@ -85,10 +85,11 @@ const remoteLabels: Record<string, string> = { hybrid: 'Hybrid', remote: 'Remote
 function Card({ row }: { row: JobRow }) {
   return <>
     <span className={s.title}>{row.title}</span>
-    <span className={s.date}>{shortDate(row.created)}</span>
+    <span className={s.date}>{row.firstSeenDate && 'first seen '}{shortDate(row.created)}</span>
     <span className={s.meta}>{row.company}{row.cantons.length > 0 && <> · {row.cantons.join(', ')}</>}</span>
     <span className={s.tags}>
       <span className={s.tag}>{row.roleFamily}</span>
+      {row.level && <span className={s.tag}>{levelLabels[row.level]}</span>}
       {row.entry && <span className={s.tag} data-kind="entry"><i aria-hidden="true" />Open to beginners</span>}
       {row.languages.length > 0 && <span className={s.tag}>{row.languages.join(' + ')}</span>}
       {row.remote && remoteLabels[row.remote] && <span className={s.tag}>{remoteLabels[row.remote]}</span>}

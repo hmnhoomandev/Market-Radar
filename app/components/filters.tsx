@@ -78,10 +78,10 @@ export function HiddenQuery({ query }: { query: Query }) {
     .map((item, index) => <input key={`${key}-${index}`} type="hidden" name={key} value={item} />))}</>;
 }
 
-export type AddKey = 'canton' | 'role' | 'occ' | 'company' | 'skill' | 'soft' | 'lang' | 'exp' | 'edu';
+export type AddKey = 'canton' | 'role' | 'occ' | 'company' | 'skill' | 'soft' | 'lang' | 'exp' | 'edu' | 'level' | 'source';
 const addLabels: Record<AddKey, string> = {
   canton: 'Canton', role: 'Role family', occ: 'Occupation', company: 'Employer', skill: 'Skill or tool', soft: 'Soft skill',
-  lang: 'Language', exp: 'Experience', edu: 'Education',
+  lang: 'Language', exp: 'Experience', edu: 'Education', level: 'Level', source: 'Source',
 };
 
 /**

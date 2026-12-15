@@ -9,7 +9,7 @@ import { dayLabel, number, percent, periodLabel } from '../format';
 import { MIN_BASE_SHARE } from '../metrics/constants';
 import { BUILDER_PATH, builderQuery, builderTable, builderTrend, dimensionKeys, dimensions, groupFilter, isDimension, pickGroups, type BuilderState, type DimensionKey } from '../metrics/builder';
 import { filterHref, OVERVIEW_PATH, selectionLabel } from '../metrics/explorer';
-import { educationBuckets, experienceBuckets, hardSkillRowsSql, readFilter, type Filter } from '../metrics/filter';
+import { educationBuckets, experienceBuckets, hardSkillRowsSql, levelBuckets, readFilter, type Filter } from '../metrics/filter';
 import { narrowNote, SNAPSHOT_CAVEAT, trendsMetric, type Source, type TrendRow } from '../metrics/index';
 import { highlightsMetric, insightsMetric, percentChange, pointChange, PROGRAMMING, SQL, technologyLabel } from '../metrics/insights';
 import { JOBS_PATH } from '../metrics/jobs';
@@ -25,7 +25,7 @@ export type ToolOutcome = { result: Record<string, unknown>; figures: FigureDraf
 /** Tool filter keys and the URL parameters (and Filter lists) they stand for. */
 const listParameters = {
   canton: 'canton', role: 'role', occupation: 'occ', skill: 'skill', soft_skill: 'soft',
-  language: 'lang', employer: 'company', experience: 'exp', education: 'edu',
+  language: 'lang', employer: 'company', experience: 'exp', education: 'edu', level: 'level', source: 'source',
 } as const;
 
 const ids = (description: string) => ({ type: 'array', items: { type: 'string' }, description });
@@ -43,6 +43,8 @@ const filterSchema = {
     employer: ids('Employer ids.'),
     experience: { type: 'array', items: { type: 'string', enum: [...experienceBuckets] }, description: 'Years of experience asked.' },
     education: { type: 'array', items: { type: 'string', enum: [...educationBuckets] }, description: 'Education asked: none, vocational (EBA, EFZ), tertiary (HF, FH, university).' },
+    level: { type: 'array', items: { type: 'string', enum: [...levelBuckets] }, description: 'Level of the position; unknown = not stated.' },
+    source: ids('Where the postings came from: x28, techmap, headcountlabs.'),
     beginners: { type: 'boolean', description: 'Only jobs open to beginners.' },
     our_learners: { type: 'boolean', description: 'Only jobs for our learners: open to beginners and no German above B1.' },
     direct_employers_only: { type: 'boolean', description: 'Leave out jobs posted through recruitment agencies.' },

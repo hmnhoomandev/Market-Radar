@@ -13,6 +13,9 @@ import { qualitySummary } from '../lib/pipeline/quality';
 import { findSameOpenings } from '../lib/pipeline/rules/duplicates';
 import { SAME_TEXT, textSimilarity } from '../lib/pipeline/intake';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
+import { filterChips, filterOptions } from '../lib/metrics/explorer';
+import { emptyFilter, filterQuery, readFilter } from '../lib/metrics/filter';
+import { jobDetail, jobList } from '../lib/metrics/jobs';
 import { fakeApi, noWait, record, words } from './headcount-fixtures';
 
 // The real first list in vendor-data/ must not reach a test.
@@ -40,7 +43,7 @@ test('a portion at a time, marked employers left out of the figures and brought 
   await loadCatalogues(db, await readCatalogues());
 
   const reseller = [6, 7, 8].map(n => record(n, { employer: 'Example Remote Jobs', arrangement: 'remote', abroad: ['DE', 'FR'] }));
-  const records = [record(1), record(2), record(3), record(4, { posted: null }), record(5, { employer: 'Fiktiv 1 AG', title: 'Software Engineer 1', text: words('stelle1x') }), ...reseller];
+  const records = [record(1), record(2, { title: 'Junior Software Engineer 2' }), record(3), record(4, { posted: null }), record(5, { employer: 'Fiktiv 1 AG', title: 'Software Engineer 1', text: words('stelle1x') }), ...reseller];
   await downloadHeadcount(db, { key: 'fake-key', fetchImpl: fakeApi([{ records }]).fetchImpl, sleep: noWait, pauseMs: 0 });
   assert.deepEqual((await markCandidates(db)).map(row => [row.name, row.postings]), [['Example Remote Jobs', 3]]);
 
@@ -61,6 +64,21 @@ test('a portion at a time, marked employers left out of the figures and brought 
   assert.equal(quality.counted, 0);
   await db.query("UPDATE radar_jobs SET is_it = true WHERE source = 'headcountlabs'");
   assert.equal((await qualitySummary(db)).used, 4);
+
+  // The level and source filters; a posting without a publication date says so.
+  const junior = await readFilter(db, { level: 'junior', source: ['headcountlabs', 'nowhere'] });
+  assert.deepEqual([junior.level, junior.source, junior.dropped], [['junior'], ['headcountlabs'], ['source=nowhere']]);
+  assert.deepEqual((await jobList(db, junior)).rows.map(row => [row.title, row.level]), [['Junior Software Engineer 2', 'junior']]);
+  assert.equal((await jobList(db, await readFilter(db, { level: 'unknown' }))).total, 3);
+  assert.deepEqual((await filterChips(db, junior)).map(chip => [chip.group, chip.label]), [['Level', 'Junior'], ['Source', 'Headcount Labs']]);
+  assert.deepEqual(filterQuery(junior), { level: ['junior'], source: ['headcountlabs'] });
+  const options = await filterOptions(db);
+  assert.deepEqual(options.level.map(option => option.label), ['Junior (1)', 'Not stated (3)']);
+  assert.deepEqual(options.source, [], 'one source is no choice');
+  const listed = (await jobList(db, emptyFilter())).rows;
+  assert.equal(listed.filter(row => row.firstSeenDate).length, 1);
+  const undated = await jobDetail(db, listed.find(row => row.firstSeenDate)!.id);
+  assert.equal(undated!.firstSeenDate, true);
 
   // A mark on a loaded employer takes its jobs out; turning it off brings them back.
   await setMark(db, 'Fiktiv 2 AG', 'suspicious', true);

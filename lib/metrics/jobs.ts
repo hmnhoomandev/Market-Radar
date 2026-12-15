@@ -8,6 +8,8 @@
 
 import { csv } from '../csv';
 import type { Connection } from '../data/db';
+import type { SeniorityGroup } from '../domain/vocabulary';
+import { sourceName } from '../pipeline/sources';
 import { one, type Query } from '../query';
 import { jobsCte, Params, statedLanguagesSql, type Filter } from './filter';
 
@@ -53,6 +55,10 @@ export type JobRow = {
   entry: boolean | null; remote: string | null; stale: boolean;
   /** Stated languages with their level, for example "German B2". */
   languages: string[];
+  /** junior, middle or senior; null when not stated. */
+  level: SeniorityGroup | null;
+  /** True when the source gave no publication date: `created` is the day it was first seen. */
+  firstSeenDate: boolean;
 };
 export type JobList = { total: number; page: number; pages: number; first: number; rows: JobRow[] };
 
@@ -65,10 +71,11 @@ export async function jobList(db: Connection, filter: Filter, { page = 1, sort =
   const current = Math.min(Math.max(1, Math.floor(page) || 1), pages);
   const rows = (await db.query<{
     id: string; title: string; company: string; agency: boolean; cantons: string[]; role_family: string; created: string;
-    entry: boolean | null; remote: string | null; stale: boolean; languages: string[];
+    entry: boolean | null; remote: string | null; stale: boolean; languages: string[]; level: SeniorityGroup | null; estimated: boolean;
   }>(`WITH ${cte}
     SELECT j.id, j.title, c.name AS company, j.via_agency AS agency, ${cantonsSql('ca.label')} AS cantons, rf.label_en AS role_family,
       ${createdSql} AS created, j.is_entry_level AS entry, j.remote, 'stale' = ANY(j.quality_flags) AS stale,
+      j.seniority_group AS level, EXISTS (SELECT 1 FROM radar_jobs e2 WHERE e2.id = j.id AND e2.date_estimated) AS estimated,
       ARRAY(SELECT concat_ws(' ', g.label_en, r.min_level) FROM (${statedLanguagesSql}) r JOIN radar_languages g ON g.code = r.language
         WHERE r.job_id = j.id ORDER BY ${languageOrderSql}) AS languages
     FROM j JOIN radar_companies c ON c.id = j.company_id JOIN radar_role_family_catalog rf ON rf.id = j.role_family_id
@@ -79,6 +86,7 @@ export async function jobList(db: Connection, filter: Filter, { page = 1, sort =
     rows: rows.map(row => ({
       id: row.id, title: row.title, company: row.company, agency: row.agency, cantons: row.cantons, roleFamily: row.role_family,
       created: row.created, entry: row.entry, remote: row.remote, stale: row.stale, languages: row.languages,
+      level: row.level, firstSeenDate: row.estimated,
     })),
   };
 }
@@ -97,6 +105,7 @@ export async function jobsCsv(db: Connection, filter: Filter, { withUrl, sort = 
     entry: boolean | null; experience: number | null; education: string | null; remote: string | null;
     workload_min: number | null; workload_max: number | null; posting_language: string | null; languages: string[];
     hard: string[]; soft: string[]; created: string; stale: boolean; url: string | null;
+    level: string | null; source: string; estimated: boolean;
   }>(`WITH ${jobsCte(filter, params)}
     SELECT j.id, j.title, c.name AS company, j.via_agency AS agency, ${cantonsSql('l.canton')} AS cantons, rf.label_en AS role_family,
       o.label_en AS occupation, j.is_entry_level AS entry, j.experience_min_years AS experience, e.label_en AS education, j.remote,
@@ -107,17 +116,18 @@ export async function jobsCsv(db: Connection, filter: Filter, { withUrl, sort = 
       ${skillsSql} AS hard,
       ARRAY(SELECT DISTINCT k.label_en FROM radar_job_skills s JOIN radar_skills k ON k.id = s.skill_id
         WHERE s.job_id = j.id AND k.kind = 'soft' AND s.origin <> 'inferred' ORDER BY k.label_en) AS soft,
-      ${createdSql} AS created, 'stale' = ANY(j.quality_flags) AS stale, j.url
+      ${createdSql} AS created, 'stale' = ANY(j.quality_flags) AS stale, j.url,
+      j.seniority_group AS level, j.source, EXISTS (SELECT 1 FROM radar_jobs e2 WHERE e2.id = j.id AND e2.date_estimated) AS estimated
     FROM j JOIN radar_companies c ON c.id = j.company_id JOIN radar_role_family_catalog rf ON rf.id = j.role_family_id
       LEFT JOIN radar_occupations o ON o.id = j.occupation_id LEFT JOIN radar_education_levels e ON e.id = j.education_level_id
     ORDER BY j.created_at ${sort === 'oldest' ? 'ASC' : 'DESC'}, j.id`, params.values)).rows;
   const head = ['Job id', 'Title', 'Employer', 'Via agency', 'Cantons', 'Role family', 'Occupation (ESCO)', 'Open to beginners',
     'Minimum experience (years)', 'Minimum education', 'Remote', 'Workload', 'Posting language', 'Languages', 'Hard skills', 'Soft skills',
-    'Created', 'Stale', ...(withUrl ? ['Original posting'] : [])];
+    'Created', 'Stale', 'Level', 'Source', 'Created is the first-seen date', ...(withUrl ? ['Original posting'] : [])];
   return csv([head, ...rows.map(row => [
     row.id, row.title, row.company, yesNo(row.agency), row.cantons.join('; '), row.role_family, row.occupation, yesNo(row.entry),
     row.experience, row.education, row.remote, workloadLabel(row.workload_min, row.workload_max), row.posting_language,
-    row.languages.join('; '), row.hard.join('; '), row.soft.join('; '), row.created, yesNo(row.stale), ...(withUrl ? [row.url] : []),
+    row.languages.join('; '), row.hard.join('; '), row.soft.join('; '), row.created, yesNo(row.stale), row.level ?? 'unknown', sourceName(row.source), yesNo(row.estimated), ...(withUrl ? [row.url] : []),
   ])]);
 }
 
@@ -147,6 +157,7 @@ export type JobDetail = {
   company: { id: string; name: string; agency: boolean };
   viaAgency: boolean; agencyReason: string | null;
   created: string; firstSeen: string; lastSeen: string;
+  level: SeniorityGroup | null; firstSeenDate: boolean;
   /** Why the job is left out of every count, or null when it counts. */
   excluded: 'deleted' | 'duplicate' | 'not_it' | null;
   duplicateOf: string | null;
@@ -169,11 +180,11 @@ export async function jobDetail(db: Connection, id: string): Promise<JobDetail |
     via_agency: boolean; agency_reason: string | null; created: string; first_seen: string; last_seen: string; deleted: boolean;
     duplicate_of: string | null; is_it: boolean; role_family_id: string; occupation_id: string | null; is_entry_level: boolean | null;
     experience_min_years: number | null; education_level_id: string | null; remote: string | null; posting_language: string | null;
-    workload_min: number | null; workload_max: number | null; quality_flags: string[]; text_clean: string | null;
+    workload_min: number | null; workload_max: number | null; quality_flags: string[]; text_clean: string | null; seniority_group: SeniorityGroup | null; date_estimated: boolean;
   }>(`SELECT j.id, j.source, j.title, j.url, j.company_id, c.name AS company, c.is_agency AS company_agency, j.via_agency, j.agency_reason,
       ${createdSql} AS created, j.first_seen::text AS first_seen, j.last_seen::text AS last_seen, j.deleted, j.duplicate_of, j.is_it,
       j.role_family_id, j.occupation_id, j.is_entry_level, j.experience_min_years, j.education_level_id, j.remote, j.posting_language,
-      j.workload_min, j.workload_max, j.quality_flags, j.text_clean
+      j.workload_min, j.workload_max, j.quality_flags, j.text_clean, j.seniority_group, j.date_estimated
     FROM radar_jobs j JOIN radar_companies c ON c.id = j.company_id WHERE j.id = $1`, [id])).rows[0];
   if (!job) return null;
 
@@ -240,6 +251,7 @@ export async function jobDetail(db: Connection, id: string): Promise<JobDetail |
     company: { id: job.company_id, name: job.company, agency: job.company_agency },
     viaAgency: job.via_agency, agencyReason: job.agency_reason,
     created: job.created, firstSeen: job.first_seen, lastSeen: job.last_seen,
+    level: job.seniority_group, firstSeenDate: job.date_estimated,
     excluded: job.deleted ? 'deleted' : job.duplicate_of ? 'duplicate' : !job.is_it ? 'not_it' : null,
     duplicateOf: job.duplicate_of,
     cantons, roleFamilyId: job.role_family_id, occupationId: job.occupation_id,
