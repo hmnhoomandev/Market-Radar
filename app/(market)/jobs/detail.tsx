@@ -34,15 +34,15 @@ const agencyReasons: Record<string, { origin: Origin; title: string }> = {
   phrase: { origin: 'rule', title: 'The posting text says it is posted on behalf of a client.' },
 };
 const excludedNotes = {
-  not_it: 'Not counted in the figures: this posting is not an IT job.',
-  duplicate: 'Not counted in the figures: it repeats another posting.',
-  deleted: 'Not counted in the figures: removed at the source.',
+  not_it: 'Not counted: not an IT job.',
+  duplicate: 'Not counted: repeats another posting.',
+  deleted: 'Not counted: removed at the source.',
 } as const;
 const flagNotes: Record<string, string> = {
-  stale: 'Created more than a year before the data was collected; it may no longer be open.',
-  multi_region: 'Posted for several regions at once.',
-  no_location: 'The posting names no place of work.',
-  language_unknown: 'The language of the posting could not be told.',
+  stale: 'Over a year old; may no longer be open.',
+  multi_region: 'Posted for several regions.',
+  no_location: 'No place of work named.',
+  language_unknown: 'Posting language unknown.',
 };
 
 /** What the source said, when the value used differs from it. */
@@ -78,16 +78,18 @@ function Unfolded({ quote, note }: { quote?: string | null; note?: string | null
   </span>;
 }
 
+/** One value of the grid. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return <div><dt>{label}</dt><dd>{children}</dd></div>;
+}
+
 function Field({ row }: { row: FieldRow }) {
   const note = sourceNote(row);
-  return <>
-    <dt>{fieldLabels[row.field]}</dt>
-    <dd>
-      {row.value === null ? <span className={s.unknown}>Not stated</span> : <b>{row.value}</b>}
-      <OriginLabel origin={row.origin} agree={row.status === 'agree' && (row.origin === 'source' || row.origin === 'ai')} quote={row.quote} note={note} />
-      <Unfolded quote={row.quote} note={note} />
-    </dd>
-  </>;
+  return <Fact label={fieldLabels[row.field]}>
+    <b>{row.value}</b>
+    <OriginLabel origin={row.origin} agree={row.status === 'agree' && (row.origin === 'source' || row.origin === 'ai')} quote={row.quote} note={note} />
+    <Unfolded quote={row.quote} note={note} />
+  </Fact>;
 }
 
 /** A skill or language as a chip; required ones carry a dot, and the quote shows on hover. */
@@ -111,19 +113,16 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
   const agency = job.agencyReason ? agencyReasons[job.agencyReason] : null;
   const remote = shown('remote');
   const facts: ReactNode[] = [];
-  if (job.excluded === 'not_it') facts.push(<Field key="is_it" row={shown('is_it')} />);
-  for (const field of ['role_family', 'occupation', 'entry_level', 'experience_min_years', 'education_level'] as const) facts.push(<Field key={field} row={shown(field)} />);
+  // Only what is stated: a column of "Not stated" says nothing.
+  for (const field of ['is_it', 'role_family', 'occupation', 'entry_level', 'experience_min_years', 'education_level'] as const) {
+    if ((field !== 'is_it' || job.excluded === 'not_it') && shown(field).value !== null) facts.push(<Field key={field} row={shown(field)} />);
+  }
   return <article className={s.detail} aria-label="Posting">
     {listHref && <Link className={s.back} href={listHref} scroll={false} prefetch={false}>← Back to {total === undefined ? 'the list' : `all ${total} jobs`}</Link>}
     <header className={s.detailHead}>
       <h2>{job.title}</h2>
-      <Info label="How to read this posting">
-        <p>Each value has a label that says where it comes from: the source’s own data, the AI’s reading of the posting text, staff, or a fixed rule.</p>
-        <p>Hover a label or a skill for the words in the posting behind it; “Show quotes” writes them all out. A dot marks what is required.</p>
-        {demo && <p>Demo posting: invented, like its quotes.</p>}
-      </Info>
       <div className={s.detailTools}>
-        <label className={s.quoteSwitch}><input type="checkbox" /><span aria-hidden="true" />Show quotes</label>
+        <label className={s.quoteSwitch}><input type="checkbox" /><span aria-hidden="true" />Show sources</label>
         {pageHref && <Link className="button quiet" href={pageHref} prefetch={false} title="Open as a page"><Icon name="link" size={15} />Page</Link>}
       </div>
     </header>
@@ -131,7 +130,6 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
       <Link href={url(JOBS_PATH, { company: job.company.id })} prefetch={false}>{job.company.name}</Link>
       {job.cantons.length > 0 && <> · {job.cantons.map(canton => canton.label).join(', ')}</>}
       {' '}· {job.firstSeenDate ? 'first seen' : 'posted'} {dayLabel(job.created)}
-      {job.text && <> · <a href="#posting-text">Read the text ↓</a></>}
       {staff && job.url && <> · <a href={job.url} target="_blank" rel="noopener noreferrer">Open original ↗</a></>}
     </p>
     {job.excluded && <p className={`notice ${s.excluded}`} role="note">{excludedNotes[job.excluded]}</p>}
@@ -140,25 +138,20 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
     </ul>}
     <dl className={s.facts}>
       {facts}
-      <dt>Level</dt>
-      <dd>{job.level ? <b>{levelLabels[job.level]}</b> : <span className={s.unknown}>Not stated</span>}</dd>
-      <dt>Workload · remote</dt>
-      <dd>{job.workload ?? <span className={s.unknown}>Workload not stated</span>} · {remote.value
-        ? <>{remote.value}<OriginLabel origin={remote.origin} quote={remote.quote} /></> : <span className={s.unknown}>remote not stated</span>}
-        <Unfolded quote={remote.quote} /></dd>
-      <dt>Employer</dt>
-      <dd>{job.viaAgency ? 'Recruitment agency' : 'Direct employer'}
-        {agency && <OriginLabel origin={agency.origin} title={agency.title} />}</dd>
-      <Field row={shown('posting_language')} />
+      {job.level && <Fact label="Level"><b>{levelLabels[job.level]}</b></Fact>}
+      {job.workload && <Fact label="Workload"><b>{job.workload}</b></Fact>}
+      {remote.value && <Fact label="Remote work"><b>{remote.value}</b><OriginLabel origin={remote.origin} quote={remote.quote} /><Unfolded quote={remote.quote} /></Fact>}
+      <Fact label="Employer"><b>{job.viaAgency ? 'Recruitment agency' : 'Direct employer'}</b>
+        {agency && <OriginLabel origin={agency.origin} title={agency.title} />}</Fact>
+      {shown('posting_language').value !== null && <Field row={shown('posting_language')} />}
     </dl>
+    <p className={s.how}>{demo ? 'Invented demo posting. ' : ''}Read by AI and from the source. “Show sources” tells which.</p>
 
-    <h3>Hard skills</h3>
+    <h3>Hard skills{job.implied.length > 0 && <Info label="Broader skills">Also counted as: {job.implied.map(skill => skill.label).join(', ')}.</Info>}</h3>
     {job.hardSkills.length ? <ul className={s.chips}>
       {job.hardSkills.map(skill => <Chip key={skill.id} label={skill.label} required={skill.requirement === 'required'} quote={skill.quote}
         detail={`${requirementText(skill.requirement)} · from ${skill.origins.map(origin => originLabels[origin].label).join(' + ')}`} />)}
     </ul> : <p className={s.unknown}>None named.</p>}
-    {job.implied.length > 0 && <p className={s.implied}>Also counted under {job.implied.length} broader {job.implied.length === 1 ? 'skill' : 'skills'}
-      <Info label="Broader skills">{job.implied.map(skill => skill.label).join(', ')}: implied by the skills above.</Info></p>}
 
     <h3>Soft skills</h3>
     {job.softSkills.length ? <ul className={s.chips}>
@@ -189,9 +182,7 @@ function PostingText({ job, demo }: { job: JobDetail; demo: boolean }) {
   return <section className={s.text} id="posting-text" aria-label="Posting text">
     <h3>Posting text
       <Info label="About the posting text">
-        <p>The text of the posting, with names, e-mail addresses and phone numbers removed.</p>
-        <p>Marked words are the quotes behind the values above; hover a mark to see which. The AI’s quotes are always in the text; the source’s tag phrases are marked only where they appear word for word.</p>
-        <p>{demo ? 'Demo posting: the text is invented.' : 'Real postings are shown to signed-in staff only, and the text never goes into a CSV.'}</p>
+        <p>Marked words back the values above; hover one. Names and contacts are removed.{demo ? ' The demo text is invented.' : ''}</p>
       </Info>
     </h3>
     <div className={s.textBody}>

@@ -581,8 +581,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
             ? <button type="button" onClick={stop} aria-label="Stop" title="Stop the answer"><Icon name="stop" size={16} /></button>
             : <button type="submit" disabled={!draft.trim() || mic !== 'off'} aria-label="Ask" title="Ask"><Icon name="send" size={16} /></button>}
         </div>
-        {voice && <p className={s.foot} role="status">{mic !== 'off' ? 'Listening… press the microphone when you are done.'
-          : dictated ? 'Check the text, then press Enter to send.' : 'Or press the microphone and ask by voice.'}</p>}
+        {voice && (mic !== 'off' || dictated) && <p className={s.foot} role="status">{mic !== 'off' ? 'Listening… press the microphone when you are done.'
+          : dictated ? 'Check the text, then press Enter to send.' : ''}</p>}
       </form>
     </section>
   </div>;

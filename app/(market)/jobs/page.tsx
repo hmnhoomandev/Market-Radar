@@ -80,21 +80,16 @@ function ListHead({ filter, state, total }: { filter: Filter; state: JobsState; 
   </div>;
 }
 
-const remoteLabels: Record<string, string> = { hybrid: 'Hybrid', remote: 'Remote' };
-
+/** Three lines that read at a glance: what, who and where, and the kind of job. The rest is in the posting. */
 function Card({ row }: { row: JobRow }) {
+  const places = row.cantons.length > 2 ? `${row.cantons.slice(0, 2).join(', ')} +${row.cantons.length - 2}` : row.cantons.join(', ');
   return <>
     <span className={s.title}>{row.title}</span>
-    <span className={s.date}>{row.firstSeenDate && 'first seen '}{shortDate(row.created)}</span>
-    <span className={s.meta}>{row.company}{row.cantons.length > 0 && <> · {row.cantons.join(', ')}</>}</span>
-    <span className={s.tags}>
-      <span className={s.tag}>{row.roleFamily}</span>
-      {row.level && <span className={s.tag}>{levelLabels[row.level]}</span>}
-      {row.entry && <span className={s.tag} data-kind="entry"><i aria-hidden="true" />Open to beginners</span>}
-      {row.languages.length > 0 && <span className={s.tag}>{row.languages.join(' + ')}</span>}
-      {row.remote && remoteLabels[row.remote] && <span className={s.tag}>{remoteLabels[row.remote]}</span>}
-      {row.agency && <span className={s.tag}>Agency</span>}
-      {row.stale && <span className={s.tag} data-kind="stale"><i aria-hidden="true" />Stale</span>}
+    <span className={s.date} title={row.firstSeenDate ? 'First seen by the source' : 'Posted'}>{shortDate(row.created)}</span>
+    <span className={s.meta}><b>{row.company}</b>{places && <> · {places}</>}</span>
+    <span className={s.kind}>
+      <span>{row.roleFamily}{row.level && <> · {levelLabels[row.level]}</>}{row.stale && <> · Stale</>}</span>
+      {row.entry && <span className={s.entry}>Open to beginners</span>}
     </span>
   </>;
 }
