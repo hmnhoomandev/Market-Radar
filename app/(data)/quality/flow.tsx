@@ -60,14 +60,3 @@ export function AllDone({ loaded }: { loaded: number | null }) {
   </section>;
 }
 
-export function HowItWorks() {
-  return <details className={`panel ${s.how}`}>
-    <summary>How it works</summary>
-    <ol>
-      <li><b>Get postings</b> from Headcount Labs or TechMap, or upload a file. A download uses the free plan; nothing is stored in the job tables yet.</li>
-      <li><b>Look, then load.</b> Before loading you see what is new, already known, unreadable or not IT. A job that two sources send is stored once.</li>
-      <li><b>The AI reads</b> each new text once and finds the level, the skills and the languages. It costs a little money, shown before you press.</li>
-      <li><b>Check the quality</b> on the Quality tab: compare what the AI says with the text. A correction you make counts at once.</li>
-    </ol>
-  </details>;
-}

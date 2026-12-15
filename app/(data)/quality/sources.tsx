@@ -1,9 +1,9 @@
-// The Sources tab (docs/quality-page-plan.md): one card per source with its way to get more, a card for a new source, and
-// the history of the loads, each with what happened to its records.
+// The Sources tab (docs/quality-page-plan.md): one card per source with its way to get more (limits and counts under
+// "Details"), a card for a new source, and the folded history of the loads.
 
 import Link from 'next/link';
 import s from './quality.module.css';
-import { Panel } from '../../components/panel';
+import { Fold } from './details';
 import { dayLabel, number, periodLabel } from '../../../lib/format';
 import { missingDays } from '../../../lib/pipeline/next-step';
 import { HEADCOUNT_ATTRIBUTION, HEADCOUNT_SOURCE } from '../../../lib/sources/headcountlabs/adapter';
@@ -26,32 +26,35 @@ export function SourceCards({ sources, editor, techmap, headcount }: { sources: 
   const rows = [...sources];
   for (const [source, name] of [['techmap', 'TechMap'], [HEADCOUNT_SOURCE, 'Headcount Labs']]) if (!rows.some(row => row.source === source)) rows.push(unloaded(source, name));
   const gap = missingDays(techmap.loadedThrough, techmap.today);
-  return <div className={s.cards}>
+  return <><div className={s.cards}>
     {rows.map(row => <section className={`panel ${s.source}`} key={row.source} aria-label={row.name}>
-      <h2>{row.name} <small>· {row.kind}</small></h2>
-      <p className={s.big}>{number(row.counted)} <small>jobs counted</small></p>
-      <p className={s.note}>
-        {row.from && row.to ? <>Posted {periodLabel(row.from.slice(0, 7), row.to.slice(0, 7))}<br /></> : null}
-        {row.last_load
-          ? <>Last load {when(row.last_load.finished_at)}{row.last_load.new_jobs !== null && <>: {number(row.last_load.new_jobs)} new</>}</>
-          : 'Nothing loaded yet'}
-        {row.source === 'techmap' && gap && <><br /><b className={s.gap}>Missing {dayLabel(gap.from)} to {dayLabel(gap.to)} ({number(gap.days)} {gap.days === 1 ? 'day' : 'days'})</b></>}
-        {row.source === 'techmap' && <><br />{number(techmap.left)} requests left on the free plan{techmap.resetAt && `, new ones on ${dayLabel(techmap.resetAt)}`}</>}
-        {row.source === 'techmap' && editor && techmap.waiting.length > 0 && <><br /><Link className="text-link" href={`/quality?upload=${techmap.waiting[0].id}`}>Downloaded postings wait to be loaded</Link></>}
-      </p>
-      {row.source === HEADCOUNT_SOURCE && <p className={s.note}>
-        {number(headcount.waiting)} downloaded postings wait<br />{number(headcount.recordsLeft)} free records left this month<br /><small>{HEADCOUNT_ATTRIBUTION}</small>
-      </p>}
+      <h2>{row.name}</h2>
+      <p className={s.big}>{number(row.counted)} <small>jobs</small></p>
+      <p className={s.note}>{row.last_load ? `Updated ${when(row.last_load.finished_at)}` : 'Nothing loaded yet'}</p>
+      {row.source === 'techmap' && gap && <p className={s.note}><b className={s.gap} title={`Missing ${dayLabel(gap.from)} to ${dayLabel(gap.to)}`}>{number(gap.days)} {gap.days === 1 ? 'day' : 'days'} missing</b></p>}
+      {row.source === 'techmap' && editor && techmap.waiting.length > 0 && <p className={s.note}><Link className="text-link" href={`/quality?upload=${techmap.waiting[0].id}`}>Downloaded postings wait to be loaded</Link></p>}
+      <details className={s.more}>
+        <summary>Details</summary>
+        <ul>
+          <li>{row.kind}</li>
+          {row.from && row.to && <li>Posted {periodLabel(row.from.slice(0, 7), row.to.slice(0, 7))}</li>}
+          {row.last_load && row.last_load.new_jobs !== null && <li>Last load: {number(row.last_load.new_jobs)} new</li>}
+          {row.source === 'techmap' && gap && <li>Missing {dayLabel(gap.from)} to {dayLabel(gap.to)}</li>}
+          {row.source === 'techmap' && <li>{number(techmap.left)} free requests left{techmap.resetAt && `, more on ${dayLabel(techmap.resetAt)}`}</li>}
+          {row.source === HEADCOUNT_SOURCE && <><li>{number(headcount.waiting)} downloaded, not loaded</li><li>{number(headcount.recordsLeft)} free records left</li></>}
+        </ul>
+      </details>
       {editor && (row.source === 'techmap' || row.source === HEADCOUNT_SOURCE
         ? <Link className="button quiet" href={`/quality?add=${row.source === 'techmap' ? 'techmap' : 'headcount'}`}>Get postings</Link>
         : <Link className="button quiet" href={addHref(row.source)}>Upload a new file</Link>)}
     </section>)}
     {editor && <section className={`panel ${s.source} ${s.add}`} aria-label="Add data">
       <h2>Add data</h2>
-      <p className={s.note}>From Headcount Labs, TechMap or a file of a new provider.</p>
+      <p className={s.note}>A new source or file.</p>
       <Link className="button quiet" href="/quality?add=source">Add data</Link>
     </section>}
-  </div>;
+  </div>
+  <p className={s.credit}>{HEADCOUNT_ATTRIBUTION}</p></>;
 }
 
 /** One line that says what became of a load's records. */
@@ -69,7 +72,7 @@ function outcome(load: LoadRow) {
 }
 
 export function LoadHistory({ loads }: { loads: LoadRow[] }) {
-  return <Panel title="Load history" info="The latest loads, newest first. Open one for its file and its notes.">
+  return <Fold title="Load history" note={`${number(loads.length)} latest`}>
     {loads.length === 0 ? <p className="empty">Nothing has been loaded yet.</p> : loads.map(load => <details className={s.load} key={load.id}>
       <summary>{when(load.started_at)} · {load.name}<span>{outcome(load)}</span></summary>
       <div>
@@ -79,5 +82,5 @@ export function LoadHistory({ loads }: { loads: LoadRow[] }) {
         {load.warnings.length > 0 && <><p>Notes:</p><ul>{load.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></>}
       </div>
     </details>)}
-  </Panel>;
+  </Fold>;
 }

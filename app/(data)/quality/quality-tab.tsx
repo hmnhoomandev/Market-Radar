@@ -9,12 +9,12 @@ import { Panel } from '../../components/panel';
 import { dayLabel, number, shortMonth } from '../../../lib/format';
 import type { Connection } from '../../../lib/data/db';
 import { jobPath } from '../../../lib/metrics/jobs';
-import { evaluateSpotChecks, type Evaluation } from '../../../lib/pipeline/evaluate';
+import { evaluateSpotChecks } from '../../../lib/pipeline/evaluate';
 import { attentionKinds, attentionList, uncheckedSource, type AttentionKind, type QualitySummary } from '../../../lib/pipeline/quality';
 import { recentRuns } from '../../../lib/pipeline/runs';
 import { enrichmentStatus, jobSummary, openIssues, tagCoverage } from '../../../lib/pipeline/status';
 import { taxonomyStatus } from '../../../lib/taxonomy/status';
-import { Fold, pooled, Technical } from './details';
+import { Fold, Technical } from './details';
 import { startCheck } from './check-actions';
 import { fieldLabels } from './check';
 import { SubmitButton } from './submit';
@@ -41,7 +41,7 @@ function Used({ summary }: { summary: QualitySummary }) {
     { label: 'Left out: marked employer', jobs: out.marked, tone: 'marked' },
   ].filter(part => part.tone === 'used' || part.jobs > 0);
   return <Panel title="How many jobs the market pages use"
-    info="The market pages count IT postings that are not a repeat of another one were not removed by their source and do not come from a marked employer (a reseller, a suspicious one). A job left out stays stored."
+    info="IT postings, without repeats, removed ones and marked employers. Nothing is deleted."
     tools={summary.as_of && <span className={s.panelNote}>Data as of {dayLabel(summary.as_of)}</span>}>
     <p className={s.big}>{number(summary.used)} <small>of {number(summary.stored)} stored</small></p>
     <div className={s.stack} aria-hidden="true">{parts.map(part => <i key={part.label} data-tone={part.tone} style={{ flexGrow: part.jobs }} />)}</div>
@@ -57,10 +57,10 @@ function Question({ title, value, share, children }: { title: string; value: str
   </Panel>;
 }
 
-type QuestionData = { summary: QualitySummary; score: Score; first: Evaluation; gap: ReturnType<typeof missingDays> };
+type QuestionData = { summary: QualitySummary; score: Score; gap: ReturnType<typeof missingDays> };
 
 /** Is the AI right, is the information complete, is it fresh. */
-function Questions({ summary, score, first, gap }: QuestionData) {
+function Questions({ summary, score, gap }: QuestionData) {
   const complete = summary.completeness;
   const parts = complete ? [['Text', complete.text], ['Level', complete.level], ['Place', complete.place], ['Workload', complete.workload]] as const : [];
   const lowest = parts.length ? Math.min(...parts.map(([, value]) => value)) : null;
@@ -68,19 +68,16 @@ function Questions({ summary, score, first, gap }: QuestionData) {
   const most = Math.max(1, ...summary.months.map(month => month.jobs));
   const right = score.values ? score.right / score.values : null;
   const sure = score.postings >= PERCENT_FROM;
-  const hard = pooled(first, 'ai');
   return <div className={s.trio}>
     <Question title="Is the AI right?" value={right === null ? '—' : sure ? percent(right) : `${score.right} of ${score.values}`} share={right}>
-      {right === null ? <>Not checked at random yet. </> : <>{sure ? 'of values right' : 'values right'} on {number(score.postings)} {score.postings === 1 ? 'posting' : 'postings'} chosen at random.
-        {score.weakest && <> Weakest: {fieldLabels[score.weakest.field].toLowerCase()} ({score.weakest.right} of {score.weakest.values}).</>} </>}
-      {hard.judged > 0 && <>The first check, on {number(first.reviewed_jobs)} postings picked to be hard: {percent(hard.right / hard.judged)}.</>}
+      {right === null ? 'Not checked yet.' : <>{sure ? 'of values right' : 'values right'} on {number(score.postings)} random {score.postings === 1 ? 'posting' : 'postings'}.
+        {score.weakest && <> Weakest: {fieldLabels[score.weakest.field].toLowerCase()}.</>}</>}
     </Question>
     <Question title="Is the information complete?" value={lowest === null ? '—' : lowest > 0.9 ? 'Yes' : lowest > 0.5 ? 'Mostly' : 'Partly'} share={null}>
       {complete ? <ul className={s.fill}>{parts.map(([label, value]) => <li key={label} data-weak={value === lowest && value < 1 ? true : undefined}><span>{label}</span><b>{percent(value)}</b></li>)}</ul> : 'No jobs yet.'}
     </Question>
     <Question title="How fresh is it?" value={gap ? 'Gap' : fresh === null ? '—' : percent(fresh)} share={null}>
-      {gap ? <>TechMap is missing {dayLabel(gap.from)} to {dayLabel(gap.to)}. </> : <>of the used jobs were posted in {summary.year}. </>}
-      Used jobs by month of {summary.year}:
+      {gap ? <>TechMap: {dayLabel(gap.from)} to {dayLabel(gap.to)} missing.</> : <>posted in {summary.year}</>}
       <ol className={s.months}>{summary.months.map(month => <li key={month.month} title={`${shortMonth(month.month)} ${summary.year}: ${number(month.jobs)}`}>
         <i style={{ height: `${(100 * month.jobs) / most}%` }} /><span>{shortMonth(month.month).charAt(0)}</span></li>)}</ol>
     </Question>
@@ -88,16 +85,16 @@ function Questions({ summary, score, first, gap }: QuestionData) {
 }
 
 const modes = [
-  ['random', 'Random', 'A fair test: you answer first, then see what the AI said. Only these checks count for the score.'],
-  ['doubtful', 'Doubtful', 'Postings where the AI and the source disagree, or a check failed. For finding errors.'],
-  ['search', 'I search', 'Pick a posting by its title or employer.'],
+  ['random', 'Random', 'A fair test. Only these count for the score.'],
+  ['doubtful', 'Doubtful', 'Where errors are likely.'],
+  ['search', 'I search', 'By title or employer.'],
 ] as const;
 
 /** Choose which postings to open. */
-async function Look({ db, sources, words, mode }: { db: Connection; sources: { source: string; name: string }[]; words: { q: string; source: string } | null; mode: string }) {
+async function Look({ db, sources, words, mode, open }: { db: Connection; sources: { source: string; name: string }[]; words: { q: string; source: string } | null; mode: string; open: boolean }) {
   const found = words ? await searchPostings(db, words.q, words.source || null) : [];
   const [choice, , explained] = modes.find(item => item[0] === mode) ?? modes[0];
-  return <Panel title="Look for yourself" id="look">
+  return <Fold title="Look for yourself" note="open any posting and compare" open={open}>
     <nav className={s.chipNav} aria-label="Which postings">
       {modes.map(([key, label]) => <Link key={key} href={`/quality?tab=quality&mode=${key}#look`} scroll={false} aria-current={key === choice ? 'true' : undefined}>{label}</Link>)}
     </nav>
@@ -115,7 +112,7 @@ async function Look({ db, sources, words, mode }: { db: Connection; sources: { s
       {found.map(row => <li key={row.id}><Link className="text-link" href={`/quality?${new URLSearchParams({ tab: 'quality', check: 'search', ids: row.id })}`}>{row.title}</Link>
         <small>{row.company}{row.checked && ' · checked before'}</small></li>)}
     </ul>)}
-  </Panel>;
+  </Fold>;
 }
 
 /** The one thing to check now. */
@@ -125,9 +122,9 @@ function NextCheck({ score, unchecked }: { score: Score; unchecked: { source: st
     <div>
       <p className={s.kicker}>Your next step</p>
       <h2>{unchecked ? `Check the ${unchecked.name} postings with your own eyes` : fair ? 'Check a few more postings' : 'Look at the doubtful ones'}</h2>
-      <p>{unchecked ? `Nobody has checked what the AI says about them. ${CHECK_SIZE} postings take about 5 minutes.`
-        : fair ? `${number(score.postings)} of ${PERCENT_FROM} postings are checked at random. From ${PERCENT_FROM} on, the score is shown as a percentage.`
-          : 'The score has enough postings. These are the ones where an error is most likely.'}</p>
+      <p>{unchecked ? 'About 5 minutes.'
+        : fair ? `${number(score.postings)} of ${PERCENT_FROM} checked. Then the score becomes a percentage.`
+          : 'Where an error is most likely.'}</p>
     </div>
     <form action={startCheck}>
       <input type="hidden" name="mode" value={unchecked || fair ? 'random' : 'doubtful'} />
@@ -182,17 +179,17 @@ export async function QualityTab({ db, summary, list, editor, synced, query }: {
   const q = one(query, 'q')?.trim();
   return <>
     {editor && <NextCheck score={score} unchecked={sources.find(row => row.source === unchecked) ?? null} />}
-    <Questions summary={summary} score={score} first={data.evaluation} gap={gap} />
-    {editor && <Look db={db} sources={sources} mode={q ? 'search' : one(query, 'mode') ?? 'random'} words={q ? { q, source: one(query, 'source') ?? '' } : null} />}
+    <Questions summary={summary} score={score} gap={gap} />
+    {editor && <Look key={`look:${one(query, 'mode') ?? ''}${q ?? ''}`} open={Boolean(q || one(query, 'mode'))} db={db} sources={sources} mode={q ? 'search' : one(query, 'mode') ?? 'random'} words={q ? { q, source: one(query, 'source') ?? '' } : null} />}
     <Used summary={summary} />
     <Attention summary={summary} />
     <section id="details">
       <h2 className={s.sections}>Details</h2>
       {/* The key opens the list anew when a "Show" link picks one, also after it was closed by hand. */}
-      <Fold key={`list:${list}`} title="Contradicting values, tags, failed AI checks" note="the lists behind “Needs your attention”" open={list !== null}>
+      <Fold key={`list:${list}`} title="Problem lists" note="behind “Needs your attention”" open={list !== null}>
         <Lists db={db} list={list ?? 'contradictions'} />
       </Fold>
-      <Fold title="How the numbers are calculated" note="AI accuracy, tag mapping, catalogues, technical runs" open={synced}>
+      <Fold title="How the numbers are calculated" note="technical details" open={synced}>
         <Technical data={data} editor={editor} open={synced} />
       </Fold>
     </section>

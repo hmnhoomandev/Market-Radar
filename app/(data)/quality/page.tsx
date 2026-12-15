@@ -19,7 +19,7 @@ import { QualityTab } from './quality-tab';
 import { CheckPosting, CheckResult } from './check';
 import { LoadHistory, SourceCards } from './sources';
 import { AddData, ReviewUpload } from './upload';
-import { AllDone, ChooseSource, FlowSteps, HowItWorks, NextStepCard } from './flow';
+import { AllDone, ChooseSource, FlowSteps, NextStepCard } from './flow';
 import { nextStep } from '../../../lib/pipeline/next-step';
 import { aiState } from '../../../lib/pipeline/ai-run';
 import { configuredModel } from '../../../lib/ai/openrouter';
@@ -44,7 +44,7 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
   if (kind === 'demo') {
     const [jobs, gaps] = dataset ? await Promise.all([jobSummary(dataset), postingGaps(dataset)]) : [null, null];
     return <>
-      <PageHead title="Data Sources and Quality" data info="Coverage and missing values in the synthetic postings shown in this demo." />
+      <PageHead title="Data Sources and Quality" data info="What is missing in the demo postings." />
       <Panel title="Demo dataset checks">
         {jobs && gaps ? <div className="metrics">
           <div className="metric"><span>Postings loaded</span><strong>{number(jobs.jobs)}</strong></div>
@@ -75,7 +75,7 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
   const task = editor && taskId && db ? await readTask(db, taskId) : null;
   const step = !editor || tab === 'quality' ? null : task ? 'task' : upload ? 'check' : one(query, 'add') || (done === 'loaded' ? 'ai' : null);
 
-  return <><PageHead title="Data Sources and Quality" info="Where the job postings come from, how to add new ones, and how far to trust them. This page is about the data, not the market.">
+  return <><PageHead title="Data Sources and Quality" info="Where the postings come from and how far to trust them.">
     {step && <Link className={s.plain} href="/quality">Close and go back</Link>}
     {(checking || result) && <Link className={s.plain} href="/quality?tab=quality">Close and go back</Link>}</PageHead>
     {error && <p className="notice" role="alert">{error}</p>}
@@ -175,7 +175,6 @@ async function Home({ db, editor }: { db: Db; editor: boolean }) {
       left: await requestsLeft(db, TECHMAP_SOURCE, TECHMAP_MONTHLY_REQUESTS), resetAt: await quotaResetAt(db, TECHMAP_SOURCE),
       loadedThrough, today: zurichDate(new Date()), waiting,
     }} headcount={{ waiting: inbox.waiting, recordsLeft: (await headcountUsage(db)).recordsLeft }} />
-    <HowItWorks />
     <LoadHistory loads={overview.loads} />
   </>;
 }
