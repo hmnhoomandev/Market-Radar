@@ -1,15 +1,43 @@
 # Market Radar for Powercoders
 
-Market Radar shows the Swiss IT job market: where the jobs are, which roles and skills employers ask for, which languages they need and how open they are to beginners. Signed-in Powercoders staff see real data, an x28 sample of Swiss job postings that we clean, map to ESCO and check with AI. Guests see the same charts for the public Headcount Labs postings only (ODbL 1.0), without job lists.
+[![Market Radar product film, 45 seconds. Download MP4](docs/media/film.jpg)](https://github.com/hmnhoomandev/Market-Radar/releases/download/film-2026/Market-Radar-Film.mp4)
 
-This branch (`feature/ai-radar`) gives AI Radar its own page with three modes and a voice; what it changes is in `docs/ai-radar-for-human.md`. The rebuild around one data model before it (`feature/restructure`, merged into `main`) is described in `docs/changes-from-main.md`.
+**[Open the dashboard](https://marketradar-dun.vercel.app/) · [Download the film](https://github.com/hmnhoomandev/Market-Radar/releases/download/film-2026/Market-Radar-Film.mp4) · [Film release](https://github.com/hmnhoomandev/Market-Radar/releases/tag/film-2026) · [Local setup](#local-startup)**
+
+Which Swiss cantons have IT openings for beginners? Which languages do employers request? Market Radar helps Powercoders coaches explore these questions with job seekers, prepare a briefing and check official migration and integration updates.
+
+## Try a coaching session
+
+1. **[Overview](https://marketradar-dun.vercel.app/)** — Select a canton on the map. Check the number of postings behind the percentages before drawing conclusions.
+2. **[Builder](https://marketradar-dun.vercel.app/builder)** — Compare roles and languages. Save a view to revisit the same question.
+3. **[Market Pulse](https://marketradar-dun.vercel.app/brief)** — Choose a reporting period and copy the summary or print a monthly coaching sheet.
+4. **[People & policy](https://marketradar-dun.vercel.app/policy)** — Follow a headline to the publishing authority and check the original date and wording.
+
+[![Overview with the distribution of job postings by canton](docs/media/overview.jpg)](https://marketradar-dun.vercel.app/)
+
+| Market Pulse · reporting | People & policy · official sources |
+| --- | --- |
+| [![Market Pulse reporting window and coaching tools](docs/media/brief.jpg)](docs/media/brief.jpg) | [![Policy Watch headlines and source coverage](docs/media/policy.jpg)](docs/media/policy.jpg) |
+
+## What the figures mean
+
+- **Public view** — A dated, redacted sample from [Headcount Labs](https://headcountlabs.com/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Coverage varies by date. A zero can mean that the sample has no records for that period.
+- **Staff view** — Shared PostgreSQL data includes x28 and Headcount Labs. Staff can inspect individual postings. Editors manage imports, reviews and reporting settings.
+- **Policy coverage** — Some authorities provide a directory link only. Population statistics and job counts measure different things. Check the [metric definitions](docs/metrics.md) and [collection rules](docs/policy-market-pulse.md).
+
+## How it works
+
+- **Interface and server** — TypeScript, Next.js 16 App Router, React 19 and CSS Modules. URL filters connect charts and saved views.
+- **Storage** — PostgreSQL on Neon for shared staff data and PGlite for local development. Vercel hosts the web application.
+- **Processing** — TypeScript import scripts clean and classify postings with ESCO references. Python collects dated policy links via GitHub Actions.
+- **Optional services** — OpenRouter for AI analysis, ElevenLabs for speech and Resend for email. The public dashboard works without these keys.
 
 ## Pages
 
 | Page | Who | What it shows |
 | --- | --- | --- |
 | `/` Overview | everyone | Key figures with their change, insight cards for the team, a canton map and panels that filter each other; the filter lives in the URL |
-| `/builder` | everyone | Your own question: one or two dimensions as bars, stacked bars, heat map, profile, map, trend or table; every group opens its jobs |
+| `/builder` | everyone | Your own question: one or two dimensions as bars, stacked bars, heat map, profile, map, trend or table; staff can open the jobs in each group |
 | `/jobs` | staff | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from and the text with its quotes marked |
 | `/brief` | everyone | Market Pulse: recent demand and policy headlines, plus the printable monthly coaching sheet |
 | `/reports` | everyone | Saved Overview and Builder views. Demo reports stay in the visitor’s browser. Staff reports are shared with the team. |
@@ -17,10 +45,24 @@ This branch (`feature/ai-radar`) gives AI Radar its own page with three modes an
 | `/quality` | everyone | Data Sources and Quality: the sources, adding files (JSON, CSV, TXT, XLSX) TechMap or Headcount Labs postings, the AI step, and how far to trust the result; guests see public checks only |
 | `/review` | editors | Opens the Quality tab, where people check postings by eye to measure the AI and x28 |
 | `/radar` | everyone | AI Radar: questions in any language, typed or dictated (the text appears while you speak), answered from the same data and read aloud. The chat is on the right, what it talks about on the left. Three modes: **Tour** shows the site's own pages and lights what the answer names; **Grains** tells the answer with one grain per job, as bars or on the map of the cantons; **Chat** answers in text with the charts beside it. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
+| `/settings/monitor` | editors | Reporting schedules, recipients, test email and policy rules |
 | `/settings` | everyone | Account, the data you see and the menu |
 | `/signin` | staff environments | Staff sign-in when configured |
 
 ## Local startup
+
+For a read-only public sample, use Node.js 22 or newer and npm in a fresh checkout on macOS or Linux.
+
+```sh
+git clone https://github.com/hmnhoomandev/Market-Radar.git
+cd Market-Radar
+npm ci
+RADAR_DEMO_ONLY=1 RADAR_PUBLIC_SNAPSHOT=1 npm run dev -- -H 127.0.0.1
+```
+
+Open [127.0.0.1:3000](http://127.0.0.1:3000/). Stop with Ctrl+C before changing modes.
+
+### Local editor
 
 Use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env.local` and set:
 
@@ -32,7 +74,7 @@ Use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env.local` and s
 
 Then run `npm run dev` and open http://localhost:3000.
 
-Guests read a second database, `.market-radar/postgres-demo` (or `DEMO_DATABASE_URL`), which holds a copy of the Headcount Labs jobs without their texts, titles and links (`docs/architecture.md`). While there are none, it holds demo data that fills itself on the first guest visit; `npm run demo [-- --as-of YYYY-MM-DD] [--jobs N] [--seed N]` rebuilds it. Those postings are generated from hand-written distributions in `lib/sources/demo/profiles.ts` with fictional employers.
+Set `RADAR_PUBLIC_SNAPSHOT=1` to show the bundled public sample to guests. Without that flag, guests read a second database, `.market-radar/postgres-demo` (or `DEMO_DATABASE_URL`), which holds a copy of the Headcount Labs jobs without their texts, titles and links (`docs/architecture.md`). While there are none, it holds demo data that fills itself on the first guest visit; `npm run demo [-- --as-of YYYY-MM-DD] [--jobs N] [--seed N]` rebuilds it. Those postings are generated from hand-written distributions in `lib/sources/demo/profiles.ts` with fictional employers.
 
 The embedded database serves one process at a time, so stop `npm run dev` before you run a command below.
 
