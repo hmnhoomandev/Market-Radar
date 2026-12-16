@@ -107,6 +107,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const [menu, setMenu] = useState(false);
   const [useHere, setUseHere] = useState(true);
   const [playing, setPlaying] = useState<number | null>(null);
+  /** The answer being spoken is held: voice, highlighted word and stage wait where they are. */
+  const [paused, setPaused] = useState(false);
   const [spoken, setSpoken] = useState<{ id: number; word: number } | null>(null);
   /** Live dictation: the microphone is being opened, is heard, or the last words are on their way. */
   const [mic, setMic] = useState<'off' | 'starting' | 'listening' | 'finishing'>('off');
@@ -127,6 +129,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const speeches = useRef(new Map<number, Speech>());
   const audio = useRef<{ context: AudioContext | null; source: AudioBufferSourceNode | null; frame: number }>({ context: null, source: null, frame: 0 });
   const session = useRef<{ stop: () => void; cancel: () => void } | null>(null);
+  /** Holds or continues the clock of what is playing. */
+  const hold = useRef<((on: boolean) => void) | null>(null);
   const wave = useRef<HTMLSpanElement>(null);
   const sampler = useRef<HTMLAudioElement | null>(null);
   const speak = voice && settings.speak;
@@ -215,6 +219,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
       try { sound.source.stop(); } catch { /* already stopped */ }
       sound.source = null;
     }
+    hold.current = null;
+    setPaused(false);
     setPlaying(null);
     setSpoken(null);
     // Nothing stays lit once the speaking is over (docs/radar-refine-plan.md F6); the page stays.
@@ -246,10 +252,17 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
       source.onended = () => { if (audio.current.source === source) stopVoice(); };
       source.start(start);
       audio.current.source = source;
+      // A suspended context stops the sound and its time together.
       clock = () => context.currentTime - start;
+      hold.current = on => { void (on ? context.suspend() : context.resume()).catch(() => {}); };
     } else {
-      const start = performance.now();
-      clock = () => (performance.now() - start) / 1000;
+      let start = performance.now();
+      let held: number | null = null;
+      clock = () => ((held ?? performance.now()) - start) / 1000;
+      hold.current = on => {
+        if (on) held ??= performance.now();
+        else if (held !== null) { start += performance.now() - held; held = null; }
+      };
       ends = (speech.words.at(-1)?.[1] ?? 0) + 0.8;
     }
     setPlaying(id);
@@ -271,6 +284,10 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
       audio.current.frame = requestAnimationFrame(tick);
     };
     audio.current.frame = requestAnimationFrame(tick);
+  }
+  function togglePause() {
+    hold.current?.(!paused);
+    setPaused(!paused);
   }
   /** The Tour without a voice: the stage follows the answer at a reading pace. */
   function playSilently(message: Pick<Message, 'id' | 'text' | 'frames'>) {
@@ -518,8 +535,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
             <span className={s.menuNote}>Kept in this browser{voice && '. Spoken questions go to ElevenLabs, which keeps them by its own rules.'}</span>
           </div>}
         </div>
-        <button type="button" className="icon-button" onClick={restart} title="New conversation" aria-label="New conversation" disabled={!messages.length}>
-          <Icon name="plus" size={16} /></button>
+        <button type="button" className={s.listen} onClick={restart} title="Clear this conversation and start again" disabled={!messages.length}>
+          <Icon name="plus" size={14} />New chat</button>
       </div>
 
       <div className={s.messages} aria-live="polite" ref={box}>
@@ -552,7 +569,9 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
         <div className={s.context}>
           {here && useHere && <span className={s.here}>Here: {here.label}
             <button type="button" onClick={() => setUseHere(false)} aria-label="Ask without the filter of that page" title="Ask without this filter"><Icon name="close" size={12} /></button></span>}
-          {!busy && mic === 'off' && <button type="button" className={s.tell} onClick={tell}
+          {playing !== null && <button type="button" className={s.pause} onClick={togglePause}>
+            <Icon name={paused ? 'play' : 'pause'} size={14} />{paused ? 'Resume' : 'Pause'}</button>}
+          {!busy && playing === null && mic === 'off' && <button type="button" className={s.tell} onClick={tell}
             title={selection ? 'A short story about the jobs of this selection' : 'A short story about all IT jobs'}>
             <Icon name="radar" size={13} />{selection ? 'Tell me about this selection' : 'Tell me about the market'}</button>}
         </div>
