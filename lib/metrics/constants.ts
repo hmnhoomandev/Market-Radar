@@ -15,7 +15,7 @@ export const TREND_MIN_ITEM_JOBS = 10;
 export const TREND_MIN_Z = 1.96;
 /** M9: rising and falling items shown per type. */
 export const TREND_ROWS = 5;
-export const TREND_MONTHS = [3, 6] as const;
+export const TREND_MONTHS = [1, 3, 6, 12] as const;
 
 /** How the panel footers name a source (radar_pipeline_runs.source of the latest ingest). */
 export const SOURCE_LABELS: Readonly<Record<string, string>> = { x28: 'x28 test sample', demo: 'demo data' };

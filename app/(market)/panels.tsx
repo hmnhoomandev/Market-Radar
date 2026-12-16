@@ -4,7 +4,7 @@ import { CantonMap } from './canton-map';
 import { Bars } from '../components/bars';
 import { Panel, Segmented } from '../components/panel';
 import { jobsLabel, monthLabel, number, percent, periodLabel, shortMonth } from '../../lib/format';
-import { MIN_BASE_SHARE } from '../../lib/metrics/constants';
+import { MIN_BASE_SHARE, TREND_MONTHS } from '../../lib/metrics/constants';
 import { addMonths, OTHER_PROFESSIONAL, type MetricResult, type TrendRow } from '../../lib/metrics';
 import { SQL, type overviewMetrics } from '../../lib/metrics/insights';
 import type { Filter } from '../../lib/metrics/filter';
@@ -207,12 +207,21 @@ export function DemandPanel({ result, filter }: { result: Metrics['demand']; fil
 
 // M9 -------------------------------------------------------------------------------------------------
 
+/** Each row as "was → now" on one scale: a hollow dot before, a filled one now, green up and red down. */
 function TrendList({ title, rows, href }: { title: string; rows: TrendRow[]; href: (id: string) => string }) {
-  return <div><h3>{title}</h3>
+  const max = Math.max(0.05, ...rows.flatMap(row => [row.p0, row.p1])) * 1.06;
+  const at = (share: number) => `${(share / max) * 100}%`;
+  return <div className={s.trendGroup}><h3>{title}</h3>
     {rows.length ? <ul className={s.trendList}>{rows.map(row => <li key={row.id} data-radar-row={row.label}>
-      <Link href={href(row.id)} {...linkProps} title={`${row.label}: ${Math.round(row.p0 * 100)}% → ${Math.round(row.p1 * 100)}% of jobs (z = ${row.z.toFixed(1)})`}>
-        <span className={s.arrow} data-up={String(row.change > 0)} aria-hidden="true">{row.change > 0 ? '▲' : '▼'}</span>
-        <span className={s.trendLabel}>{row.label}</span><b>{row.change > 0 ? '+' : '−'}{Math.abs(row.change * 100).toFixed(1)} pp</b>
+      <Link href={href(row.id)} {...linkProps} data-up={String(row.change > 0)}
+        title={`${row.label}: ${Math.round(row.p0 * 100)}% → ${Math.round(row.p1 * 100)}% of jobs`}>
+        <span className={s.trendLabel}>{row.label}</span>
+        <span className={s.dumbbell} aria-hidden="true">
+          <i style={{ left: at(Math.min(row.p0, row.p1)), width: at(Math.abs(row.p1 - row.p0)) }} />
+          <i data-was style={{ left: at(row.p0) }} /><i data-now style={{ left: at(row.p1) }} />
+        </span>
+        <span className={s.trendShares}>{Math.round(row.p0 * 100)}% → <b>{Math.round(row.p1 * 100)}%</b></span>
+        <b className={s.trendChange}>{row.change > 0 ? '▲ +' : '▼ −'}{Math.abs(row.change * 100).toFixed(1)}</b>
       </Link></li>)}</ul> : <p className="empty">No clear change</p>}
   </div>;
 }
@@ -223,16 +232,15 @@ export function TrendsPanel({ result, filter }: { result: Metrics['trends']; fil
   return <Panel id="trends" title="What is rising or falling?" radar="trends" source={source(result)}
     info={[`Change in share of jobs: ${periodLabel(periods.p0.from, periods.p0.to)} → ${periodLabel(periods.p1.from, periods.p1.to)}. Only clear changes are listed.`,
       ...result.notes.filter(note => note !== message)]}
-    tools={<Segmented label="Period length" options={[3, 6].map(months => ({
-      label: `${months} months`, current: filter.trendMonths === months,
-      href: explorerHref(filter, next => { next.trendMonths = months as 3 | 6; }),
+    tools={<Segmented label="Period length" options={TREND_MONTHS.map(months => ({
+      label: months === 1 ? '1 month' : `${months} months`, current: filter.trendMonths === months,
+      href: explorerHref(filter, next => { next.trendMonths = months; }),
     }))} />}>
-    {message ? <p className="empty">{message}</p> : <div className={s.trendGrid}>
-      <TrendList title="Roles rising" rows={roles.rising} href={id => toggleHref(filter, 'role', id)} />
-      <TrendList title="Roles falling" rows={roles.falling} href={id => toggleHref(filter, 'role', id)} />
-      <TrendList title="Skills rising" rows={skills.rising} href={id => skillRowHref(filter, id, null)} />
-      <TrendList title="Skills falling" rows={skills.falling} href={id => skillRowHref(filter, id, null)} />
-    </div>}
+    <p className={s.trendPeriods}><span data-was />{periodLabel(periods.p0.from, periods.p0.to)}<span data-now />{periodLabel(periods.p1.from, periods.p1.to)}<small>share of jobs</small></p>
+    {message ? <p className="empty">{message}</p> : <>
+      <TrendList title="Roles" rows={[...roles.rising, ...roles.falling]} href={id => toggleHref(filter, 'role', id)} />
+      <TrendList title="Skills" rows={[...skills.rising, ...skills.falling]} href={id => skillRowHref(filter, id, null)} />
+    </>}
   </Panel>;
 }
 

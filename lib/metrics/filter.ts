@@ -128,7 +128,7 @@ export async function readFilter(db: Connection, query: Query): Promise<Filter> 
   filter.excludeAgencies = one(query, 'agencies') === 'exclude';
   filter.excludeStale = one(query, 'stale') === 'exclude';
   filter.employersWithAgencies = one(query, 'employers') === 'all';
-  filter.trendMonths = one(query, 'trend') === '6' ? 6 : 3;
+  filter.trendMonths = TREND_MONTHS.find(months => String(months) === one(query, 'trend')) ?? 3;
   filter.skillView = one(query, 'skills') === 'soft' ? 'soft' : 'hard';
   filter.barrierView = one(query, 'barrier') === 'education' ? 'education' : 'experience';
   filter.languageView = one(query, 'languages') === 'german' ? 'german' : 'combinations';
