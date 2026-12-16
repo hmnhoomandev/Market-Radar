@@ -92,7 +92,7 @@ function FilterBar({ filter, metrics, chips, options, jobList }: { filter: Filte
     <section className={s.filterBar} aria-label="Filters">
       <div className={s.filterRow}>
         <AddFilters action={OVERVIEW_PATH} keep={filterQuery(filter)} filter={filter} options={options} flags={flags}
-          keys={['canton', 'role', 'occ', 'company', 'skill', 'level', 'source']} />
+          keys={['canton', 'role', 'company', 'skill', 'level', 'source']} />
         <PeriodMenu on={Boolean(filter.from || filter.to)}>
         <Form className={s.period} action={OVERVIEW_PATH} scroll={false} prefetch={false}>
           <HiddenQuery query={filterQuery({ ...filter, from: null, to: null })} />

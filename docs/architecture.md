@@ -38,7 +38,7 @@ Locally both are PGlite (embedded PostgreSQL), which serves one process per dire
 
 ## One filter, three views
 
-The filter lives in the URL (`lib/metrics/filter.ts`): period, cantons, role families, occupations, skills, languages, employers, experience, education and four switches (open to beginners, for our learners, direct employers, hide stale). Every page reads it the same way, so links carry it from page to page:
+The filter lives in the URL (`lib/metrics/filter.ts`): period, cantons, role families, skills, languages, employers, experience, education and four switches (open to beginners, for our learners, direct employers, hide stale). Every page reads it the same way, so links carry it from page to page:
 
 - **Overview** (`app/(market)/page.tsx`, `lib/metrics/index.ts`, `lib/metrics/insights.ts`): four key figures with their change, three insight cards and nine panels; a click on a bar adds a filter.
 - **Builder** (`lib/metrics/builder.ts`): counts by one or two dimensions, as bars, stacked bars, heat map, profile (radar chart), map, trend or table. Each group turns back into a filter (`groupFilter`), so every bar, cell and point opens its jobs.

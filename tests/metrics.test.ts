@@ -179,15 +179,10 @@ test('the ten metrics on a fixture with known answers', async context => {
 
   // M3 ---------------------------------------------------------------------------------------------------
   const m3 = await rolesMetric(db, await filter({ role: ['rf:other-it', 'rf:software-developer'] }));
-  assert.equal(m3.data.level, 'family');
   assert.deepEqual(m3.data.rows.map(row => [row.id, row.count, row.share, row.entryShare]), [
     ['rf:software-developer', 1, 0.2, 1], ['rf:web-frontend-developer', 1, 0.2, 1], ['rf:other-it', 3, 0.6, 0],
   ], 'Other IT comes last although it is the largest');
-  const occupations = await rolesMetric(db, await filter({ role: 'rf:software-developer', occ: 'esco:occ-web' }));
-  assert.deepEqual([occupations.data.level, occupations.data.family, occupations.base], ['occupation', { id: 'rf:software-developer', label: 'Software Developer' }, 1]);
-  assert.deepEqual(occupations.data.rows.map(row => [row.id, row.label, row.count]), [['esco:occ-dev', 'software developer', 1]]);
-  assert.deepEqual((await rolesMetric(db, await filter({ role: 'rf:other-it' }))).data.rows.map(row => [row.id, row.label, row.count]),
-    [[null, 'occupation not mapped', 3]]);
+  assert.equal((await rolesMetric(db, await filter({ role: 'rf:software-developer' }))).data.rows.length, 3, 'a selected family keeps the others in view');
 
   // M4 ---------------------------------------------------------------------------------------------------
   const categories = await hardSkillsMetric(db, await filter());

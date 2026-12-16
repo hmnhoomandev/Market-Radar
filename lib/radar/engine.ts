@@ -45,7 +45,7 @@ export function systemPrompt({ kind, source, jobs, page, mode = 'chat', language
 
 Data: ${data} As of ${dayLabel(source.asOf)}.
 
-What the data covers: IT job postings online on that day. For each posting the tools can count its role family and occupation, its canton(s), its employer or the recruitment agency that posted it, the hard skills, tools, programming languages and soft skills it asks for, the spoken languages and German level it asks for, the years of experience and the education it asks for, whether it is open to beginners, and the month it was created.
+What the data covers: IT job postings online on that day. For each posting the tools can count its role family, its canton(s), its employer or the recruitment agency that posted it, the hard skills, tools, programming languages and soft skills it asks for, the spoken languages and German level it asks for, the years of experience and the education it asks for, whether it is open to beginners, and the month it was created.
 What the data does not cover: salaries, applications or applicants, who was hired, Powercoders learners and their outcomes, residence permits, employers' plans, the future, and jobs outside IT or outside Switzerland.
 
 How to answer:

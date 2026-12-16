@@ -134,31 +134,21 @@ export async function cantonsMetric(db: Connection, filter: Filter): Promise<Met
 
 /** `entryBase`: the jobs of the role that `entryShare` is a share of (without beginners-only downloads). */
 export type RoleRow = { id: string | null; label: string; count: number; share: number | null; entryShare: number | null; entryBase: number };
-export type RolesData = { level: 'family' | 'occupation'; family: { id: string; label: string } | null; rows: RoleRow[] };
+export type RolesData = { rows: RoleRow[] };
 
-/** M3. Role families; with exactly one family selected, the occupations within it. */
+/** M3. Role families. */
 export async function rolesMetric(db: Connection, filter: Filter): Promise<MetricResult<RolesData>> {
   const source = await metricSource(db);
   type Raw = { id: string | null; label: string; catch_all: boolean; count: number; entry: number; wide: number };
   const toRows = (raw: Raw[], base: number) => rankRows(raw, row => row.catch_all).map(row => ({
     id: row.id, label: row.label, count: row.count, share: share(row.count, base), entryShare: share(row.entry, row.wide), entryBase: row.wide,
   }));
-  if (filter.role.length === 1) {
-    const family = (await db.query<{ id: string; label: string }>('SELECT id, label_en AS label FROM radar_role_family_catalog WHERE id = $1', [filter.role[0]])).rows[0];
-    const base = await jobCount(db, filter, ['occ']);
-    const raw = await withJobs<Raw>(db, filter, ['occ'], () => `
-      SELECT j.occupation_id AS id, coalesce(o.label_en, 'occupation not mapped') AS label, j.occupation_id IS NULL AS catch_all,
-        count(*)::int AS count, count(*) FILTER (WHERE j.is_entry_level IS TRUE AND ${wideSql('j')})::int AS entry,
-        count(*) FILTER (WHERE ${wideSql('j')})::int AS wide
-      FROM j LEFT JOIN radar_occupations o ON o.id = j.occupation_id GROUP BY j.occupation_id, o.label_en`);
-    return result({ level: 'occupation', family, rows: toRows(raw, base) }, base, source);
-  }
-  const base = await jobCount(db, filter, ['role', 'occ']);
-  const raw = await withJobs<Raw>(db, filter, ['role', 'occ'], () => `
+  const base = await jobCount(db, filter, ['role']);
+  const raw = await withJobs<Raw>(db, filter, ['role'], () => `
     SELECT f.id, f.label_en AS label, f.catch_all, count(*)::int AS count, count(*) FILTER (WHERE j.is_entry_level IS TRUE AND ${wideSql('j')})::int AS entry,
       count(*) FILTER (WHERE ${wideSql('j')})::int AS wide
     FROM j JOIN radar_role_family_catalog f ON f.id = j.role_family_id WHERE f.is_it GROUP BY f.id, f.label_en, f.catch_all`);
-  return result({ level: 'family', family: null, rows: toRows(raw, base) }, base, source);
+  return result({ rows: toRows(raw, base) }, base, source);
 }
 
 // M4 -------------------------------------------------------------------------------------------------

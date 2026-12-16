@@ -24,7 +24,7 @@ export type ToolOutcome = { result: Record<string, unknown>; figures: FigureDraf
 
 /** Tool filter keys and the URL parameters (and Filter lists) they stand for. */
 const listParameters = {
-  canton: 'canton', role: 'role', occupation: 'occ', skill: 'skill', soft_skill: 'soft',
+  canton: 'canton', role: 'role', skill: 'skill', soft_skill: 'soft',
   language: 'lang', employer: 'company', experience: 'exp', education: 'edu', level: 'level', source: 'source',
 } as const;
 
@@ -35,7 +35,6 @@ const filterSchema = {
   properties: {
     canton: ids('Canton codes, such as ZH, BE, VD, GE.'),
     role: ids('Role family ids.'),
-    occupation: ids('Occupation ids.'),
     skill: ids('Hard skill ids: skill areas, skills, tools and programming languages.'),
     skill_match: { type: 'string', enum: ['any', 'all'], description: 'With several skills: jobs with any of them (the default) or with all of them.' },
     soft_skill: ids('Soft skill ids.'),
@@ -119,7 +118,7 @@ const grainsHref = (filter: Filter, scene: GrainScene, x?: DimensionKey | null, 
 
 // find_values ------------------------------------------------------------------------------------------------
 
-const kinds = ['canton', 'role', 'occupation', 'skill', 'soft_skill', 'language', 'employer'] as const;
+const kinds = ['canton', 'role', 'skill', 'soft_skill', 'language', 'employer'] as const;
 type Kind = typeof kinds[number];
 
 /** Each kind with its values that occur in IT jobs, their job counts, and extra words to match (other names). */
@@ -129,8 +128,6 @@ const candidatesSql: Record<Kind, string> = {
     FROM radar_cantons c`,
   role: `SELECT f.id, f.label_en AS label, NULL::text AS level, NULL::text AS parent, '' AS words,
     (SELECT count(*) FROM radar_universe u WHERE u.role_family_id = f.id)::int AS jobs FROM radar_role_family_catalog f WHERE f.is_it`,
-  occupation: `SELECT o.id, o.label_en AS label, NULL::text AS level, NULL::text AS parent, '' AS words, count(*)::int AS jobs
-    FROM radar_universe u JOIN radar_occupations o ON o.id = u.occupation_id GROUP BY o.id, o.label_en`,
   skill: `SELECT k.id, k.label_en AS label, k.level, k.parent_id AS parent,
     coalesce(k.alt_labels::text, '') || ' ' || coalesce((SELECT string_agg(a.alias, ' ') FROM radar_aliases a
       WHERE a.concept_type = 'skill' AND a.concept_id = k.id), '') AS words, c.jobs
@@ -181,7 +178,7 @@ const dimensionList = dimensionKeys.map(key => `${key} (${dimensions[key].label}
 export const radarTools: ToolDefinition[] = [
   {
     name: 'find_values',
-    description: 'Looks up the ids of cantons, role families, occupations, hard skills (skill areas, skills, tools and programming languages), soft skills, spoken languages or employers by name, with their number of IT jobs. Call it before filtering by any name, and use the ids it returns. Use a short keyword in English or a Swiss language ("python", "data", "zurich", "genf"). An empty text lists the largest.',
+    description: 'Looks up the ids of cantons, role families, hard skills (skill areas, skills, tools and programming languages), soft skills, spoken languages or employers by name, with their number of IT jobs. Call it before filtering by any name, and use the ids it returns. Use a short keyword in English or a Swiss language ("python", "data", "zurich", "genf"). An empty text lists the largest.',
     parameters: {
       type: 'object',
       properties: { kind: { type: 'string', enum: [...kinds] }, text: { type: 'string' } },

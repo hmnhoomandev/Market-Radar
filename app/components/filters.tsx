@@ -60,9 +60,9 @@ export function HiddenQuery({ query }: { query: Query }) {
     .map((item, index) => <input key={`${key}-${index}`} type="hidden" name={key} value={item} />))}</>;
 }
 
-export type AddKey = 'canton' | 'role' | 'occ' | 'company' | 'skill' | 'soft' | 'lang' | 'exp' | 'edu' | 'level' | 'source';
+export type AddKey = 'canton' | 'role' | 'company' | 'skill' | 'soft' | 'lang' | 'exp' | 'edu' | 'level' | 'source';
 const addLabels: Record<AddKey, string> = {
-  canton: 'Canton', role: 'Role family', occ: 'Occupation', company: 'Employer', skill: 'Skill or tool', soft: 'Soft skill',
+  canton: 'Canton', role: 'Role family', company: 'Employer', skill: 'Skill or tool', soft: 'Soft skill',
   lang: 'Language', exp: 'Experience', edu: 'Education', level: 'Level', source: 'Source',
 };
 
@@ -70,7 +70,7 @@ const without = (query: Query, keys: string[]) => Object.fromEntries(Object.entr
 
 /**
  * One menu per filter, with a search field and checkboxes; "Apply" writes the ticked values into the page's address.
- * Occupations follow the selected role families. With `flags` the last menu, "Only", holds the on/off filters.
+ * With `flags` the last menu, "Only", holds the on/off filters.
  */
 export function AddFilters({ action, keep, filter, options, keys, flags, className }: {
   action: string; keep: Query; filter: Filter; options: FilterOptions; keys: AddKey[]; flags?: FilterFlag[]; className?: string;
@@ -81,10 +81,8 @@ export function AddFilters({ action, keep, filter, options, keys, flags, classNa
       const option = (item: { value: string; label: string }) => ({ ...item, name: key, checked: chosen.includes(item.value) });
       const value = options[key];
       let groups: MenuGroup[];
-      if (key === 'occ' || key === 'skill') {
-        let grouped = value as FilterOptions['occ'];
-        if (key === 'occ' && filter.role.length) grouped = grouped.filter(group => filter.role.includes(group.key));
-        groups = grouped.map(group => ({ label: group.label, options: group.options.map(option) }));
+      if (key === 'skill') {
+        groups = (value as FilterOptions['skill']).map(group => ({ label: group.label, options: group.options.map(option) }));
       } else groups = [{ options: (value as FilterOptions['canton']).map(option) }];
       if (!groups.some(group => group.options.length)) return null;
       return <FilterMenu key={`${key}|${chosen.join('+')}`} label={addLabels[key]} action={action} groups={groups}>

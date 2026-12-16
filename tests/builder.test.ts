@@ -45,7 +45,7 @@ test('builder counts, drill-down filters and CSV', async context => {
   for (const x of dimensionKeys) {
     const table = await builderTable(db, filter, x, x === 'role' ? 'canton' : 'role');
     assert.equal(table.total, 300, x);
-    if (['role', 'occ', 'langset', 'company', 'exp', 'edu', 'entry', 'agency', 'month'].includes(x)) {
+    if (['role', 'langset', 'company', 'exp', 'edu', 'entry', 'agency', 'month'].includes(x)) {
       assert.equal(table.rows.reduce((sum, row) => sum + row.jobs, 0), 300, `${x} groups add up to all jobs`);
     }
     for (const row of table.rows) {

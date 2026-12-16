@@ -46,19 +46,12 @@ export function CantonPanel({ result, filter, total }: { result: Metrics['canton
 // M3 -------------------------------------------------------------------------------------------------
 
 export function RolesPanel({ result, filter, total }: { result: Metrics['roles']; filter: Filter; total: number }) {
-  const { level, family, rows } = result.data;
-  const occupations = level === 'occupation';
-  return <Panel title={occupations ? 'Which occupations?' : 'Which roles?'} radar="roles" source={source(result)}
-    info={[occupations ? 'Occupations in this role family (ESCO).' : 'Click a role to filter and see its occupations.', ...result.notes]}>
-    {occupations && family && <div className="crumbs">
-      <Link href={explorerHref(filter, next => { next.role = []; next.occ = []; })} {...linkProps}>All role families</Link><span>›</span><span>{family.label}</span>
-    </div>}
-    <Bars total={total} caption={occupations ? 'Occupations' : 'Role families'} base={result.base}
-      anySelected={occupations ? filter.occ.length > 0 : filter.role.length > 0}
-      rows={rows.map(row => ({
+  return <Panel title="Which roles?" radar="roles" source={source(result)} info={['Click a role to filter.', ...result.notes]}>
+    <Bars total={total} caption="Role families" base={result.base} anySelected={filter.role.length > 0}
+      rows={result.data.rows.map(row => ({
         key: row.id ?? 'unmapped', label: row.label, count: row.count, share: row.share,
-        href: row.id ? toggleHref(filter, occupations ? 'occ' : 'role', row.id) : undefined,
-        selected: row.id !== null && (occupations ? filter.occ : filter.role).includes(row.id),
+        href: row.id ? toggleHref(filter, 'role', row.id) : undefined,
+        selected: row.id !== null && filter.role.includes(row.id),
         other: row.id === null || row.id === 'rf:other-it',
         title: `${row.label}: ${jobs(row.count)}; open to beginners ${percent(row.entryShare, row.entryBase)}`,
       }))} />

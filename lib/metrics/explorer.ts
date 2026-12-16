@@ -132,11 +132,11 @@ export async function selectionLabel(db: Connection, filter: Filter) {
 // Choices for the "+ Canton", "+ Employer", ... selects ------------------------------------------------------
 
 export type Choice = { value: string; label: string };
-/** Choices under a heading; `key` is the heading's own id (the role family of occupations, the category of skills). */
+/** Choices under a heading; `key` is the heading's own id (the category of skills). */
 export type ChoiceGroup = { key: string; label: string; options: Choice[] };
 /** The values a filter can take, with their jobs in the whole universe; values without jobs are left out. */
 export type FilterOptions = {
-  canton: Choice[]; role: Choice[]; occ: ChoiceGroup[]; company: Choice[]; skill: ChoiceGroup[];
+  canton: Choice[]; role: Choice[]; company: Choice[]; skill: ChoiceGroup[];
   soft: Choice[]; lang: Choice[]; exp: Choice[]; edu: Choice[]; level: Choice[];
   /** Offered only when the counted jobs come from more than one source. */
   source: Choice[];
@@ -155,10 +155,6 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
     JOIN radar_job_locations l ON l.canton = c.code JOIN radar_universe u ON u.id = l.job_id GROUP BY c.code, c.label ORDER BY c.label`);
   const role = await rows(`SELECT f.id AS value, f.label_en AS label, count(*)::int AS count FROM radar_universe u
     JOIN radar_role_family_catalog f ON f.id = u.role_family_id WHERE f.is_it GROUP BY f.id, f.label_en, f.sort ORDER BY f.sort, f.label_en`);
-  const occ = await rows<Row & { family: string; family_label: string }>(`SELECT f.id AS family, f.label_en AS family_label, o.id AS value,
-      o.label_en AS label, count(*)::int AS count
-    FROM radar_universe u JOIN radar_occupations o ON o.id = u.occupation_id JOIN radar_role_family_catalog f ON f.id = u.role_family_id
-    GROUP BY f.id, f.label_en, f.sort, o.id, o.label_en ORDER BY f.sort, f.label_en, o.label_en`);
   const company = await rows(`SELECT c.id AS value, c.name AS label, count(*)::int AS count FROM radar_universe u
     JOIN radar_employers c ON c.company_id = u.company_id GROUP BY c.id, c.name ORDER BY count(*) DESC, lower(c.name), c.id`);
   const skills = await rows<Row & { level: string; parent: string | null; category: string }>(`
@@ -176,12 +172,6 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
     FROM radar_universe u GROUP BY 1`);
   const source = await rows(`SELECT u.source AS value, '' AS label, count(*)::int AS count FROM radar_universe u GROUP BY u.source ORDER BY count(*) DESC, u.source`);
   const months = await rows<{ month: string }>(`SELECT DISTINCT ${monthSql('u')} AS month FROM radar_universe u ORDER BY 1 DESC`);
-  const families = new Map<string, ChoiceGroup>();
-  for (const row of occ) {
-    const group = families.get(row.family) ?? { key: row.family, label: row.family_label, options: [] };
-    group.options.push({ value: row.value, label: counted(row.label, row.count) });
-    families.set(row.family, group);
-  }
   // Skills by category: the category itself, then each skill with its tools under it.
   const categories = skills.filter(row => row.level === 'category').sort((a, b) => a.label.localeCompare(b.label));
   const skill = categories.map(category => ({
@@ -197,7 +187,7 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
   const plain = (list: Row[]) => list.map(row => ({ value: row.value, label: counted(row.label, row.count) }));
   return {
     canton: canton.map(row => ({ value: row.value, label: `${row.label} · ${row.value} (${row.count})` })),
-    role: plain(role), occ: [...families.values()], company: plain(company), skill, soft: plain(soft), lang: plain(lang),
+    role: plain(role), company: plain(company), skill, soft: plain(soft), lang: plain(lang),
     exp: experienceBuckets.map(bucket => ({ value: bucket, label: experienceLabels[bucket] })),
     edu: educationBuckets.map(bucket => ({ value: bucket, label: educationLabels[bucket] })),
     level: levelBuckets.flatMap(bucket => level.filter(row => row.value === bucket)

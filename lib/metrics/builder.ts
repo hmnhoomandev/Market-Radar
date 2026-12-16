@@ -17,7 +17,6 @@ import { DEMAND_MONTHS } from './constants';
 
 export const dimensions = {
   role: { label: 'Role family', plural: 'role families', multi: false },
-  occ: { label: 'Occupation', plural: 'occupations', multi: false },
   canton: { label: 'Canton', plural: 'cantons', multi: true },
   category: { label: 'Skill category', plural: 'skill categories', multi: true },
   skill: { label: 'Skill', plural: 'skills', multi: true },
@@ -47,8 +46,6 @@ const skillLevel = (level: 'category' | 'skill' | 'tool') => `SELECT h.job_id, k
 const dimensionSql: Record<DimensionKey, string> = {
   role: `SELECT j.id AS job_id, f.id AS key, f.label_en AS label, f.catch_all AS other, NULL::int AS sort
     FROM j JOIN radar_role_family_catalog f ON f.id = j.role_family_id`,
-  occ: `SELECT j.id AS job_id, coalesce(j.occupation_id, 'none') AS key, coalesce(o.label_en, 'occupation not mapped') AS label,
-    j.occupation_id IS NULL AS other, NULL::int AS sort FROM j LEFT JOIN radar_occupations o ON o.id = j.occupation_id`,
   canton: `SELECT j.id AS job_id, coalesce(l.canton, 'unknown') AS key, coalesce(c.label, 'No location') AS label, l.canton IS NULL AS other,
     NULL::int AS sort FROM j LEFT JOIN radar_job_locations l ON l.job_id = j.id LEFT JOIN radar_cantons c ON c.code = l.canton`,
   category: skillLevel('category'),
@@ -204,7 +201,7 @@ export async function builderTrend(db: Connection, filter: Filter, dimension: Di
 /**
  * The filter that selects one group, for "open these jobs": the group's value narrows the filter on that
  * dimension. Groups the filter cannot express exactly return null: not for beginners, beginner status unknown,
- * agency jobs, unmapped occupations, and a value outside a list the filter already restricts in a dimension
+ * agency jobs, and a value outside a list the filter already restricts in a dimension
  * where a job can have several values (a Bern column under a Zürich filter holds jobs listed in both).
  */
 export function groupFilter(filter: Filter, dimension: DimensionKey, key: string, other?: { dimension: DimensionKey; key: string }): Filter | null {
@@ -213,7 +210,6 @@ export function groupFilter(filter: Filter, dimension: DimensionKey, key: string
   const apply = (dim: DimensionKey, value: string): boolean => {
     switch (dim) {
       case 'role': next.role = [value]; return true;
-      case 'occ': if (value === 'none') return false; next.occ = [value]; return true;
       case 'company': next.company = [value]; return true;
       case 'langset': next.langset = [value]; return true;
       case 'exp': next.exp = [value as Filter['exp'][number]]; return true;

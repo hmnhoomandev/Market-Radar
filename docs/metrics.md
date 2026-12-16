@@ -107,17 +107,14 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 - Click: a map shape or a list row toggles that canton in `canton`.
 - Test cases: a job with 52 locations, all in ZH, counts once in ZH and is not `multi_region`; a job in 18 cantons counts in each of them and is `multi_region`; a job without a location counts only in `unknown`.
 
-### M3. Top role families and occupations
+### M3. Top role families
 
 - Every job in the universe has exactly one resolved role family: one of the 15 families or "Other IT". "Non-IT" is outside the universe.
-- **Level 1** (unless exactly one family is selected): one row per family.
-  - n(f) = jobs in J with family *f*; share(f) = n(f) / |J|.
-  - entryShare(f) = entry-level jobs with family *f* / n(f), subject to the small-number rule.
-  - The panel ignores `role` and `occ` and highlights the selected families.
-- **Level 2** (exactly one family *f* selected in `role`): one row per resolved occupation within *f*, plus "occupation not mapped". The panel applies `role` but ignores `occ`. A "back" link clears `role`.
-- Labels are English (D8). Occupation rows show the ESCO English preferred label.
-- Data: `{ level: 'family' | 'occupation', rows: { id, label, count, share, entryShare }[] }`.
-- Click: a family row toggles `role`; an occupation row toggles `occ`.
+- One row per family: n(f) = jobs in J with family *f*; share(f) = n(f) / |J|.
+- entryShare(f) = entry-level jobs with family *f* / n(f), subject to the small-number rule.
+- The panel ignores `role` and highlights the selected families; a click on a row toggles `role`.
+- Occupations (ESCO) are not offered on any page: only x28 names them, and they mostly repeat the role family. An `occ` parameter in an old address still filters.
+- Data: `{ rows: { id, label, count, share, entryShare }[] }`.
 - Test cases: "Other IT" sorts last even when it is the largest; a job with JOB tags in two families counts once, in its resolved family.
 
 ### M4. Top hard skills

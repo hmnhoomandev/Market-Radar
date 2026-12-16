@@ -88,7 +88,6 @@ test('the demo database feeds the same metrics as the real one', async context =
   // The "+ Canton", "+ Employer", ... selects offer only values with jobs, and an empty pick is not an error.
   const options = await filterOptions(db);
   assert.ok(options.canton.some(option => option.value === 'ZH') && options.company.length > 10 && options.month.length >= 12);
-  assert.ok(options.occ.every(group => group.key.startsWith('rf:') && group.options.length > 0));
   assert.ok(options.skill.some(group => group.options.some(option => option.value === 'tech:python')));
   assert.deepEqual((await readFilter(db, { canton: '' })).dropped, []);
 

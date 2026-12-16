@@ -114,7 +114,7 @@ export function JobDetailView({ job, staff, demo, listHref, pageHref, total }: {
   const remote = shown('remote');
   const facts: ReactNode[] = [];
   // Only what is stated: a column of "Not stated" says nothing.
-  for (const field of ['is_it', 'role_family', 'occupation', 'entry_level', 'experience_min_years', 'education_level'] as const) {
+  for (const field of ['is_it', 'role_family', 'entry_level', 'experience_min_years', 'education_level'] as const) {
     if ((field !== 'is_it' || job.excluded === 'not_it') && shown(field).value !== null) facts.push(<Field key={field} row={shown(field)} />);
   }
   return <article className={s.detail} aria-label="Posting">

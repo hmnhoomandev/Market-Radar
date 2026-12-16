@@ -101,14 +101,14 @@ export const workloadLabel = (min: number | null, max: number | null) =>
 export async function jobsCsv(db: Connection, filter: Filter, { withUrl, sort = 'newest' }: { withUrl: boolean; sort?: JobSort }) {
   const params = new Params();
   const rows = (await db.query<{
-    id: string; title: string; company: string; agency: boolean; cantons: string[]; role_family: string; occupation: string | null;
+    id: string; title: string; company: string; agency: boolean; cantons: string[]; role_family: string;
     entry: boolean | null; experience: number | null; education: string | null; remote: string | null;
     workload_min: number | null; workload_max: number | null; posting_language: string | null; languages: string[];
     hard: string[]; soft: string[]; created: string; stale: boolean; url: string | null;
     level: string | null; source: string; estimated: boolean;
   }>(`WITH ${jobsCte(filter, params)}
     SELECT j.id, radar_title(j.title) AS title, radar_employer_name(c.name) AS company, j.via_agency AS agency, ${cantonsSql('l.canton')} AS cantons, rf.label_en AS role_family,
-      o.label_en AS occupation, j.is_entry_level AS entry, j.experience_min_years AS experience, e.label_en AS education, j.remote,
+      j.is_entry_level AS entry, j.experience_min_years AS experience, e.label_en AS education, j.remote,
       j.workload_min, j.workload_max, j.posting_language,
       ARRAY(SELECT concat_ws(' ', r.language, r.min_level, CASE WHEN r.requirement <> 'unknown' THEN r.requirement END)
         FROM radar_job_languages_resolved r WHERE r.job_id = j.id
@@ -119,13 +119,13 @@ export async function jobsCsv(db: Connection, filter: Filter, { withUrl, sort = 
       ${createdSql} AS created, 'stale' = ANY(j.quality_flags) AS stale, j.url,
       j.seniority_group AS level, j.source, EXISTS (SELECT 1 FROM radar_jobs e2 WHERE e2.id = j.id AND e2.date_estimated) AS estimated
     FROM j JOIN radar_companies c ON c.id = j.company_id JOIN radar_role_family_catalog rf ON rf.id = j.role_family_id
-      LEFT JOIN radar_occupations o ON o.id = j.occupation_id LEFT JOIN radar_education_levels e ON e.id = j.education_level_id
+      LEFT JOIN radar_education_levels e ON e.id = j.education_level_id
     ORDER BY j.created_at ${sort === 'oldest' ? 'ASC' : 'DESC'}, j.id`, params.values)).rows;
-  const head = ['Job id', 'Title', 'Employer', 'Via agency', 'Cantons', 'Role family', 'Occupation (ESCO)', 'Open to beginners',
+  const head = ['Job id', 'Title', 'Employer', 'Via agency', 'Cantons', 'Role family', 'Open to beginners',
     'Minimum experience (years)', 'Minimum education', 'Remote', 'Workload', 'Posting language', 'Languages', 'Hard skills', 'Soft skills',
     'Created', 'Stale', 'Level', 'Source', 'Created is the first-seen date', ...(withUrl ? ['Original posting'] : [])];
   return csv([head, ...rows.map(row => [
-    row.id, row.title, row.company, yesNo(row.agency), row.cantons.join('; '), row.role_family, row.occupation, yesNo(row.entry),
+    row.id, row.title, row.company, yesNo(row.agency), row.cantons.join('; '), row.role_family, yesNo(row.entry),
     row.experience, row.education, row.remote, workloadLabel(row.workload_min, row.workload_max), row.posting_language,
     row.languages.join('; '), row.hard.join('; '), row.soft.join('; '), row.created, yesNo(row.stale), row.level ?? 'unknown', sourceName(row.source), yesNo(row.estimated), ...(withUrl ? [row.url] : []),
   ])]);

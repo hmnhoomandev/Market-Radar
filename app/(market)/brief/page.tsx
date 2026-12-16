@@ -46,7 +46,7 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
       <label className={s.month}><span>Month</span>
         <MonthSelect value={data.period.from === data.period.to ? data.period.from : data.period.label} options={months} /></label>
       <noscript><nav className={s.months} aria-label="Months">{months.map(month => <a key={month.value} href={month.href}>{month.label}</a>)}</nav></noscript>
-      <AddFilters flags={filterFlags(filter, link)} action={BRIEF_PATH} keep={filterQuery(filter)} filter={filter} options={options} keys={['canton', 'role', 'occ', 'skill', 'level', 'source']} />
+      <AddFilters flags={filterFlags(filter, link)} action={BRIEF_PATH} keep={filterQuery(filter)} filter={filter} options={options} keys={['canton', 'role', 'skill', 'level', 'source']} />
       <FilterChips chips={chips} flags={filterFlags(filter, link)} clearHref={link(clearAll)} />
     </section>
     <Sheet data={data} links={<>
