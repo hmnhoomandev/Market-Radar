@@ -5,7 +5,7 @@
 import type { Connection } from '../data/db';
 import { monthLabel, periodLabel } from '../format';
 import { dimensionMembers, dimensions, isDimension, pickGroups, trendMonthList, type DimensionKey } from '../metrics/builder';
-import { hardSkillRowsSql, jobsCte, monthSql, Params, reachableSql, readFilter, type Dimension, type Filter } from '../metrics/filter';
+import { hardSkillRowsSql, jobsCte, monthSql, Params, readFilter, type Dimension, type Filter } from '../metrics/filter';
 import { metricSource, trendPeriods, trendsMetric } from '../metrics/index';
 import { insightsMetric, technologyLabel, technologySql } from '../metrics/insights';
 import { one, type Query } from '../query';
@@ -31,7 +31,7 @@ async function jobRows<T extends object>(db: Connection, filter: Filter, ignore:
   const params = new Params();
   const head = `WITH ${jobsCte(filter, params, ignore)}`;
   const extra = columns(params);
-  return (await db.query<{ id: string; title: string } & T>(`${head} SELECT j.id, j.title${extra ? `, ${extra}` : ''} FROM j ORDER BY j.id`, params.values)).rows;
+  return (await db.query<{ id: string; title: string } & T>(`${head} SELECT j.id, radar_title(j.title) AS title${extra ? `, ${extra}` : ''} FROM j ORDER BY j.id`, params.values)).rows;
 }
 
 /** Rows over the jobs `j` of the filter (minus the ignored dimensions) from a body that selects `job_id` and more. */
@@ -50,16 +50,15 @@ function finish(scene: GrainScene, places: GrainPlace[], sides: string[], labels
   return { scene, places, sides, labels: labels.list, jobs: jobs.slice(0, GRAIN_LIMIT), more: Math.max(0, jobs.length - GRAIN_LIMIT) };
 }
 
-/** Key figures: every job the shares count over, lit as the selection, open to beginners and for our learners. */
+/** Key figures: every job the shares count over, lit as the selection and open to beginners. */
 async function allJobs(db: Connection, filter: Filter) {
-  // The shares leave out their own filter (the own-dimension rule of highlightsMetric), so the cloud holds those jobs too.
-  const rows = await jobRows<{ entry: boolean; reach: boolean }>(db, filter, ['entry', 'reach'], () => `j.is_entry_level IS TRUE AS entry, ${reachableSql('j')} AS reach`);
+  // The share leaves out its own filter (the own-dimension rule of highlightsMetric), so the cloud holds those jobs too.
+  const rows = await jobRows<{ entry: boolean }>(db, filter, ['entry'], () => 'j.is_entry_level IS TRUE AS entry');
   const labels = new Labels();
   const jobs = rows.map(row => {
     const lit: number[] = [];
-    if ((!filter.entry || row.entry) && (!filter.reach || row.reach)) lit.push(labels.of('IT jobs'));
-    if (row.entry && (!filter.reach || row.reach)) lit.push(labels.of('Open to beginners'));
-    if (row.reach && (!filter.entry || row.entry)) lit.push(labels.of('For our learners'));
+    if (!filter.entry || row.entry) lit.push(labels.of('IT jobs'));
+    if (row.entry) lit.push(labels.of('Open to beginners'));
     return { id: row.id, title: row.title, at: 0, side: 0, lit };
   });
   return finish('all', [{ key: 'all', label: 'IT jobs' }], [], labels, jobs);
@@ -135,11 +134,11 @@ async function monthJobs(db: Connection, filter: Filter, x: DimensionKey | null)
 
 /** What to learn: a bar for each technology of the figure, of the beginner jobs that ask for it. */
 async function skillJobs(db: Connection, filter: Filter) {
-  const ignore: Dimension[] = ['entry', 'reach'];
-  const beginner = `j.is_entry_level IS TRUE${filter.reach ? ` AND ${reachableSql('j')}` : ''}`;
+  const ignore: Dimension[] = ['entry'];
+  const beginner = 'j.is_entry_level IS TRUE';
   const rows = (await jobRows<{ beginner: boolean }>(db, filter, ignore, () => `(${beginner}) AS beginner`)).filter(row => row.beginner);
   const technologies = byJob((await labelRows<{ job_id: string; id: string; label: string }>(db, filter, ignore, `SELECT DISTINCT h.job_id, k.id,
-    k.label_en AS label FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE ${technologySql('both')}`))
+    radar_label(k.label_en) AS label FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE ${technologySql('both')}`))
     .map(row => ({ job_id: row.job_id, label: technologyLabel(row.id, row.label) })));
   const shown = (await insightsMetric(db, filter)).data.learn.rows.map(row => ({ key: row.label, label: row.label }));
   return bars(shown, rows.map(row => ({ id: row.id, title: row.title, keys: new Set(technologies.get(row.id) ?? []) })), rows.length, true);
@@ -152,7 +151,7 @@ async function compareJobs(db: Connection, filter: Filter) {
   const rows = await jobRows<{ period: number | null }>(db, filter, ignore, params => `CASE
     WHEN ${monthSql('j')} BETWEEN ${params.add(p0.from)} AND ${params.add(p0.to)} THEN 0
     WHEN ${monthSql('j')} BETWEEN ${params.add(p1.from)} AND ${params.add(p1.to)} THEN 1 END AS period`);
-  const skills = byJob(await labelRows<{ job_id: string; label: string }>(db, filter, ignore, `SELECT DISTINCT h.job_id, k.label_en AS label
+  const skills = byJob(await labelRows<{ job_id: string; label: string }>(db, filter, ignore, `SELECT DISTINCT h.job_id, radar_label(k.label_en) AS label
     FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE k.level = 'skill'`));
   const trends = (await trendsMetric(db, filter)).data;
   // The rows of the figure (lib/radar/tools.ts): every rising skill and the first three falling ones.

@@ -22,7 +22,7 @@ export function RadarLauncher() {
     event.preventDefault();
     router.push(target);
   };
-  return <Link href={RADAR_PAGE} prefetch={false} className="button radar-launcher" onClick={open} data-radar-launcher>
-    <Icon name="radar" size={18} /><span>AI Radar</span>
+  return <Link href={RADAR_PAGE} prefetch={false} className="button radar-launcher" onClick={open} data-radar-launcher aria-label="AI Radar" title="AI Radar">
+    <Icon name="radar" size={18} />
   </Link>;
 }

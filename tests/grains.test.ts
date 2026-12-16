@@ -47,7 +47,6 @@ test('the grains count the jobs the tools count', async t => {
     const share = (key: string) => result[key] as { jobs: number };
     assert.equal(grainCount(data, 'IT jobs'), result.it_jobs, `IT jobs, ${JSON.stringify(filter)}`);
     assert.equal(grainCount(data, 'Open to beginners'), share('open_to_beginners').jobs, `beginners, ${JSON.stringify(filter)}`);
-    assert.equal(grainCount(data, 'For our learners'), share('for_our_learners').jobs, `learners, ${JSON.stringify(filter)}`);
   }
 
   // Count by: cantons on the map (a job in two cantons counts in both), other dimensions as bars, also those where

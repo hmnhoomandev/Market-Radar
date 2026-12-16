@@ -2,6 +2,12 @@ import { briefText, type BriefData } from './brief';
 import { dayLabel, number } from '../format';
 import type { PulseData } from './pulse';
 import { type News, sourceById } from '../policy/news';
+import type { DatasetKind } from '../data/dataset';
+
+/** The licence of the public data asks for its source to be named wherever it is shown. */
+const dataLabels: Record<DatasetKind, string> = {
+  real: 'Staff data', open: 'Public data · Headcount Labs, ODbL 1.0', demo: 'Demo data · synthetic job postings',
+};
 
 export const emailSections = {
   market: 'Market figures and reporting period',
@@ -20,10 +26,10 @@ export function isEmailSection(value: string): value is EmailSection {
 const escape = (value: string) => value.replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
-export function pulseMessage({ real, pulse, headlines, coaching, href, sections = defaultEmailSections }: {
-  real: boolean; pulse: PulseData | null; headlines: News[]; coaching?: BriefData; href?: string; sections?: EmailSection[];
+export function pulseMessage({ kind, pulse, headlines, coaching, href, sections = defaultEmailSections }: {
+  kind: DatasetKind; pulse: PulseData | null; headlines: News[]; coaching?: BriefData; href?: string; sections?: EmailSection[];
 }) {
-  const label = real ? 'Staff · x28 sample' : 'Demo data · synthetic job postings';
+  const label = dataLabels[kind];
   const period = pulse && (pulse.start === pulse.end ? dayLabel(pulse.end) : `${dayLabel(pulse.start)} – ${dayLabel(pulse.end)}`);
   const lines = [`Market Pulse · ${label}`, period || 'Reporting period unavailable'];
   const blocks: string[] = [];

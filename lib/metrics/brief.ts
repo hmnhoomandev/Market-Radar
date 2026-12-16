@@ -87,7 +87,6 @@ export function briefText(data: BriefData) {
     `New IT postings: ${number(figures.jobs.total)}${growth === null ? '' : ` (${signed(Math.round(growth * 100))}% against ${data.period.previous})`}`,
     `Employers hiring directly: ${number(figures.employers.total)}`,
     `Open to beginners: ${percent(figures.entry.share, figures.entry.base)} (${number(figures.entry.count)} of ${number(figures.entry.base)})`,
-    `For our learners: ${percent(figures.reach.share, figures.reach.base)} (${number(figures.reach.count)} of ${number(figures.reach.base)})`,
   ];
   const list = (title: string, items: string[]) => { if (items.length) lines.push('', title, ...items.map((item, index) => `${index + 1}. ${item}`)); };
   list('Roles with the most new postings', data.roles.map(row => `${row.label}: ${number(row.jobs)} (${percent(row.share, figures.jobs.total)})`));

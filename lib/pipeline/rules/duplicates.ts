@@ -31,3 +31,36 @@ export function findDuplicates(jobs: DuplicateCandidate[]) {
   }
   return duplicateOf;
 }
+
+export type OpeningCandidate = DuplicateCandidate & { text: string | null; cantons: string[] };
+
+/**
+ * The stricter rule of a source that collects from many hiring sites (docs/headcountlabs-plan.md §3.4): the same
+ * employer with a canton in common (or none known), and either the same text, or the same title with texts that share
+ * most of their words. Without a text on either side, the same title on the same day. Different places are different
+ * openings. The earliest is canonical.
+ */
+export function findSameOpenings(jobs: OpeningCandidate[], similarity: (a: string, b: string) => number | null, enough: number) {
+  const byCompany = new Map<string, OpeningCandidate[]>();
+  for (const job of [...jobs].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || compareIds(a.id, b.id))) {
+    if (!byCompany.has(job.company_id)) byCompany.set(job.company_id, []);
+    byCompany.get(job.company_id)!.push(job);
+  }
+  const duplicateOf = new Map<string, string>();
+  for (const group of byCompany.values()) {
+    const canonical: OpeningCandidate[] = [];
+    for (const job of group) {
+      const twin = canonical.find(other => {
+        if (job.cantons.length && other.cantons.length && !job.cantons.some(canton => other.cantons.includes(canton))) return false;
+        if (job.text && job.text === other.text) return true;
+        if (normalize(job.title) !== normalize(other.title)) return false;
+        if (!job.text || !other.text) return zurichDate(job.created_at) === zurichDate(other.created_at);
+        const shared = similarity(job.text, other.text);
+        return shared !== null && shared >= enough;
+      });
+      if (twin) duplicateOf.set(job.id, twin.id);
+      else canonical.push(job);
+    }
+  }
+  return duplicateOf;
+}

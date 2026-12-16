@@ -33,7 +33,7 @@ async function relations() {
 }
 
 test('migration files are applied in number order and numbers must be unique', async context => {
-  assert.deepEqual((await migrationFiles()).map(file => basename(file)), ['001.sql', '002_reference.sql', '003_pipeline.sql', '004_reports.sql', '005_context.sql', '006_monitor_settings.sql']);
+  assert.deepEqual((await migrationFiles()).map(file => basename(file)), ['001.sql', '002_reference.sql', '003_pipeline.sql', '004_reports.sql', '005_context.sql', '006_levels.sql', '007_neutral_names.sql', '008_links.sql', '009_source_profiles.sql', '010_uploads.sql', '011_api_usage.sql', '012_upload_format.sql', '013_api_limits.sql', '014_tasks.sql', '015_beginners_only.sql', '016_check_mode.sql', '017_headcountlabs.sql', '018_employer_names.sql', '019_titles.sql', '020_monitor_settings.sql']);
   const directory = await mkdtemp(join(tmpdir(), 'market-radar-migrations-'));
   context.after(() => rm(directory, { recursive: true, force: true }));
   for (const name of ['010_b.sql', '002_a.sql', 'notes.sql', '2_short.sql', '003_Upper.sql']) await writeFile(join(directory, name), '');
@@ -105,6 +105,8 @@ test('schema contract on a fresh database', async context => {
       ['radar_jobs', 'remote', vocabulary.remoteModes],
       ['radar_jobs', 'agency_reason', vocabulary.jobAgencyReasons],
       ['radar_jobs', 'quality_flags', vocabulary.qualityFlags],
+      ['radar_jobs', 'seniority', vocabulary.seniorities],
+      ['radar_jobs', 'seniority_group', vocabulary.seniorityGroups],
       ['radar_job_tags', 'tag_type', vocabulary.x28TagTypes],
       ['radar_job_skills', 'origin', vocabulary.skillOrigins],
       ['radar_job_skills', 'requirement', vocabulary.requirements],
@@ -153,9 +155,9 @@ test('schema contract on a fresh database', async context => {
 
     await statements(`
       INSERT INTO radar_job_languages(job_id,language,origin,min_level,requirement,evidence) VALUES
-        ('x28:10','de','x28','B2','unknown','Deutsch'),
+        ('x28:10','de','source','B2','unknown','Deutsch'),
         ('x28:10','de','ai',null,'required','sehr gute Deutschkenntnisse'),
-        ('x28:10','en','x28','B2','unknown','Englisch'),
+        ('x28:10','en','source','B2','unknown','Englisch'),
         ('x28:10','en','ai','C1','preferred','English is a plus'),
         ('x28:10','fr','manual','A2','preferred',null),
         ('x28:10','fr','ai','C1','required','français');
@@ -164,8 +166,8 @@ test('schema contract on a fresh database', async context => {
       'SELECT language,min_level,requirement,resolved_origin,origins FROM radar_job_languages_resolved ORDER BY language');
     assert.deepEqual(languages.rows.map(row => ({ ...row })), [
       // The AI gives no level, so the x28 level fills the gap; the AI's requirement wins.
-      { language: 'de', min_level: 'B2', requirement: 'required', resolved_origin: 'ai', origins: ['ai', 'x28'] },
-      { language: 'en', min_level: 'C1', requirement: 'preferred', resolved_origin: 'ai', origins: ['ai', 'x28'] },
+      { language: 'de', min_level: 'B2', requirement: 'required', resolved_origin: 'ai', origins: ['ai', 'source'] },
+      { language: 'en', min_level: 'C1', requirement: 'preferred', resolved_origin: 'ai', origins: ['ai', 'source'] },
       // A manual value beats the AI.
       { language: 'fr', min_level: 'A2', requirement: 'preferred', resolved_origin: 'manual', origins: ['manual', 'ai'] },
     ]);

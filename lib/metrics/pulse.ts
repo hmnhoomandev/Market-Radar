@@ -50,7 +50,7 @@ export async function pulseMetric(db: Connection, filter: Filter, edition: Editi
       FROM current_jobs j LEFT JOIN radar_role_family_catalog f ON f.id = j.role_family_id
       GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 3`, rankedParams.values),
     db.query<{ label: string; jobs: number }>(`${scope}
-      SELECT k.label_en AS label, count(DISTINCT h.job_id)::int AS jobs
+      SELECT radar_label(k.label_en) AS label, count(DISTINCT h.job_id)::int AS jobs
       FROM current_jobs j JOIN (${hardSkillRowsSql}) h ON h.job_id = j.id
       JOIN radar_skills k ON k.id = h.skill_id WHERE ${technologySql('both')}
       GROUP BY k.id, k.label_en ORDER BY 2 DESC, 1 LIMIT 3`, rankedParams.values),

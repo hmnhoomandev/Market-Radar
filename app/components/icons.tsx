@@ -36,6 +36,7 @@ const paths = {
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3M8 21h8',
   stop: 'M7 7h10v10H7z',
   play: 'M8 5v14l11-7z',
+  pause: 'M9 6v12M15 6v12',
   speaker: 'M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13',
 } as const;
 

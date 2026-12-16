@@ -10,6 +10,7 @@
 // in memory only.
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { phaseAfter } from '../../lib/radar/phases';
 import { shownDraft, type ScriptStep } from '../../lib/radar/script';
 import { speechPlan } from '../../lib/radar/speech';
 import { estimatedTimes, frameAt, tourFrames, type TourFrame, type TourView } from '../../lib/radar/tour';
@@ -17,11 +18,12 @@ import { RADAR_LIMITS, RADAR_PATH, RECORDING_SECONDS, TOKEN_PATH, type Figure, t
 import { dictation, realtimeUrl, toPcm16, type DictationSocket } from '../../lib/voice/realtime';
 import { VOICES, voiceByKey, voiceSample } from '../../lib/voice/voices';
 import { Icon } from '../components/icons';
-import { FigureStage } from './figure-stage';
 import { RichText } from './figures';
 import { pageGrains } from '../../lib/radar/grains';
 import { GrainStage } from './grain-stage';
 import { Stage } from './stage';
+import { rememberWait, RadarWait } from './wait';
+import { RadarSpinner } from '../components/radar-spinner';
 import { openMicrophone } from './_voice/microphone';
 import s from './radar.module.css';
 
@@ -38,6 +40,8 @@ type Settings = { mode: Mode; speak: boolean; highlight: boolean; voice: string 
 type Message = {
   id: number; role: 'user' | 'assistant'; text: string; draft: string; figures: Figure[]; status: string | null; error: boolean;
   voice: 'waiting' | 'ready' | 'none' | null; note: string | null; script: ScriptStep[] | null; frames: TourFrame[]; followUps: string[];
+  /** While waiting: the phase of the answer (lib/radar/phases.ts) and when it was asked. */
+  phase?: number; started?: number;
 };
 type Stored = { data: string; messages: Message[] };
 /** The audio of an answer and its word times; without audio (voice off or failed) the times are estimated (E8). */
@@ -65,15 +69,14 @@ const SETTINGS = 'market-radar-settings';
 const MODES: { key: Mode; label: string; hint: string }[] = [
   { key: 'tour', label: 'Tour', hint: 'Leads you through the site and highlights what it talks about' },
   { key: 'grains', label: 'Grains', hint: 'Tells the answer as a story; each grain is one job' },
-  { key: 'chat', label: 'Chat', hint: 'Text answers, with their charts beside them' },
 ];
 /** The modes that work in this version; the others are shown as coming. */
-const READY = new Set<Mode>(['chat', 'tour', 'grains']);
-const DEFAULTS: Settings = { mode: 'chat', speak: true, highlight: true, voice: null };
+const READY = new Set<Mode>(['tour', 'grains']);
+const DEFAULTS: Settings = { mode: 'tour', speak: true, highlight: true, voice: null };
 const GENDERS = [{ key: 'female', label: 'Female voices' }, { key: 'male', label: 'Male voices' }] as const;
 const EXAMPLES = [
   'What should a beginner learn to get a data job?',
-  'Where are the most jobs for our learners?',
+  'Where are the most jobs open to beginners?',
   'Which employers in Zürich hire beginners?',
   'Which skills are growing?',
 ];
@@ -96,7 +99,7 @@ function readSettings(): Settings {
 }
 
 /** `defaultVoice`: the key of the server's voice when it is one of the list. */
-export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | 'real'; here: Here | null; voice: boolean; defaultVoice: string | null }) {
+export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | 'open' | 'real'; here: Here | null; voice: boolean; defaultVoice: string | null }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -104,6 +107,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const [menu, setMenu] = useState(false);
   const [useHere, setUseHere] = useState(true);
   const [playing, setPlaying] = useState<number | null>(null);
+  /** The answer being spoken is held: voice, highlighted word and stage wait where they are. */
+  const [paused, setPaused] = useState(false);
   const [spoken, setSpoken] = useState<{ id: number; word: number } | null>(null);
   /** Live dictation: the microphone is being opened, is heard, or the last words are on their way. */
   const [mic, setMic] = useState<'off' | 'starting' | 'listening' | 'finishing'>('off');
@@ -124,6 +129,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const speeches = useRef(new Map<number, Speech>());
   const audio = useRef<{ context: AudioContext | null; source: AudioBufferSourceNode | null; frame: number }>({ context: null, source: null, frame: 0 });
   const session = useRef<{ stop: () => void; cancel: () => void } | null>(null);
+  /** Holds or continues the clock of what is playing. */
+  const hold = useRef<((on: boolean) => void) | null>(null);
   const wave = useRef<HTMLSpanElement>(null);
   const sampler = useRef<HTMLAudioElement | null>(null);
   const speak = voice && settings.speak;
@@ -212,6 +219,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
       try { sound.source.stop(); } catch { /* already stopped */ }
       sound.source = null;
     }
+    hold.current = null;
+    setPaused(false);
     setPlaying(null);
     setSpoken(null);
     // Nothing stays lit once the speaking is over (docs/radar-refine-plan.md F6); the page stays.
@@ -243,10 +252,17 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
       source.onended = () => { if (audio.current.source === source) stopVoice(); };
       source.start(start);
       audio.current.source = source;
+      // A suspended context stops the sound and its time together.
       clock = () => context.currentTime - start;
+      hold.current = on => { void (on ? context.suspend() : context.resume()).catch(() => {}); };
     } else {
-      const start = performance.now();
-      clock = () => (performance.now() - start) / 1000;
+      let start = performance.now();
+      let held: number | null = null;
+      clock = () => ((held ?? performance.now()) - start) / 1000;
+      hold.current = on => {
+        if (on) held ??= performance.now();
+        else if (held !== null) { start += performance.now() - held; held = null; }
+      };
       ends = (speech.words.at(-1)?.[1] ?? 0) + 0.8;
     }
     setPlaying(id);
@@ -268,6 +284,10 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
       audio.current.frame = requestAnimationFrame(tick);
     };
     audio.current.frame = requestAnimationFrame(tick);
+  }
+  function togglePause() {
+    hold.current?.(!paused);
+    setPaused(!paused);
   }
   /** The Tour without a voice: the stage follows the answer at a reading pace. */
   function playSilently(message: Pick<Message, 'id' | 'text' | 'frames'>) {
@@ -306,7 +326,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
     let frames: TourFrame[] = [];
     let written = '';
     const asked: Message = { ...blank, id: nextId.current++, role: 'user', text, figures: [], status: null };
-    const answer: Message = { ...blank, id: nextId.current++, role: 'assistant', text: '', figures: [], status: 'Reading the question…' };
+    const answer: Message = { ...blank, id: nextId.current++, role: 'assistant', text: '', figures: [], status: 'Reading the question…', phase: 0, started: Date.now() };
     setMessages(current => [...current, asked, answer]);
     setDraft('');
     setChartsOf(null);
@@ -335,6 +355,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
         buffer = done ? '' : lines.pop() ?? '';
         for (const line of lines.filter(Boolean)) {
           const event = JSON.parse(line) as RadarEvent;
+          update(answer.id, message => ({ ...message, phase: phaseAfter(message.phase ?? 0, event.type) }));
           if (event.type === 'status') update(answer.id, message => ({ ...message, status: event.text }));
           else if (event.type === 'delta') update(answer.id, message => ({ ...message, draft: message.draft + event.text, status: null }));
           else if (event.type === 'reset') update(answer.id, message => ({ ...message, draft: '' }));
@@ -343,6 +364,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
           else if (event.type === 'followUps') update(answer.id, message => ({ ...message, followUps: event.questions }));
           else if (event.type === 'answer') {
             answered = true;
+            rememberWait(Math.round((Date.now() - (answer.started ?? Date.now())) / 1000));
             // The Tour's frames: the stage shows the first page at once and follows the answer once it is spoken.
             written = event.text;
             frames = touring ? tourFrames(event.text, steps, got) : [];
@@ -479,12 +501,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const homeGrains = pageGrains(home.href);
   const grainPreload = [...new Set((latest?.frames ?? []).flatMap(item => (item.view?.grains ? [item.view.grains] : [])))];
 
-  // The Chat stage: the figures of the picked answer, or of the latest one.
-  const lastAnswer = messages.findLast(message => message.role === 'assistant');
-  const charted = messages.find(message => message.id === chartsOf) ?? lastAnswer;
-
   return <div className={s.layout} data-mode={settings.mode} ref={layout}>
-    {settings.mode === 'chat' && <FigureStage key={charted?.id} figures={charted?.figures ?? []} waiting={busy} />}
     {settings.mode === 'tour' && <Stage view={frame?.view ?? home} rows={settings.highlight ? frame?.rows ?? [] : []} preload={preload} turn={latest?.id} />}
     {settings.mode === 'grains' && <GrainStage href={frame?.view?.grains ?? homeGrains} title={frame?.view?.grains ? frame.view.title : home.title}
       rows={settings.highlight && frame?.view?.grains ? frame.rows : []} preload={grainPreload} />}
@@ -518,8 +535,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
             <span className={s.menuNote}>Kept in this browser{voice && '. Spoken questions go to ElevenLabs, which keeps them by its own rules.'}</span>
           </div>}
         </div>
-        <button type="button" className="icon-button" onClick={restart} title="New conversation" aria-label="New conversation" disabled={!messages.length}>
-          <Icon name="plus" size={16} /></button>
+        <button type="button" className={s.listen} onClick={restart} title="Clear this conversation and start again" disabled={!messages.length}>
+          <Icon name="plus" size={14} />New chat</button>
       </div>
 
       <div className={s.messages} aria-live="polite" ref={box}>
@@ -532,17 +549,15 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
         {messages.map(message => message.role === 'user'
           ? <p key={message.id} className={s.question}>{message.text}</p>
           : <div key={message.id} className={s.answer} data-error={message.error || undefined}>
-            {message.status && <p className={s.status}><i aria-hidden="true" />{message.status}</p>}
+            {message.status && <RadarWait phase={message.phase ?? 0} detail={message.status} started={message.started ?? 0} onStop={stop} />}
             {(message.text || shownDraft(message.draft)) && <RichText text={message.text || shownDraft(message.draft)} mark={mark(message)} />}
-            {message.voice === 'waiting' && <p className={s.status}><i aria-hidden="true" />Preparing the voice…</p>}
+            {message.voice === 'waiting' && <p className={s.status}><RadarSpinner size="sm" />Preparing the voice…</p>}
             {message.voice === 'ready' && <button type="button" className={s.listen} onClick={() => (playing === message.id ? stopVoice() : void play(message.id, message.frames))}
               aria-pressed={playing === message.id}><Icon name={playing === message.id ? 'stop' : 'speaker'} size={14} />{playing === message.id ? 'Stop' : message.frames.length && settings.mode !== 'chat' ? 'Show again' : 'Listen'}</button>}
             {settings.mode !== 'chat' && message.frames.length > 0 && message.voice !== 'ready' && message.voice !== 'waiting' && <button type="button" className={s.listen}
               onClick={() => (playing === message.id ? stopVoice() : playSilently(message))} aria-pressed={playing === message.id}>
               <Icon name={playing === message.id ? 'stop' : 'play'} size={14} />{playing === message.id ? 'Stop' : 'Show again'}</button>}
             {message.note && <p className={s.note}>{message.note}</p>}
-            {settings.mode === 'chat' && message.figures.length > 0 && message.id !== charted?.id && <button type="button" className={s.listen}
-              onClick={() => setChartsOf(message.id)}>Show charts</button>}
             {message.id === messages.at(-1)?.id && !busy && message.followUps.length > 0 && <div className={s.followUps} role="group" aria-label="Ask next">
               {message.followUps.map(question => <button type="button" key={question} className={s.followUp} onClick={() => void ask(question)}>
                 <Icon name="arrow" size={12} />{question}</button>)}
@@ -554,7 +569,9 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
         <div className={s.context}>
           {here && useHere && <span className={s.here}>Here: {here.label}
             <button type="button" onClick={() => setUseHere(false)} aria-label="Ask without the filter of that page" title="Ask without this filter"><Icon name="close" size={12} /></button></span>}
-          {!busy && mic === 'off' && <button type="button" className={s.tell} onClick={tell}
+          {playing !== null && <button type="button" className={s.pause} onClick={togglePause}>
+            <Icon name={paused ? 'play' : 'pause'} size={14} />{paused ? 'Resume' : 'Pause'}</button>}
+          {!busy && playing === null && mic === 'off' && <button type="button" className={s.tell} onClick={tell}
             title={selection ? 'A short story about the jobs of this selection' : 'A short story about all IT jobs'}>
             <Icon name="radar" size={13} />{selection ? 'Tell me about this selection' : 'Tell me about the market'}</button>}
         </div>
@@ -574,8 +591,8 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
             ? <button type="button" onClick={stop} aria-label="Stop" title="Stop the answer"><Icon name="stop" size={16} /></button>
             : <button type="submit" disabled={!draft.trim() || mic !== 'off'} aria-label="Ask" title="Ask"><Icon name="send" size={16} /></button>}
         </div>
-        {voice && <p className={s.foot} role="status">{mic !== 'off' ? 'Listening… press the microphone when you are done.'
-          : dictated ? 'Check the text, then press Enter to send.' : 'Or press the microphone and ask by voice.'}</p>}
+        {voice && (mic !== 'off' || dictated) && <p className={s.foot} role="status">{mic !== 'off' ? 'Listening… press the microphone when you are done.'
+          : dictated ? 'Check the text, then press Enter to send.' : ''}</p>}
       </form>
     </section>
   </div>;

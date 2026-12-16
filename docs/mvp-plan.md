@@ -210,11 +210,11 @@ The result is a coverage report (run report and `/quality`): the share of tags a
   - conditions: workload_min, workload_max, remote, experience_min_years, education_level_id;
   - housekeeping: quality_flags text[], text_clean (PII-stripped, private), text_hash, sample.
 - `job_locations`: job_id, canton, region, postal_code, is_primary.
-- `job_skills`: job_id, skill_id, origin (`x28`, `ai`, `inferred` or `manual`), explicit bool, requirement (`required`, `preferred` or `unknown`), evidence, inferred_from.
+- `job_skills`: job_id, skill_id, origin (`source`, `ai`, `inferred` or `manual`), explicit bool, requirement (`required`, `preferred` or `unknown`), evidence, inferred_from.
 - `job_languages`: job_id, language, min_level (CEFR), requirement, origin, evidence.
 
 **AI and verification tables**
-- `job_fields`: the three-value store. Columns: job_id, field, x28_value, ai_value, ai_evidence, ai_confidence, resolved_value, resolved_origin, status (`agree`, `ai_only`, `x28_only` or `conflict`).
+- `job_fields`: the three-value store. Columns: job_id, field, source_value, ai_value, ai_evidence, ai_confidence, resolved_value, resolved_origin, status (`agree`, `ai_only`, `source_only` or `conflict`).
 - `enrichments`: job_id, run_id, model, prompt_version, text_hash, response jsonb, valid, errors jsonb. This also caches results: the same text_hash and prompt_version are never sent twice.
 - `issues`: id, job_id, kind, field, detail, status, resolution.
 - `spot_checks`: job_id, field, item, verdict, reviewer, checked_at.

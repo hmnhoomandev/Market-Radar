@@ -25,7 +25,7 @@ test('month arithmetic, ranking and the z-test', () => {
     { label: 'Other IT', count: 9, other: true }, { label: 'B', count: 2, other: false }, { label: 'A', count: 2, other: false },
     { label: 'C', count: 5, other: false }, { label: 'Zero', count: 0, other: false },
   ], row => row.other, 2);
-  assert.deepEqual(rows.map(row => row.label), ['C', 'A', 'Other IT'], 'count, then label; the catch-all last without a slot; zeros left out');
+  assert.deepEqual(rows.map(row => row.label), ['C', 'A', 'Other IT'], 'count, then label; the catch-all last without taking a slot; zeros left out');
   assert.equal(zScore(0, 40, 0, 40), null, 'no spread, no test');
   assert.equal(zScore(5, 40, 25, 40)!.toFixed(3), '4.619');
   assert.equal(combinationKey(['en', 'xx', 'de', 'it', 'de']), 'de+it+en+xx');
@@ -35,8 +35,8 @@ test('month arithmetic, ranking and the z-test', () => {
 type Job = {
   id: string; company: string; family: string; created: string; occupation?: string; entry?: boolean | null; isIt?: boolean;
   exp?: number | null; edu?: string | null; agency?: boolean; flags?: string[]; duplicateOf?: string;
-  cantons?: [string, number][]; skills?: [string, 'x28' | 'ai', 'required' | 'preferred' | 'unknown'][];
-  languages?: [string, 'x28' | 'ai', string | null, 'required' | 'preferred' | 'unknown'][];
+  cantons?: [string, number][]; skills?: [string, 'source' | 'ai', 'required' | 'preferred' | 'unknown'][];
+  languages?: [string, 'source' | 'ai', string | null, 'required' | 'preferred' | 'unknown'][];
 };
 
 async function addJobs(db: Connection, jobs: Job[]) {
@@ -45,7 +45,7 @@ async function addJobs(db: Connection, jobs: Job[]) {
         role_family_id, is_it, is_entry_level, experience_min_years, education_level_id, via_agency, agency_reason, quality_flags, duplicate_of)
       VALUES ($1, 'x28', $2, $3, $4, '2026-12-01', '2026-12-01', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`, [
       job.id, job.id.slice(4), `Job ${job.id}`, job.created, job.company, job.occupation ?? null, job.family, job.isIt ?? true, job.entry ?? null,
-      job.exp ?? null, job.edu ?? null, job.agency ?? false, job.agency ? 'x28_flag' : null, job.flags ?? [], job.duplicateOf ?? null]);
+      job.exp ?? null, job.edu ?? null, job.agency ?? false, job.agency ? 'source_flag' : null, job.flags ?? [], job.duplicateOf ?? null]);
     for (const [index, [canton, count]] of (job.cantons ?? []).entries()) {
       await db.query('INSERT INTO radar_job_locations(job_id, canton, n_locations, is_primary) VALUES ($1, $2, $3, $4)', [job.id, canton, count, index === 0]);
     }
@@ -66,21 +66,21 @@ const eighteen: [string, number][] = ['AG', 'AI', 'AR', 'BL', 'BS', 'FR', 'GE', 
 const fixture: Job[] = [
   { id: 'x28:1', company: 'x28:c1', family: 'rf:software-developer', occupation: 'esco:occ-dev', created: '2026-11-10T09:00:00+01:00', entry: true,
     exp: 1, edu: 'efz', cantons: [['ZH', 52]],
-    skills: [['tech:postgresql', 'x28', 'unknown'], ['tech:postgresql', 'ai', 'preferred'], ['tech:mysql', 'ai', 'required']],
-    languages: [['de', 'x28', 'B2', 'unknown'], ['de', 'ai', 'C1', 'required'], ['en', 'ai', null, 'preferred']] },
+    skills: [['tech:postgresql', 'source', 'unknown'], ['tech:postgresql', 'ai', 'preferred'], ['tech:mysql', 'ai', 'required']],
+    languages: [['de', 'source', 'B2', 'unknown'], ['de', 'ai', 'C1', 'required'], ['en', 'ai', null, 'preferred']] },
   // 23:30 UTC on 31 October is 1 November in Zurich.
   { id: 'x28:2', company: 'x28:c1', family: 'rf:other-it', created: '2026-10-31T23:30:00Z', entry: false, exp: 2, edu: 'bachelor',
     cantons: eighteen, flags: ['multi_region'], skills: [['tech:sql', 'ai', 'required']], languages: [['en', 'ai', 'B2', 'preferred']] },
   { id: 'x28:3', company: 'x28:c2', family: 'rf:other-it', created: '2026-10-05T10:00:00+02:00', agency: true, flags: ['stale', 'no_location'],
-    skills: [['tech:python', 'x28', 'unknown'], ['soft:teamwork', 'x28', 'unknown']], languages: [['en', 'x28', 'B2', 'unknown']] },
+    skills: [['tech:python', 'source', 'unknown'], ['soft:teamwork', 'source', 'unknown']], languages: [['en', 'source', 'B2', 'unknown']] },
   { id: 'x28:4', company: 'x28:c3', family: 'rf:web-frontend-developer', occupation: 'esco:occ-web', created: '2025-06-15T10:00:00+02:00', entry: true,
     exp: 5, edu: 'none', cantons: [['BE', 1]], flags: ['stale'],
-    skills: [['tech:react', 'ai', 'required'], ['soft:teamwork', 'ai', 'unknown'], ['soft:communication', 'x28', 'unknown']],
+    skills: [['tech:react', 'ai', 'required'], ['soft:teamwork', 'ai', 'unknown'], ['soft:communication', 'source', 'unknown']],
     languages: [['de', 'ai', 'B1', 'required'], ['fr', 'ai', 'B2', 'required']] },
   { id: 'x28:5', company: 'x28:c1', family: 'rf:other-it', created: '2026-12-01T08:00:00+01:00', exp: 0.5, edu: 'efz',
-    cantons: [['ZH', 1], ['LI', 1]], languages: [['de', 'x28', 'A2', 'unknown']] },
+    cantons: [['ZH', 1], ['LI', 1]], languages: [['de', 'source', 'A2', 'unknown']] },
   { id: 'x28:6', company: 'x28:c3', family: 'rf:non-it', isIt: false, created: '2026-11-02T10:00:00+01:00', cantons: [['ZH', 1]],
-    skills: [['tech:python', 'x28', 'unknown']] },
+    skills: [['tech:python', 'source', 'unknown']] },
   { id: 'x28:7', company: 'x28:c1', family: 'rf:software-developer', created: '2026-11-10T09:00:00+01:00', duplicateOf: 'x28:1', cantons: [['ZH', 1]] },
 ];
 
@@ -120,7 +120,7 @@ test('the ten metrics on a fixture with known answers', async context => {
   await loadCatalogues(db, config);
   await db.query("INSERT INTO radar_pipeline_runs(id, kind, source, status, as_of) VALUES ('run-1', 'ingest', 'x28', 'ok', '2026-12-01')");
   await db.query(`INSERT INTO radar_companies(id, source, source_company_id, name, is_agency, agency_reason) VALUES
-    ('x28:c1', 'x28', 'c1', 'Alpha AG', false, null), ('x28:c2', 'x28', 'c2', 'Beta Personal AG', true, 'x28_flag'),
+    ('x28:c1', 'x28', 'c1', 'Alpha AG', false, null), ('x28:c2', 'x28', 'c2', 'Beta Personal AG', true, 'source_flag'),
     ('x28:c3', 'x28', 'c3', 'Gamma AG', false, null), ('x28:c9', 'x28', 'c9', 'Trend AG', false, null)`);
   await db.query(`INSERT INTO radar_occupations(id, uri, label_en) VALUES
     ('esco:occ-dev', 'urn:test:occ-dev', 'software developer'), ('esco:occ-web', 'urn:test:occ-web', 'web developer')`);
@@ -164,7 +164,8 @@ test('the ten metrics on a fixture with known answers', async context => {
   assert.equal(await total({ exp: '4 ' }), 1);
   assert.equal(await total({ exp: '2-3', edu: 'vocational' }), 0);
   assert.equal(await total({ agencies: 'exclude' }), 4);
-  assert.equal(await total({ stale: 'exclude' }), 3);
+  assert.equal(await total({ english: '1' }), 1, 'asks for English and no other language');
+  assert.equal(await total({ degree: 'none' }), 3, 'vocational training or no formal qualification');
 
   // M2 ---------------------------------------------------------------------------------------------------
   const m2 = await cantonsMetric(db, await filter({ canton: 'ZH' }));
@@ -174,20 +175,15 @@ test('the ten metrics on a fixture with known answers', async context => {
     'the canton filter is ignored; 52 locations in ZH count once');
   assert.equal(m2.data.unknown, 1);
   assert.deepEqual(m2.notes, ['1 job lists more than 3 cantons.',
-    'Jobs in several cantons count in each of them, so the cantons add up to more than the total.',
-    'LI (Liechtenstein) is listed but has no shape on the Swiss map.']);
+    'A job in several cantons counts in each.',
+    'Liechtenstein is not on the map.']);
 
   // M3 ---------------------------------------------------------------------------------------------------
   const m3 = await rolesMetric(db, await filter({ role: ['rf:other-it', 'rf:software-developer'] }));
-  assert.equal(m3.data.level, 'family');
   assert.deepEqual(m3.data.rows.map(row => [row.id, row.count, row.share, row.entryShare]), [
     ['rf:software-developer', 1, 0.2, 1], ['rf:web-frontend-developer', 1, 0.2, 1], ['rf:other-it', 3, 0.6, 0],
-  ], 'Other IT comes last although it is the largest');
-  const occupations = await rolesMetric(db, await filter({ role: 'rf:software-developer', occ: 'esco:occ-web' }));
-  assert.deepEqual([occupations.data.level, occupations.data.family, occupations.base], ['occupation', { id: 'rf:software-developer', label: 'Software Developer' }, 1]);
-  assert.deepEqual(occupations.data.rows.map(row => [row.id, row.label, row.count]), [['esco:occ-dev', 'software developer', 1]]);
-  assert.deepEqual((await rolesMetric(db, await filter({ role: 'rf:other-it' }))).data.rows.map(row => [row.id, row.label, row.count]),
-    [[null, 'occupation not mapped', 3]]);
+  ], 'Other IT comes last');
+  assert.equal((await rolesMetric(db, await filter({ role: 'rf:software-developer' }))).data.rows.length, 3, 'a selected family keeps the others in view');
 
   // M4 ---------------------------------------------------------------------------------------------------
   const categories = await hardSkillsMetric(db, await filter());
@@ -196,8 +192,8 @@ test('the ten metrics on a fixture with known answers', async context => {
     ['tech:cat-databases', 2, 2], ['tech:cat-programming', 2, 1], ['tech:cat-web', 1, 1],
   ], 'inferred rows carry the strongest requirement; React implies JavaScript, so job 4 counts under programming too');
   const databases = await hardSkillsMetric(db, await filter({ skill: 'tech:cat-databases' }));
-  assert.deepEqual([databases.data.level, databases.data.parent, databases.base], ['skill', { id: 'tech:cat-databases', label: 'Databases', parentId: null }, 5],
-    'the skill filter is ignored for counting');
+  assert.deepEqual([databases.data.level, databases.data.parent, databases.base], ['skill', { id: 'tech:cat-databases', label: 'Databases', parentId: null }, 2],
+    'the opened category is not a row of the list, so the shares are of its jobs');
   assert.deepEqual(databases.data.rows.map(row => [row.id, row.count]), [['tech:sql', 2]], 'PostgreSQL and MySQL count once under SQL');
   const tools = await hardSkillsMetric(db, await filter({ skill: 'tech:sql' }));
   assert.deepEqual([tools.data.level, tools.data.rows.map(row => [row.id, row.count, row.required])],
@@ -210,14 +206,19 @@ test('the ten metrics on a fixture with known answers', async context => {
   assert.deepEqual(m5.data.rows.map(row => [row.id, row.count, row.share]), [['soft:teamwork', 2, 0.4], ['soft:communication', 1, 0.2]]);
 
   // M6 ---------------------------------------------------------------------------------------------------
-  const m6 = await languagesMetric(db, await filter({ lang: 'fr' }));
+  const french = await languagesMetric(db, await filter({ lang: 'fr' }));
+  assert.deepEqual(french.data.combinations.map(row => [row.key, row.count]), [['de+fr', 1]], 'a filtered language is no row, so the list follows it');
+  const chosen = await languagesMetric(db, await filter({ langset: 'en' }));
+  assert.equal(chosen.data.combinations.length, 4, 'a chosen combination keeps the others in view');
+  const m6 = await languagesMetric(db, await filter());
   assert.deepEqual(m6.data.combinations.map(row => [row.key, row.label, row.count, row.share]), [
     ['de', 'German', 2, 0.4], ['en', 'English', 1, 0.2], ['de+fr', 'German + French', 1, 0.2], ['none', 'no required language stated', 1, 0.2],
   ], 'x28 German GOOD with AI German C1 and English preferred gives de; only English preferred gives none');
   assert.deepEqual(m6.data.germanNotRequired, { count: 1, base: 4, share: 0.25 }, 'x28 English GOOD alone counts as German not required');
   assert.equal(m6.data.noneStated, 1);
-  assert.deepEqual(m6.data.germanLevels.map(row => [row.level, row.count]), [['A1-A2', 1], ['B1', 1], ['B2', 0], ['C1-C2', 1], ['unknown', 0]]);
-  assert.equal(m6.notes.length, 1, 'the A2 of job 5 comes from x28');
+  assert.deepEqual(m6.data.levels.de.rows.map(row => [row.level, row.count]), [['A1-A2', 1], ['B1', 1], ['C1-C2', 1], ['B2', 0], ['unknown', 0]], 'the largest first');
+  assert.equal(m6.data.levels.de.approximate, true, 'the A2 of job 5 comes from x28');
+  assert.ok(m6.data.levels.en.rows.some(row => row.count) && m6.data.levels.fr.rows.some(row => row.count));
 
   // M7 ---------------------------------------------------------------------------------------------------
   const m7 = await employersMetric(db, await filter({ company: 'x28:c3' }));
@@ -247,10 +248,13 @@ test('the ten metrics on a fixture with known answers', async context => {
   assert.match(small.notes[0], /^Not enough postings in Jun – Aug 2026/);
 
   // M10 --------------------------------------------------------------------------------------------------
-  const m10 = await entryBarrierMetric(db, await filter({ exp: '0-1', edu: 'tertiary' }));
+  const m10 = await entryBarrierMetric(db, await filter());
   assert.deepEqual(m10.data.experience.map(row => [row.bucket, row.count]), [['0-1', 2], ['2-3', 1], ['4+', 1], ['unknown', 1]]);
   assert.deepEqual(m10.data.education.map(row => [row.bucket, row.count]), [['none', 1], ['vocational', 2], ['tertiary', 1], ['unknown', 1]]);
   assert.equal(m10.base, 5);
+  const crossed = await entryBarrierMetric(db, await filter({ exp: '0-1', edu: 'tertiary' }));
+  assert.deepEqual(crossed.data.experience.map(row => row.count), [0, 1, 0, 0], 'experience follows the education filter, not its own');
+  assert.equal(crossed.data.education.reduce((sum, row) => sum + row.count, 0), 2, 'and education the experience filter');
 
   // M9 with enough jobs: 40 per period at a company of their own --------------------------------------------
   const trendJobs: Job[] = [];
@@ -258,9 +262,9 @@ test('the ten metrics on a fixture with known answers', async context => {
     for (let index = 0; index < 40; index++) {
       const engineers = period === 0 ? 20 : 5;
       const skills: Job['skills'] = [];
-      if (index < (period === 0 ? 5 : 25)) skills.push(['tech:python', 'x28', 'unknown']);
-      if (index >= 25 && index < (period === 0 ? 35 : 37)) skills.push(['tech:sql', 'x28', 'unknown']);
-      if (index >= 37 && period === 1 || index >= 38 && period === 0) skills.push(['tech:java', 'x28', 'unknown']);
+      if (index < (period === 0 ? 5 : 25)) skills.push(['tech:python', 'source', 'unknown']);
+      if (index >= 25 && index < (period === 0 ? 35 : 37)) skills.push(['tech:sql', 'source', 'unknown']);
+      if (index >= 37 && period === 1 || index >= 38 && period === 0) skills.push(['tech:java', 'source', 'unknown']);
       trendJobs.push({ id: `x28:t${period}-${index}`, company: 'x28:c9', created, family: index < engineers ? 'rf:data-engineer' : 'rf:other-it', skills });
     }
   }

@@ -59,9 +59,6 @@
   background: var(--line);
 }
 /* "+ Only": a short placeholder, so a narrower select than the other "+" ones. */
-select.only {
-  width: 96px;
-}
 .selection {
   margin-left: auto;
   font-size: 13px;
@@ -97,7 +94,7 @@ a.selection :global(.go) {
 /* ---------- Key figures ---------- */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .kpi {
@@ -192,113 +189,67 @@ a.selection :global(.go) {
   font-style: italic;
 }
 
-/* ---------- Insight cards ---------- */
-.insights {
+/* ---------- Level bar ---------- */
+.levels {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.insight {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 14px 16px;
+  gap: 8px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--card);
   box-shadow: var(--shadow-sm);
 }
-.insight[data-selected='true'] {
-  border-color: var(--accent-line);
-  background: var(--soft);
-}
-.insightHead {
+.levels [data-level='junior'] { --level: var(--map-2); }
+.levels [data-level='middle'] { --level: var(--map-3); }
+.levels [data-level='senior'] { --level: var(--map-5); }
+.levels [data-level='unknown'] { --level: var(--bar-other); }
+.levelBar {
   display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.insightHead h3 {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--muted);
-}
-.insightMore {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-}
-.insightMore:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.insightIcon {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
+  gap: 2px;
+  height: 14px;
+  overflow: hidden;
   border-radius: 7px;
-  background: var(--soft);
-  color: var(--accent);
 }
-.insightMain {
+.levelBar a {
+  flex-basis: 0;
+  min-width: 4px;
+  background: var(--level);
+  transition: opacity .15s;
+}
+.levelBar a[data-off='true'] { opacity: .3; }
+.levelBar a:hover { opacity: .8; }
+.levelKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.levelKey a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  justify-self: start;
-  max-width: 100%;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -.015em;
-  line-height: 1.25;
-  color: var(--ink);
-}
-.insightMain[data-empty='true'] {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--muted);
-}
-a.insightMain:hover {
-  color: var(--accent-dark);
-}
-.insightGo {
-  flex: none;
-  opacity: 0;
-  transform: translateX(-4px);
-  transition: opacity .15s, transform .15s;
-  color: var(--accent);
-}
-a.insightMain:hover .insightGo,
-a.insightMain:focus-visible .insightGo {
-  opacity: 1;
-  transform: none;
-}
-.insightDetail {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
   font-size: 12.5px;
-  color: var(--muted);
-}
-.insightDetail b {
-  color: var(--ink);
-}
-.insightNext {
-  margin-top: 2px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line-soft);
-  font-size: 12.5px;
-  color: var(--faint);
-}
-.insightNext a {
-  font-weight: 600;
   color: var(--ink-2);
 }
-.insightNext a:hover {
-  color: var(--accent-dark);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.levelKey a:hover { background: var(--hover); }
+.levelKey a[data-on='true'] { background: var(--soft); }
+.levelKey i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--level);
 }
-.insightNext small {
-  font-size: 11.5px;
+.levelKey b {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* One source line for the whole page. */
+.pageSource {
+  margin: 0;
   color: var(--faint);
+  font-size: 12px;
 }
 
 /* ---------- Map ---------- */
@@ -517,6 +468,14 @@ a.insightMain:focus-visible .insightGo {
   color: var(--faint);
   text-align: center;
 }
+.partialNote { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.partialNote i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(135deg, var(--bar-other) 0 2px, transparent 2px 6px);
+  box-shadow: inset 0 0 0 1.5px var(--bar-other);
+}
 .monthLabels small {
   display: block;
   font-size: 10.5px;
@@ -524,66 +483,38 @@ a.insightMain:focus-visible .insightGo {
 }
 
 /* ---------- Rising and falling ---------- */
-.trendGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 24px;
-}
-.trendGrid h3 {
-  margin-bottom: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.trendList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 1px;
-}
+/* What is rising or falling: bars from a zero line in the middle. */
+.trendPeriods { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+.trendPeriods small { margin-left: auto; color: var(--faint); }
+.trendGroup h3 { margin: 14px 0 4px; font-size: 12px; color: var(--muted); }
+.trendList { list-style: none; margin: 0; padding: 0; }
 .trendList a {
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: center;
-  min-height: 30px;
-  margin: 0 -8px;
-  padding: 0 8px;
-  border-radius: 7px;
-  transition: background .12s;
+  display: grid; grid-template-columns: minmax(0, 260px) minmax(60px, 1fr) 84px 60px; align-items: center; gap: 14px;
+  padding: 7px 6px; border-radius: 7px; font-size: 13px; --move: var(--down, #b42318);
 }
-.trendList a:hover {
-  background: var(--hover);
-}
-.trendList b {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.trendLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.arrow {
-  font-size: 9px;
-  color: var(--down);
-}
-.arrow[data-up='true'] {
-  color: var(--up);
+.trendList a[data-up='true'] { --move: var(--up); }
+.trendList a:hover { background: var(--hover); }
+.trendLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diverging { position: relative; height: 12px; }
+.diverging::before { content: ''; position: absolute; inset: -8px auto -8px 50%; width: 1px; background: var(--line-strong); }
+.diverging i { position: absolute; top: 1px; bottom: 1px; right: 50%; min-width: 2px; border-radius: 3px 0 0 3px; background: var(--move); }
+.trendList a[data-up='true'] .diverging i { right: auto; left: 50%; border-radius: 0 3px 3px 0; }
+.trendShares { color: var(--faint); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.trendShares b { color: var(--ink); }
+.trendChange { color: var(--move); text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .trendList a { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 4px; }
+  .trendList .diverging { grid-column: 1 / -1; grid-row: 2; }
 }
 
 /* ---------- Narrow screens ---------- */
 @media (max-width: 1180px) {
-  .kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .mapLayout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 900px) {
-  .pair, .insights {
+  .pair {
     grid-template-columns: minmax(0, 1fr);
   }
   .filterBar {
@@ -606,6 +537,9 @@ a.insightMain:focus-visible .insightGo {
 @media (max-width: 560px) {
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpis > :last-child {
+    grid-column: 1 / -1;
   }
   .columns, .monthLabels {
     gap: 4px;

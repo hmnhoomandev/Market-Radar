@@ -17,26 +17,26 @@ export async function projectX28Tags(db: Connection, jobIds: string[]) {
   if (!jobIds.length) return { skills: 0, languages: 0, unknownLanguages: [] as string[], withOccupation: 0 };
   const ids = [jobIds];
 
-  await db.query("DELETE FROM radar_job_skills WHERE origin = 'x28' AND job_id = ANY($1::text[])", ids);
+  await db.query("DELETE FROM radar_job_skills WHERE origin = 'source' AND job_id = ANY($1::text[])", ids);
   await db.query(
     `INSERT INTO radar_job_skills(job_id, skill_id, origin, requirement, evidence, source_tag)
      SELECT DISTINCT ON (t.job_id, coalesce(s.canonical_id, s.id))
-            t.job_id, coalesce(s.canonical_id, s.id), 'x28', 'unknown', t.phrase, t.tag_type || ':' || t.tag_id
+            t.job_id, coalesce(s.canonical_id, s.id), 'source', 'unknown', t.phrase, t.tag_type || ':' || t.tag_id
      FROM radar_job_tags t
      JOIN radar_source_tag_map m ON m.source = 'x28' AND m.tag_type = t.tag_type AND m.tag_id = t.tag_id
        AND m.concept_type = 'skill' AND m.concept_id IS NOT NULL
      JOIN radar_skills s ON s.id = m.concept_id
      WHERE t.job_id = ANY($1::text[]) AND t.tag_type IN ('SKILL', 'JOB_EXPERIENCE')
      ORDER BY t.job_id, coalesce(s.canonical_id, s.id), t.position`, ids);
-  const skills = (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM radar_job_skills WHERE origin = 'x28' AND job_id = ANY($1::text[])", ids)).rows[0].n;
+  const skills = (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM radar_job_skills WHERE origin = 'source' AND job_id = ANY($1::text[])", ids)).rows[0].n;
 
-  await db.query("DELETE FROM radar_job_languages WHERE origin = 'x28' AND job_id = ANY($1::text[])", ids);
+  await db.query("DELETE FROM radar_job_languages WHERE origin = 'source' AND job_id = ANY($1::text[])", ids);
   await db.query(
     `INSERT INTO radar_job_languages(job_id, language, origin, min_level, requirement, evidence)
-     SELECT t.job_id, l.code, 'x28', CASE t.level WHEN 'ELEMENTARY' THEN 'A2' WHEN 'GOOD' THEN 'B2' WHEN 'NATIVE' THEN 'C2' END, 'unknown', t.phrase
+     SELECT t.job_id, l.code, 'source', CASE t.level WHEN 'ELEMENTARY' THEN 'A2' WHEN 'GOOD' THEN 'B2' WHEN 'NATIVE' THEN 'C2' END, 'unknown', t.phrase
      FROM radar_job_tags t JOIN radar_languages l ON l.code = lower(t.tag_id)
      WHERE t.tag_type = 'LANGUAGE_SKILL' AND t.job_id = ANY($1::text[])`, ids);
-  const languages = (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM radar_job_languages WHERE origin = 'x28' AND job_id = ANY($1::text[])", ids)).rows[0].n;
+  const languages = (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM radar_job_languages WHERE origin = 'source' AND job_id = ANY($1::text[])", ids)).rows[0].n;
   const unknownLanguages = (await db.query<{ tag_id: string }>(
     `SELECT DISTINCT t.tag_id FROM radar_job_tags t LEFT JOIN radar_languages l ON l.code = lower(t.tag_id)
      WHERE t.tag_type = 'LANGUAGE_SKILL' AND l.code IS NULL AND t.job_id = ANY($1::text[]) ORDER BY 1`, ids)).rows.map(row => row.tag_id);
@@ -54,13 +54,13 @@ export async function projectX28Tags(db: Connection, jobIds: string[]) {
      WHERE t.tag_type = 'JOB' AND t.job_id = ANY($1::text[])
      ORDER BY t.job_id, c.is_it DESC, t.position`, ids)).rows;
   const byJob = new Map(first.map(row => [row.job_id, row]));
-  await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text'], ['x28_value', 'jsonb']],
+  await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text'], ['source_value', 'jsonb']],
     jobIds.flatMap(job_id => {
       const row = byJob.get(job_id);
       return [
-        { job_id, field: 'occupation', x28_value: row?.occupation_id ?? null },
-        { job_id, field: 'role_family', x28_value: row?.family_id ?? null },
-        { job_id, field: 'is_it', x28_value: row ? row.is_it : null },
+        { job_id, field: 'occupation', source_value: row?.occupation_id ?? null },
+        { job_id, field: 'role_family', source_value: row?.family_id ?? null },
+        { job_id, field: 'is_it', source_value: row ? row.is_it : null },
       ];
     }), { conflict: ['job_id', 'field'] });
 

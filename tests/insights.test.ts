@@ -41,9 +41,16 @@ test('key figures, insight cards and technologies follow the filter', async cont
   const { highlights, insights, technologies } = all;
   assert.equal(highlights.data.jobs.total, all.postings.data.total);
   assert.equal(highlights.data.entry.count, all.postings.data.entry, 'the same beginner count as M1');
-  assert.ok(highlights.data.reach.count > 0 && highlights.data.reach.count < highlights.data.entry.count);
   const direct = (await db.query<{ n: number }>('SELECT count(DISTINCT company_id)::int AS n FROM radar_universe WHERE NOT via_agency')).rows[0].n;
   assert.equal(highlights.data.employers.total, direct, 'employers are direct employers');
+
+  // The level bar: every level listed, adding up to its base, and unchanged by its own filter.
+  const { levels } = highlights.data;
+  assert.deepEqual(levels.rows.map(row => row.level), ['junior', 'middle', 'senior', 'unknown']);
+  assert.equal(levels.rows.reduce((sum, row) => sum + row.count, 0), levels.base);
+  assert.ok(levels.base > 0 && levels.base <= all.postings.data.total);
+  const junior = await overviewMetrics(db, await readFilter(db, { level: 'junior' }));
+  assert.deepEqual(junior.highlights.data.levels, levels);
 
   // Programming languages, with SQL; tools without methods.
   const languageIds = technologies.data.rows.map(row => row.id);
@@ -55,6 +62,13 @@ test('key figures, insight cards and technologies follow the filter', async cont
   assert.equal(tools.technologies.data.view, 'tools');
   assert.ok(tools.technologies.data.rows.length > 5);
   assert.ok(tools.technologies.data.rows.every(row => !row.ancestors.includes('tech:cat-methods')), 'methods are not tools');
+
+  // A chosen tool is no programming language: the list of languages follows it, the list of tools keeps the others.
+  const [tool] = tools.technologies.data.rows;
+  const byTool = await overviewMetrics(db, await readFilter(db, { skill: tool.id }));
+  assert.equal(byTool.technologies.base, byTool.postings.data.total);
+  assert.ok(byTool.technologies.data.rows.every(row => row.count <= byTool.postings.data.total));
+  assert.equal((await overviewMetrics(db, await readFilter(db, { skill: tool.id, tech: 'tools' }))).technologies.base, all.postings.data.total);
 
   // What to learn: counted in beginner jobs, compared with all jobs; a filtered skill is left out.
   const learn = insights.data.learn;
@@ -71,11 +85,6 @@ test('key figures, insight cards and technologies follow the filter', async cont
   assert.ok(employer && employer.count > 0);
   const filtered = await overviewMetrics(db, await readFilter(db, { company: employer.id }));
   assert.equal(filtered.insights.data.beginnerEmployers.rows[0].id, employer.id);
-
-  // The learner filter narrows the cards to reachable jobs.
-  const learners = await overviewMetrics(db, await readFilter(db, { reach: '1' }));
-  assert.equal(learners.highlights.data.jobs.total, highlights.data.reach.count);
-  assert.equal(learners.insights.data.learn.base, highlights.data.reach.count);
 
   // The gaps that moved to the Quality page.
   const gaps = await postingGaps(db);

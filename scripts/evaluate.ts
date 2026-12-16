@@ -20,8 +20,8 @@ async function main() {
       console.log('No spot checks yet: check postings on /review first.');
     } else {
       console.log(`${result.reviewed_jobs} postings checked by ${result.reviewers.length} reviewer(s); applied model ${result.applied_model ?? 'none'}`);
-      console.table(result.values.map(row => ({ field: row.field, x28: value(row.x28), ai: value(row.ai) })));
-      console.table(result.lists.map(row => ({ field: row.field, x28: list(row.x28), ai: list(row.ai) })));
+      console.table(result.values.map(row => ({ field: row.field, source: value(row.source), ai: value(row.ai) })));
+      console.table(result.lists.map(row => ({ field: row.field, source: list(row.source), ai: list(row.ai) })));
       if (result.models.length) {
         console.log('Models scored on the same truth (unjudged: items the reviewer did not see):');
         console.table(result.models.map(model => ({

@@ -1,5 +1,6 @@
-// x28 ingest (plan step 4, docs/data-model.md §3–7): raw layer → adapter → PII stripping → rules → the x28
-// layer of the star schema, as one pipeline run with a report. Re-running a file creates no duplicates:
+// x28 ingest (plan step 4, docs/data-model.md §3–7): raw layer → adapter → intake gate (lib/pipeline/intake.ts) → PII
+// stripping → rules → the x28 layer of the star schema, as one pipeline run with a report. Only what passes the gate is
+// stored as a job; the rest leaves a short record in radar_job_links. Re-running a file creates no duplicates:
 // raw records are keyed by payload hash, jobs and companies by id, and x28 bridge rows are replaced.
 
 import { createHash } from 'node:crypto';
@@ -7,11 +8,13 @@ import { basename } from 'node:path';
 import type { Connection } from '../data/db';
 import type { CompanyAgencyReason } from '../domain/vocabulary';
 import { resolvedFields } from '../domain/vocabulary';
+import { funnel, gate, writeLinks, type Decision, type GateJob } from './intake';
 import { stripPii } from './pii';
 import { applyResolution, OTHER_IT, readFamilies } from './resolve';
 import { companyAgencyReason, jobAgencyReason, type AgencyLists } from './rules/agency';
 import { findDuplicates } from './rules/duplicates';
 import { readEntryTerms } from './rules/entry-level';
+import { readTitleRules } from './rules/it-titles';
 import { qualityFlags, zurichDate } from './rules/flags';
 import { jobLocations } from './rules/locations';
 import { activeRun, finishRun, startRun } from './runs';
@@ -31,7 +34,7 @@ export function canonicalJson(value: unknown): string {
   }
   return JSON.stringify(value) ?? 'null';
 }
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+export const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
 /** One row per tag type and id: the first occurrence, except that a language keeps its highest level. */
 export function distinctTags(tags: X28Tag[]) {
@@ -54,18 +57,21 @@ export type IngestOptions = {
   configDirectory?: string;
 };
 
-export async function ingestX28(db: Connection, records: unknown[], options: IngestOptions) {
-  const reference = (await db.query<{ cantons: number; families: number }>(
-    `SELECT (SELECT count(*)::int FROM radar_cantons) AS cantons,
-            (SELECT count(*)::int FROM radar_role_family_catalog WHERE id IN ('rf:other-it', 'rf:non-it')) AS families`)).rows[0];
-  if (!reference.cantons || reference.families < 2) throw new Error('Reference data is missing: run `npm run taxonomy -- sync catalogues` first.');
-  if (await activeRun(db, 'ingest', SOURCE)) throw new Error('An x28 ingest is already running.');
+/** The neutral shape the intake gate reads. */
+const gateJob = (job: X28Job): GateJob => ({
+  id: job.id, source: SOURCE, externalId: job.externalId, url: job.url, title: job.title, text: job.text, createdAt: job.createdAt,
+  company: { name: job.company.name, uid: job.company.uid }, cantons: job.cantons,
+});
 
+type Posting = { job: X28Job; raw: unknown };
+
+/** Adapts every record and runs the intake gate over them. Reads the database and writes nothing. */
+async function prepare(db: Connection, records: unknown[], options: IngestOptions) {
   // Adapt every record; a repeated id keeps the most recently updated version.
   const warnings: string[] = [];
   const warn = (message: string) => { if (warnings.length < MAX_WARNINGS) warnings.push(message); };
   const invalid: string[] = [];
-  const postings = new Map<string, { job: X28Job; raw: unknown }>();
+  const postings = new Map<string, Posting>();
   let repeated = 0;
   records.forEach((record, index) => {
     const adapted = adaptX28(record);
@@ -88,15 +94,43 @@ export async function ingestX28(db: Connection, records: unknown[], options: Ing
   const asOf = options.asOf ?? zurichDate(latest);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || Number.isNaN(Date.parse(asOf))) throw new Error(`Invalid as-of date "${asOf}"; use YYYY-MM-DD.`);
   const entry = await readEntryTerms(options.configDirectory);
+  const decisions = await gate(db, SOURCE, [...postings.values()].map(({ job }) => gateJob(job)), await readTitleRules(options.configDirectory));
+  const intake = funnel(decisions, records.length, invalid.length, repeated);
+  return { postings: [...postings.values()], decisions, intake, asOf, entry, warnings, warn, invalid, repeated };
+}
+
+const INTAKE_STORED = ['seen', 'new', 'to_check'];
+
+/** What a load would do, without doing it: the funnel and a sample of what the gate turned away. */
+export async function previewX28(db: Connection, records: unknown[], options: IngestOptions) {
+  const { decisions, intake, asOf, warnings } = await prepare(db, records, options);
+  const sample = (outcome: Decision['outcome']) => decisions.filter(decision => decision.outcome === outcome).slice(0, 10)
+    .map(decision => ({ id: decision.job.id, title: decision.job.title, reason: decision.reason, twin: decision.twin }));
+  return { report: { as_of: asOf, ...intake, not_it_sample: sample('not_it'), linked_sample: sample('linked'), to_check_sample: sample('to_check') }, warnings };
+}
+
+export async function ingestX28(db: Connection, records: unknown[], options: IngestOptions) {
+  const reference = (await db.query<{ cantons: number; families: number }>(
+    `SELECT (SELECT count(*)::int FROM radar_cantons) AS cantons,
+            (SELECT count(*)::int FROM radar_role_family_catalog WHERE id IN ('rf:other-it', 'rf:non-it')) AS families`)).rows[0];
+  if (!reference.cantons || reference.families < 2) throw new Error('Reference data is missing: run `npm run taxonomy -- sync catalogues` first.');
+  if (await activeRun(db, 'ingest', SOURCE)) throw new Error('An x28 ingest is already running.');
+  const { postings, decisions, intake, asOf, entry, warnings, warn, invalid, repeated } = await prepare(db, records, options);
 
   const runId = await startRun(db, 'ingest', SOURCE, basename(options.input), asOf);
   try {
-    const stats = await db.transaction(tx => load(tx, runId, [...postings.values()], asOf, entry, warn));
+    const stored = new Set(decisions.filter(decision => INTAKE_STORED.includes(decision.outcome)).map(decision => decision.job.id));
+    const stats = await db.transaction(async tx => {
+      const loaded = await load(tx, runId, postings.filter(({ job }) => stored.has(job.id)), postings, asOf, entry, warn);
+      await writeLinks(tx, SOURCE, runId, asOf, decisions);
+      return loaded;
+    });
     const report = {
       as_of: asOf,
       records: records.length,
       invalid: invalid.length,
       repeated_ids: repeated,
+      intake,
       ...stats,
       summary: { ...await jobSummary(db, SOURCE), as_of: stats.flags_as_of },
     };
@@ -122,7 +156,8 @@ export async function reprojectX28(db: Connection, configDirectory?: string) {
   });
 }
 
-async function load(db: Connection, runId: string, postings: { job: X28Job; raw: unknown }[], asOf: string,
+/** Stores the postings that passed the gate; the raw layer keeps every valid record, so that a rejection can be judged again. */
+async function load(db: Connection, runId: string, postings: Posting[], everyPosting: Posting[], asOf: string,
   entry: Awaited<ReturnType<typeof readEntryTerms>>, warn: (message: string) => void) {
   const jobs = postings.map(posting => posting.job);
   const ids = jobs.map(job => job.id);
@@ -130,8 +165,8 @@ async function load(db: Connection, runId: string, postings: { job: X28Job; raw:
   // Raw layer: one row per distinct payload, so an unchanged posting adds nothing.
   const existing = new Set((await db.query<{ key: string }>(
     "SELECT external_id || '|' || payload_hash AS key FROM radar_raw_records WHERE source = $1 AND external_id = ANY($2::text[])",
-    [SOURCE, jobs.map(job => job.externalId)])).rows.map(row => row.key));
-  const raws = postings.map(({ job, raw }) => ({ source: SOURCE, external_id: job.externalId, payload_hash: sha256(canonicalJson(raw)), run_id: runId, payload: raw }))
+    [SOURCE, everyPosting.map(({ job }) => job.externalId)])).rows.map(row => row.key));
+  const raws = everyPosting.map(({ job, raw }) => ({ source: SOURCE, external_id: job.externalId, payload_hash: sha256(canonicalJson(raw)), run_id: runId, payload: raw }))
     .filter(row => !existing.has(`${row.external_id}|${row.payload_hash}`));
   await bulkInsert(db, 'radar_raw_records',
     [['source', 'text'], ['external_id', 'text'], ['payload_hash', 'text'], ['run_id', 'text'], ['payload', 'jsonb']],
@@ -184,7 +219,7 @@ async function load(db: Connection, runId: string, postings: { job: X28Job; raw:
     const reason = jobAgencyReason(companyReasons.get(job.company.id) ?? null, text ?? '', lists);
     return {
       id: job.id, source: SOURCE, external_id: job.externalId, url: job.url, title: job.title, sample: job.sample,
-      created_at: job.createdAt, updated_at: job.updatedAt, first_seen: asOf, last_seen: asOf, deleted: job.deleted,
+      created_at: job.createdAt, updated_at: job.updatedAt, closed_at: job.closedAt, first_seen: asOf, last_seen: asOf, deleted: job.deleted,
       company_id: job.company.id, workload_min: job.workloadMin, workload_max: job.workloadMax,
       via_agency: reason !== null, agency_reason: reason, text_clean: text, text_hash: text ? sha256(text) : null,
       run_id: runId, role_family_id: OTHER_IT, is_it: true,
@@ -193,16 +228,16 @@ async function load(db: Connection, runId: string, postings: { job: X28Job; raw:
   const applied = new Map<string, boolean>();
   for (let start = 0; start < jobRows.length; start += 500) {
     const { rows } = await db.query<{ id: string; inserted: boolean }>(
-      `INSERT INTO radar_jobs(id, source, external_id, url, title, sample, created_at, updated_at, first_seen, last_seen, deleted,
+      `INSERT INTO radar_jobs(id, source, external_id, url, title, sample, created_at, updated_at, closed_at, first_seen, last_seen, deleted,
          company_id, workload_min, workload_max, via_agency, agency_reason, text_clean, text_hash, run_id, role_family_id, is_it)
-       SELECT id, source, external_id, url, title, sample, created_at, updated_at, first_seen, last_seen, deleted,
+       SELECT id, source, external_id, url, title, sample, created_at, updated_at, closed_at, first_seen, last_seen, deleted,
          company_id, workload_min, workload_max, via_agency, agency_reason, text_clean, text_hash, run_id, role_family_id, is_it
        FROM jsonb_to_recordset($1::jsonb) AS t(id text, source text, external_id text, url text, title text, sample text,
-         created_at timestamptz, updated_at timestamptz, first_seen date, last_seen date, deleted boolean, company_id text,
+         created_at timestamptz, updated_at timestamptz, closed_at timestamptz, first_seen date, last_seen date, deleted boolean, company_id text,
          workload_min smallint, workload_max smallint, via_agency boolean, agency_reason text, text_clean text, text_hash text,
          run_id text, role_family_id text, is_it boolean)
        ON CONFLICT (id) DO UPDATE SET url = excluded.url, title = excluded.title, sample = excluded.sample,
-         created_at = excluded.created_at, updated_at = excluded.updated_at, deleted = excluded.deleted,
+         created_at = excluded.created_at, updated_at = excluded.updated_at, closed_at = excluded.closed_at, deleted = excluded.deleted,
          company_id = excluded.company_id, workload_min = excluded.workload_min, workload_max = excluded.workload_max,
          via_agency = excluded.via_agency, agency_reason = excluded.agency_reason, text_clean = excluded.text_clean,
          text_hash = excluded.text_hash, run_id = excluded.run_id
@@ -242,10 +277,11 @@ async function load(db: Connection, runId: string, postings: { job: X28Job; raw:
   }
 
   // x28 values of the scalar fields; AI and manual values stay untouched.
-  await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text'], ['x28_value', 'jsonb']],
+  await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text'], ['source_value', 'jsonb']],
     appliedJobs.flatMap(job => [
-      { job_id: job.id, field: 'posting_language', x28_value: job.language },
-      { job_id: job.id, field: 'entry_level', x28_value: job.junior },
+      { job_id: job.id, field: 'posting_language', source_value: job.language },
+      { job_id: job.id, field: 'entry_level', source_value: job.junior },
+      { job_id: job.id, field: 'seniority', source_value: job.level },
     ]), { conflict: ['job_id', 'field'] });
   await bulkInsert(db, 'radar_job_fields', [['job_id', 'text'], ['field', 'text']],
     appliedJobs.flatMap(job => resolvedFields.map(field => ({ job_id: job.id, field }))), { conflict: ['job_id', 'field'], update: [] });
@@ -279,7 +315,7 @@ async function load(db: Connection, runId: string, postings: { job: X28Job; raw:
   const inserted = [...applied.values()].filter(Boolean).length;
   return {
     jobs: { loaded: jobs.length, new: inserted, updated: applied.size - inserted, skipped_older: jobs.length - applied.size },
-    raw: { new: raws.length, unchanged: postings.length - raws.length },
+    raw: { new: raws.length, unchanged: everyPosting.length - raws.length },
     companies: companyRows.length,
     pii,
     tags,

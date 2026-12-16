@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, database } from '../lib/data/db';
 import { enrichSchema, systemPrompt } from '../lib/ai/enrich-job';
-import { emptyUsage, OpenRouterError, type ChatRequest, type OpenRouterClient } from '../lib/ai/openrouter';
+import { emptyUsage, keyStatus, OpenRouterError, type ChatRequest, type OpenRouterClient } from '../lib/ai/openrouter';
 import { quoteMatcher, verifyEnrichment, type Reference } from '../lib/ai/verify';
-import { compareModels, enrichmentSetup, runEnrichment } from '../lib/pipeline/enrich';
+import { ASSUMED_COST_PER_TEXT, compareModels, enrichmentSetup, estimateEnrichment, runEnrichment } from '../lib/pipeline/enrich';
 import { ingestX28 } from '../lib/pipeline/load';
 import { enrichmentStatus } from '../lib/pipeline/status';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
@@ -27,7 +27,7 @@ const reference: Reference = {
 const answer = (change: Record<string, unknown> = {}) => ({
   is_it: { value: true, quote: 'Junior Python Developer' },
   role_family: { id: 'rf:software-developer', quote: 'Junior Python Developer' },
-  entry_level: { value: 'unknown', quote: null },
+  seniority: { value: 'unknown', quote: null },
   experience_min_years: { value: null, quote: null },
   education_level: { id: null, quote: null },
   remote: { value: null, quote: null },
@@ -50,10 +50,10 @@ test('quotes must occur in the posting; failing fields and items are dropped and
 
   const posting = { title: 'Junior Python Developer', text: 'Du arbeitest mit Python. Teamfähigkeit. Abgeschlossene Lehre. 3 Jahre Erfahrung.' };
   assert.deepEqual(verifyEnrichment([], posting, reference), { enrichment: null, errors: ['the answer is not a JSON object'] });
-  assert.deepEqual(verifyEnrichment({ is_it: null }, posting, reference).errors, ['the answer lacks role_family, entry_level, experience_min_years, education_level, remote, text_language, tools, languages, soft_skills']);
+  assert.deepEqual(verifyEnrichment({ is_it: null }, posting, reference).errors, ['the answer lacks role_family, seniority, experience_min_years, education_level, remote, text_language, tools, languages, soft_skills']);
 
   const { enrichment, errors } = verifyEnrichment(answer({
-    entry_level: { value: 'no', quote: '3 Jahre Erfahrung' },
+    seniority: { value: 'mid', quote: '3 Jahre Erfahrung' },
     experience_min_years: { value: 40, quote: '3 Jahre Erfahrung' },
     education_level: { id: 'efz', quote: 'Abgeschlossene Lehre' },
     remote: { value: 'sometimes', quote: 'Teamfähigkeit' },
@@ -66,6 +66,7 @@ test('quotes must occur in the posting; failing fields and items are dropped and
   assert.deepEqual(enrichment, {
     is_it: { value: true, quote: 'Junior Python Developer' },
     role_family: { value: 'rf:software-developer', quote: 'Junior Python Developer' },
+    seniority: { value: 'mid', quote: '3 Jahre Erfahrung' },
     entry_level: { value: false, quote: '3 Jahre Erfahrung' },
     experience_min_years: null,
     education_level: { value: 'efz', quote: 'Abgeschlossene Lehre' },
@@ -155,12 +156,12 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   await ingestX28(db, [
     posting('3001', 'Junior Python Developer', 901, developer),
     posting('3002', 'Python Developer (Junior)', 902, developer),
-    posting('3003', 'Pflegefachfrau HF', 903, 'Pflegefachfrau HF für unsere Station. Abgeschlossene Ausbildung HF.'),
+    posting('3003', 'Fachperson Betreuung HF', 903, 'Fachperson Betreuung HF für unsere Station. Abgeschlossene Ausbildung HF.'),
     posting('3004', 'Systemtechniker', 904, 'Systemtechniker für unseren Support.'),
   ], { input: 'synthetic.json' });
 
   const developerAnswer = answer({
-    entry_level: { value: 'yes', quote: 'Junior Python Developer' },
+    seniority: { value: 'junior', quote: 'Junior Python Developer' },
     experience_min_years: { value: 1, quote: 'Erste Erfahrung mit SQL' },
     remote: { value: 'hybrid', quote: 'Home Office möglich' },
     tools: [
@@ -179,8 +180,8 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
     soft_skills: [{ id: 'soft:teamwork', quote: 'Teamfähigkeit ist wichtig' }],
   });
   const nurseAnswer = answer({
-    is_it: { value: true, quote: 'Pflegefachfrau HF' },
-    role_family: { id: 'rf:non-it', quote: 'Pflegefachfrau HF' },
+    is_it: { value: true, quote: 'Fachperson Betreuung HF' },
+    role_family: { id: 'rf:non-it', quote: 'Fachperson Betreuung HF' },
     education_level: { id: 'hf', quote: 'Abgeschlossene Ausbildung HF' },
   });
   const supportAnswer = answer({
@@ -191,7 +192,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
     if (title === 'Junior Python Developer') {
       return attempt === 1 ? { ...developerAnswer, tools: [...developerAnswer.tools, { name: 'Kotlin', requirement: 'required', quote: 'Du arbeitest mit Kotlin' }] } : developerAnswer;
     }
-    if (title === 'Pflegefachfrau HF') return nurseAnswer;
+    if (title === 'Fachperson Betreuung HF') return nurseAnswer;
     if (title === 'Systemtechniker') return supportDown ? new OpenRouterError('HTTP 400: bad request', 400, false) : supportAnswer;
     throw new Error(`unexpected title ${title}`);
   });
@@ -202,7 +203,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   const first = await runEnrichment(db, { ai, concurrency: 2 });
   assert.equal(first.report.texts, 3, 'the two developer postings share one text');
   assert.deepEqual(ai.calls.map(call => `${call.title} ${call.attempt}`).sort(),
-    ['Junior Python Developer 1', 'Junior Python Developer 2', 'Pflegefachfrau HF 1', 'Pflegefachfrau HF 2', 'Systemtechniker 1']);
+    ['Fachperson Betreuung HF 1', 'Fachperson Betreuung HF 2', 'Junior Python Developer 1', 'Junior Python Developer 2', 'Systemtechniker 1']);
   assert.deepEqual([first.report.asked, first.report.retried, first.report.clean, first.report.with_errors, first.report.failed], [3, 2, 1, 1, 1]);
   assert.equal(first.report.usage.total.cost_usd, 0.01);
   const stored = (await db.query<{ job_id: string; valid: boolean; errors: string[]; cost_usd: string }>(
@@ -216,6 +217,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
     .map(row => [row.field, [row.ai_value, row.resolved_value, row.resolved_origin]]));
   const second = await fields('x28:3002');
   assert.deepEqual(second.entry_level, [true, true, 'ai']);
+  assert.deepEqual(second.seniority, ['junior', 'junior', 'ai']);
   assert.deepEqual(second.remote, ['hybrid', 'hybrid', 'ai']);
   assert.deepEqual(second.experience_min_years, [1, 1, 'ai']);
   assert.deepEqual(second.role_family, ['rf:software-developer', 'rf:software-developer', 'ai']);
@@ -251,7 +253,7 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   // Another model is stored for comparison without touching the applied values.
   const other = fakeModel('fake/other', title => title === 'Junior Python Developer'
     ? { ...developerAnswer, remote: { value: null, quote: null }, tools: developerAnswer.tools.slice(0, 1) }
-    : title === 'Pflegefachfrau HF' ? answer({ is_it: { value: false, quote: 'Pflegefachfrau HF' }, role_family: { id: 'rf:non-it', quote: 'Pflegefachfrau HF' } }) : supportAnswer);
+    : title === 'Fachperson Betreuung HF' ? answer({ is_it: { value: false, quote: 'Fachperson Betreuung HF' }, role_family: { id: 'rf:non-it', quote: 'Fachperson Betreuung HF' } }) : supportAnswer);
   const compared = await runEnrichment(db, { ai: other, apply: false });
   assert.equal(compared.report.applied, null);
   assert.deepEqual((await fields('x28:3001')).remote, ['hybrid', 'hybrid', 'ai']);
@@ -263,16 +265,26 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   assert.equal(pairs[0].fields.remote, 2 / 3);
   assert.equal(pairs[0].fields.is_it, 2 / 3, 'the first model has no is_it for the nurse');
 
+  // The estimate counts only what is not answered yet, and prices a text from what this model's answers cost so far.
+  const known = await estimateEnrichment(db, 'fake/model');
+  assert.deepEqual([known.texts, known.answered, known.to_read, known.basis, known.estimated_usd], [3, 3, 0, 'history', 0]);
+  assert.ok(known.per_text_usd > 0);
+  const forced = await estimateEnrichment(db, 'fake/model', { force: true, limit: 2 });
+  assert.equal(forced.to_read, 2);
+  assert.equal(forced.estimated_usd, Math.round(2 * known.per_text_usd * 1e4) / 1e4);
+  const fresh = await estimateEnrichment(db, 'fake/never-asked');
+  assert.deepEqual([fresh.answered, fresh.to_read, fresh.basis, fresh.per_text_usd, fresh.estimated_usd], [0, 3, 'assumed', ASSUMED_COST_PER_TEXT, 0.0045]);
+
   // --force asks again and keeps one valid answer per text.
   await runEnrichment(db, { ai, force: true, limit: 1 });
   assert.deepEqual((await db.query("SELECT text_hash FROM radar_enrichments WHERE model = 'fake/model' AND valid GROUP BY text_hash HAVING count(*) > 1")).rows, []);
   await assert.rejects(runEnrichment(db, { ai, configDirectory: join(directory, 'missing') }), /ENOENT|missing/);
 
   // A spent key stops the run: nothing is stored for the refused text, and the run is marked failed.
-  const broke = fakeModel('fake/broke', title => title === 'Pflegefachfrau HF'
+  const broke = fakeModel('fake/broke', title => title === 'Fachperson Betreuung HF'
     ? new OpenRouterError('HTTP 403: Key limit exceeded (total limit)', 403, false) : developerAnswer);
   await assert.rejects(runEnrichment(db, { ai: broke, concurrency: 1 }), /Enrichment stopped after 1 of 3 texts .*Key limit exceeded.*run again to continue/);
-  assert.deepEqual(broke.calls.map(call => call.title), ['Junior Python Developer', 'Pflegefachfrau HF'], 'no request after the refusal');
+  assert.deepEqual(broke.calls.map(call => call.title), ['Junior Python Developer', 'Fachperson Betreuung HF'], 'no request after the refusal');
   assert.equal((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM radar_enrichments WHERE model = 'fake/broke'")).rows[0].n, 1);
   assert.deepEqual((await db.query("SELECT status FROM radar_pipeline_runs WHERE kind = 'enrich' ORDER BY started_at DESC LIMIT 1")).rows, [{ status: 'failed' }]);
   // Ten failures in a row stop it too.
@@ -296,4 +308,12 @@ test('an enrichment run: cache by text, retry, failures as issues, AI values res
   assert.equal(status.texts, 3);
   assert.equal(status.issues.invalid_ai, 1);
   assert.ok(status.fields.some(field => field.field === 'remote' && field.ai_only === 2));
+});
+
+test('the key limit is read as numbers, and a refusal or a missing key is an error', async () => {
+  const answers = (body: unknown, status = 200) => async () => new Response(JSON.stringify(body), { status });
+  assert.deepEqual(await keyStatus({ apiKey: 'test-key-not-real', fetch: answers({ data: { limit: 10, limit_remaining: 7.5, usage: 2.5 } }) }), { limit: 10, remaining: 7.5, used: 2.5 });
+  assert.deepEqual(await keyStatus({ apiKey: 'test-key-not-real', fetch: answers({ data: { limit: null, limit_remaining: null, usage: 1 } }) }), { limit: null, remaining: null, used: 1 });
+  await assert.rejects(keyStatus({ apiKey: 'test-key-not-real', fetch: answers({}, 401) }), /HTTP 401/);
+  await assert.rejects(keyStatus({ apiKey: '' }), /OPENROUTER_API_KEY/);
 });

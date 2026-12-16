@@ -62,48 +62,182 @@
   font-size: 12.5px;
   color: var(--faint);
 }
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 11px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--muted);
-  transition: border-color .15s, color .15s, background .15s;
-}
-.toggle:hover {
-  border-color: var(--accent-line);
-  background: var(--card);
-  color: var(--accent-dark);
-}
-
-/* "+ Canton", "+ Employer", ...: selects that look like the dashed "+" chips and add one value each. */
+/* One menu per filter: a button, and under it a list with a search field and checkboxes. */
 .add {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-.add form {
-  margin: 0;
+.menu {
+  position: relative;
 }
-.addSelect {
-  /* A select is as wide as its longest option; a fixed width keeps the row short, the open list still shows full names. */
-  width: 138px;
-  height: 30px !important;
-  padding: 0 28px 0 11px !important;
-  border: 1px dashed var(--line-strong) !important;
-  border-radius: 999px !important;
-  box-shadow: none !important;
-  font-size: 12.5px !important;
+.menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 12.5px;
   font-weight: 500;
-  color: var(--ink-2) !important;
-  background-position: right 8px center !important;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
 }
-.addSelect:hover {
-  border-color: var(--accent-line) !important;
-  color: var(--accent-dark) !important;
+.menu summary::-webkit-details-marker {
+  display: none;
 }
+.menu summary::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin: -3px 0 0 2px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  opacity: .6;
+}
+.menu summary:hover,
+.menu[open] summary,
+.menu summary[data-on] {
+  border-color: var(--accent-line);
+  color: var(--accent-dark);
+}
+.menu summary[data-on] {
+  background: var(--soft);
+}
+.menu summary b {
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  line-height: 17px;
+  text-align: center;
+}
+.pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+}
+.menu[data-align='end'] .pop {
+  left: auto;
+  right: 0;
+}
+.pop .search {
+  width: 100%;
+  height: 32px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.options {
+  max-height: 290px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.options fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.options fieldset:has(label[data-head]) + fieldset {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.options label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 5px 6px;
+  border-radius: 7px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.options label[data-depth='1'] {
+  padding-left: 30px;
+}
+.options label[data-depth='2'] {
+  padding-left: 54px;
+}
+.options label[data-head] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.options label:has(input:disabled) {
+  color: var(--faint);
+}
+.options label[hidden],
+.options fieldset[hidden] {
+  display: none;
+}
+.options label:hover {
+  background: var(--soft);
+}
+.options input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.options span {
+  flex: 1;
+  min-width: 0;
+}
+.options small {
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.options p {
+  margin: 0;
+  padding: 8px 6px;
+  color: var(--faint);
+}
+.popFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.popFoot button.clear {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* On a phone the list is a sheet at the bottom of the screen, so it never leaves the window. */
+@media (max-width: 600px) {
+  .pop,
+  .menu[data-align='end'] .pop {
+    position: fixed;
+    inset: auto 8px 8px;
+    width: auto;
+  }
+}
+
+.pop[data-period] { width: 240px; }

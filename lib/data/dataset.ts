@@ -1,14 +1,17 @@
-// Which data a request sees (docs/restructure-plan.md R3): signed-in staff get the real database, guests the
-// demo database. Only the session decides; no URL parameter can switch it, so a guest request never opens
-// the real database. Cached per request, so the layout and the page share one answer.
+// Which data a request sees (docs/architecture.md, R3): signed-in staff get the real database; guests the second
+// database, which holds the public copy of the Headcount Labs jobs (lib/data/public-copy.ts), or generated demo
+// postings while there is nothing to copy. Only the session decides; no URL parameter can switch it. Cached per
+// request, so the layout and the page share one answer.
 
 import { cache } from 'react';
 import { staffSession } from '../auth/session';
 import { database, databaseEnabled, demoDatabase, type Connection } from './db';
+import { publicCopy } from './public-copy';
 import { ensureDemo } from '../sources/demo';
 import type { StaffRole } from '../auth/staff';
 
-export type DatasetKind = 'real' | 'demo';
+/** real: everything, for staff; open: the public copy, for guests; demo: generated postings, when there is no copy. */
+export type DatasetKind = 'real' | 'open' | 'demo';
 export type Dataset = {
   kind: DatasetKind;
   /** null when that database is not configured. */
@@ -19,18 +22,19 @@ export type Dataset = {
 export const currentDataset = cache(async (): Promise<Dataset> => {
   const staff = await staffSession();
   if (staff) return { kind: 'real', db: databaseEnabled() ? await database() : null, staff };
-  return { kind: 'demo', db: await openDemo(), staff: null };
+  return { ...await openGuest(), staff: null };
 });
 
-/** The demo database, filled on first use; null (and a log line) when it cannot be opened, so guests see a notice. */
-export async function openDemo() {
+/** The guests' database; null (and a log line) when it cannot be opened, so guests see a notice. */
+export async function openGuest(): Promise<{ kind: DatasetKind; db: Connection | null }> {
   try {
     const db = await demoDatabase();
+    if (databaseEnabled() && await publicCopy(database, db)) return { kind: 'open', db };
     await ensureDemo(db);
-    return db;
+    return { kind: 'demo', db };
   } catch (error) {
-    console.error('Demo database unavailable:', error);
-    return null;
+    console.error('Guest database unavailable:', error);
+    return { kind: 'demo', db: null };
   }
 }
 

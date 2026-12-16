@@ -2,6 +2,7 @@
 // filter checks, the figures and their links, the limits, and that no posting text or title reaches the model.
 // Generated postings only.
 
+import { phaseAfter, usualSeconds } from '../lib/radar/phases';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -40,11 +41,11 @@ const call = (id: string, name: string, args: unknown) => ({ id, name, arguments
 const toolResults = (request: ConverseRequest) => request.messages.flatMap(message => (message.role === 'tool' ? [JSON.parse(message.content)] : []));
 
 test('the tool filter and the page filter read like a page', () => {
-  assert.deepEqual(toolQuery({ canton: ['ZH', ' '], role: 'rf:data', beginners: true, our_learners: false, direct_employers_only: true, from: '2026-09', skill_match: 'all' }), {
+  assert.deepEqual(toolQuery({ canton: ['ZH', ' '], role: 'rf:data', beginners: true, no_degree: false, direct_employers_only: true, from: '2026-09', skill_match: 'all' }), {
     canton: ['ZH'], role: ['rf:data'], entry: '1', agencies: 'exclude', from: '2026-09', skill_match: 'all',
   });
   assert.deepEqual(toolQuery(null), {});
-  assert.deepEqual(toolFilter({ ...emptyFilter(), canton: ['ZH'], reach: true, to: '2026-11' }), { canton: ['ZH'], our_learners: true, to: '2026-11' });
+  assert.deepEqual(toolFilter({ ...emptyFilter(), canton: ['ZH'], englishOnly: true, to: '2026-11' }), { canton: ['ZH'], english_only: true, to: '2026-11' });
   assert.equal(fold('Zürich, Genève'), 'zurich geneve');
   assert.equal(fold('C# / .NET'), 'c# .net');
 });
@@ -276,7 +277,7 @@ test('AI Radar answers from the tools on the demo data', async context => {
   assert.deepEqual(bars.links.map(link => link.label), ['Open in Builder', 'Show jobs']);
   assert.match(bars.links[0].href, /^\/builder\?.*x=role/);
   // Each figure names the page the Tour shows it on, with the same filter, and the panel there.
-  assert.deepEqual(figures.map(figure => figure.view?.target), ['result', 'key-figures', 'insights', 'result']);
+  assert.deepEqual(figures.map(figure => figure.view?.target), ['result', 'key-figures', 'technologies', 'result']);
   assert.equal(bars.view?.href, bars.links[0].href);
   assert.match(figures[1].view?.href ?? '', /^\/\?(.*&)?canton=ZH/);
   assert.match(figures[3].view?.href ?? '', /^\/builder\?.*view=trend/);
@@ -470,4 +471,14 @@ test('Tour and Grains answer with a checked script: one retry, then plain text',
   assert.match(toolResults(early.model.requests[1])[1].error, /Call present alone/);
   assert.equal(early.done.script?.steps, 1);
   assert.ok(!early.events.some(event => event.type === 'followUps'), 'no follow-ups, no event');
+});
+
+test('the waiting card moves forward through its phases and knows the usual time', () => {
+  let phase = 0;
+  for (const event of ['status', 'figure', 'status'] as const) phase = phaseAfter(phase, event);
+  assert.equal(phase, 2, 'a later tool call does not take a phase back');
+  assert.equal(phaseAfter(0, 'status'), 1);
+  assert.equal(phaseAfter(0, 'delta'), 2);
+  assert.equal(usualSeconds([]), null);
+  assert.equal(usualSeconds([30, 10, 12]), 12);
 });

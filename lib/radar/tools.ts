@@ -9,8 +9,8 @@ import { dayLabel, number, percent, periodLabel } from '../format';
 import { MIN_BASE_SHARE } from '../metrics/constants';
 import { BUILDER_PATH, builderQuery, builderTable, builderTrend, dimensionKeys, dimensions, groupFilter, isDimension, pickGroups, type BuilderState, type DimensionKey } from '../metrics/builder';
 import { filterHref, OVERVIEW_PATH, selectionLabel } from '../metrics/explorer';
-import { educationBuckets, experienceBuckets, hardSkillRowsSql, readFilter, type Filter } from '../metrics/filter';
-import { SNAPSHOT_CAVEAT, trendsMetric, type Source, type TrendRow } from '../metrics/index';
+import { educationBuckets, experienceBuckets, hardSkillRowsSql, levelBuckets, readFilter, type Filter } from '../metrics/filter';
+import { narrowNote, SNAPSHOT_CAVEAT, trendsMetric, type Source, type TrendRow } from '../metrics/index';
 import { highlightsMetric, insightsMetric, percentChange, pointChange, PROGRAMMING, SQL, technologyLabel } from '../metrics/insights';
 import { JOBS_PATH } from '../metrics/jobs';
 import type { Query } from '../query';
@@ -24,8 +24,8 @@ export type ToolOutcome = { result: Record<string, unknown>; figures: FigureDraf
 
 /** Tool filter keys and the URL parameters (and Filter lists) they stand for. */
 const listParameters = {
-  canton: 'canton', role: 'role', occupation: 'occ', skill: 'skill', soft_skill: 'soft',
-  language: 'lang', employer: 'company', experience: 'exp', education: 'edu',
+  canton: 'canton', role: 'role', skill: 'skill', soft_skill: 'soft',
+  language: 'lang', employer: 'company', experience: 'exp', education: 'edu', level: 'level', source: 'source',
 } as const;
 
 const ids = (description: string) => ({ type: 'array', items: { type: 'string' }, description });
@@ -35,7 +35,6 @@ const filterSchema = {
   properties: {
     canton: ids('Canton codes, such as ZH, BE, VD, GE.'),
     role: ids('Role family ids.'),
-    occupation: ids('Occupation ids.'),
     skill: ids('Hard skill ids: skill areas, skills, tools and programming languages.'),
     skill_match: { type: 'string', enum: ['any', 'all'], description: 'With several skills: jobs with any of them (the default) or with all of them.' },
     soft_skill: ids('Soft skill ids.'),
@@ -43,9 +42,12 @@ const filterSchema = {
     employer: ids('Employer ids.'),
     experience: { type: 'array', items: { type: 'string', enum: [...experienceBuckets] }, description: 'Years of experience asked.' },
     education: { type: 'array', items: { type: 'string', enum: [...educationBuckets] }, description: 'Education asked: none, vocational (EBA, EFZ), tertiary (HF, FH, university).' },
+    level: { type: 'array', items: { type: 'string', enum: [...levelBuckets] }, description: 'Level of the position; unknown = not stated.' },
+    source: ids('Where the postings came from: x28, techmap, headcountlabs.'),
     beginners: { type: 'boolean', description: 'Only jobs open to beginners.' },
-    our_learners: { type: 'boolean', description: 'Only jobs for our learners: open to beginners and no German above B1.' },
     direct_employers_only: { type: 'boolean', description: 'Leave out jobs posted through recruitment agencies.' },
+    english_only: { type: 'boolean', description: 'Only jobs that ask for English and no other language.' },
+    no_degree: { type: 'boolean', description: 'Only jobs where vocational training or no formal qualification is enough.' },
     from: { type: 'string', description: 'First created month, YYYY-MM.' },
     to: { type: 'string', description: 'Last created month, YYYY-MM.' },
   },
@@ -65,8 +67,9 @@ export function toolQuery(input: unknown): Query {
   }
   if (filter.skill_match === 'all') query.skill_match = 'all';
   if (filter.beginners === true) query.entry = '1';
-  if (filter.our_learners === true) query.reach = '1';
   if (filter.direct_employers_only === true) query.agencies = 'exclude';
+  if (filter.english_only === true) query.english = '1';
+  if (filter.no_degree === true) query.degree = 'none';
   for (const end of ['from', 'to'] as const) if (typeof filter[end] === 'string') query[end] = filter[end];
   return query;
 }
@@ -77,8 +80,9 @@ export function toolFilter(filter: Filter): Record<string, unknown> {
   for (const [key, parameter] of Object.entries(listParameters)) if (filter[parameter].length) out[key] = [...filter[parameter]];
   if (filter.skillMatch === 'all' && filter.skill.length > 1) out.skill_match = 'all';
   if (filter.entry) out.beginners = true;
-  if (filter.reach) out.our_learners = true;
   if (filter.excludeAgencies) out.direct_employers_only = true;
+  if (filter.englishOnly) out.english_only = true;
+  if (filter.noDegree) out.no_degree = true;
   if (filter.from) out.from = filter.from;
   if (filter.to) out.to = filter.to;
   return out;
@@ -117,7 +121,7 @@ const grainsHref = (filter: Filter, scene: GrainScene, x?: DimensionKey | null, 
 
 // find_values ------------------------------------------------------------------------------------------------
 
-const kinds = ['canton', 'role', 'occupation', 'skill', 'soft_skill', 'language', 'employer'] as const;
+const kinds = ['canton', 'role', 'skill', 'soft_skill', 'language', 'employer'] as const;
 type Kind = typeof kinds[number];
 
 /** Each kind with its values that occur in IT jobs, their job counts, and extra words to match (other names). */
@@ -127,8 +131,6 @@ const candidatesSql: Record<Kind, string> = {
     FROM radar_cantons c`,
   role: `SELECT f.id, f.label_en AS label, NULL::text AS level, NULL::text AS parent, '' AS words,
     (SELECT count(*) FROM radar_universe u WHERE u.role_family_id = f.id)::int AS jobs FROM radar_role_family_catalog f WHERE f.is_it`,
-  occupation: `SELECT o.id, o.label_en AS label, NULL::text AS level, NULL::text AS parent, '' AS words, count(*)::int AS jobs
-    FROM radar_universe u JOIN radar_occupations o ON o.id = u.occupation_id GROUP BY o.id, o.label_en`,
   skill: `SELECT k.id, k.label_en AS label, k.level, k.parent_id AS parent,
     coalesce(k.alt_labels::text, '') || ' ' || coalesce((SELECT string_agg(a.alias, ' ') FROM radar_aliases a
       WHERE a.concept_type = 'skill' AND a.concept_id = k.id), '') AS words, c.jobs
@@ -179,7 +181,7 @@ const dimensionList = dimensionKeys.map(key => `${key} (${dimensions[key].label}
 export const radarTools: ToolDefinition[] = [
   {
     name: 'find_values',
-    description: 'Looks up the ids of cantons, role families, occupations, hard skills (skill areas, skills, tools and programming languages), soft skills, spoken languages or employers by name, with their number of IT jobs. Call it before filtering by any name, and use the ids it returns. Use a short keyword in English or a Swiss language ("python", "data", "zurich", "genf"). An empty text lists the largest.',
+    description: 'Looks up the ids of cantons, role families, hard skills (skill areas, skills, tools and programming languages), soft skills, spoken languages or employers by name, with their number of IT jobs. Call it before filtering by any name, and use the ids it returns. Use a short keyword in English or a Swiss language ("python", "data", "zurich", "genf"). An empty text lists the largest.',
     parameters: {
       type: 'object',
       properties: { kind: { type: 'string', enum: [...kinds] }, text: { type: 'string' } },
@@ -188,7 +190,7 @@ export const radarTools: ToolDefinition[] = [
   },
   {
     name: 'key_figures',
-    description: 'The headline numbers of a selection: how many IT jobs, how many companies post their own jobs (a count of companies, not of jobs), and how many jobs are open to beginners and for our learners, each with the change between the last two periods. Use it for "how many" and "what share" questions about one selection.',
+    description: 'The headline numbers of a selection: how many IT jobs, how many companies post their own jobs (a count of companies, not of jobs), and how many jobs are open to beginners, each with the change between the last two periods. Use it for "how many" and "what share" questions about one selection.',
     parameters: { type: 'object', properties: { filter: filterSchema }, additionalProperties: false },
   },
   {
@@ -257,7 +259,6 @@ async function keyFigures(context: ToolContext, args: Record<string, unknown>): 
       { label: 'IT jobs', value: number(data.jobs.total), detail: growth === null ? 'too few to compare' : `${growth >= 0 ? '+' : ''}${Math.round(growth * 100)}% new vs ${periodLabel(before.from, before.to)}` },
       { label: 'Employers', value: number(data.employers.total), detail: 'hiring directly' },
       { label: 'Open to beginners', value: percent(data.entry.share, data.entry.base), detail: `${number(data.entry.count)} of ${number(data.entry.base)} jobs` },
-      { label: 'For our learners', value: percent(data.reach.share, data.reach.base), detail: `${number(data.reach.count)} of ${number(data.reach.base)} jobs` },
     ],
     links: [{ label: 'Open the Overview', href: filterHref(OVERVIEW_PATH, filter) }, jobsLink(filter)],
     view: { href: filterHref(OVERVIEW_PATH, filter), target: 'key-figures' },
@@ -266,15 +267,14 @@ async function keyFigures(context: ToolContext, args: Record<string, unknown>): 
   return {
     result: {
       selection, it_jobs: data.jobs.total, companies_posting_directly: data.employers.total,
-      open_to_beginners: shareOf(data.entry), for_our_learners: shareOf(data.reach),
+      open_to_beginners: shareOf(data.entry),
       change: {
         compared: `${periodLabel(now.from, now.to)} against ${periodLabel(before.from, before.to)}`,
         new_postings: { now: data.jobs.created.now, before: data.jobs.created.before, change_percent: points(growth) },
         companies_posting: { now: data.employers.posting.now, before: data.employers.posting.before, change_percent: points(percentChange(data.employers.posting)) },
         open_to_beginners_share_change_points: points(pointChange(data.entry.change)),
-        for_our_learners_share_change_points: points(pointChange(data.reach.change)),
       },
-      caveat: SNAPSHOT_CAVEAT, ...unknown,
+      caveat: data.narrow ? `${SNAPSHOT_CAVEAT} ${narrowNote(data.narrow)}` : SNAPSHOT_CAVEAT, ...unknown,
     },
     figures: [figure],
   };
@@ -390,8 +390,8 @@ async function whatToLearn(context: ToolContext, args: Record<string, unknown>):
         { label: 'Open in Builder', href: builderHref(filter, { x: 'plang', by: 'entry', view: 'heat', count: 'column' }) },
         { label: 'Show jobs', href: filterHref(JOBS_PATH, beginners) },
       ],
-      // The Overview's "What to learn" card is the same metric (insightsMetric) for the same filter.
-      view: { href: filterHref(OVERVIEW_PATH, filter), target: 'insights' },
+      // The closest panel on the Overview: the technologies of the same selection, beginner jobs only.
+      view: { href: filterHref(OVERVIEW_PATH, filter, next => { next.entry = true; }), target: 'technologies' },
       grains: grainsHref(filter, 'skill'),
     }] : [],
   };

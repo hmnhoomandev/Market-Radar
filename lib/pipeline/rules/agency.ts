@@ -10,7 +10,7 @@ export type AgencyLists = { names: string[]; phrases: string[] };
 const contains = (haystackNorm: string, needleNorm: string) => needleNorm !== '' && ` ${haystackNorm} `.includes(` ${needleNorm} `);
 
 export function companyAgencyReason(company: { agencyFlag: boolean; name: string }, lists: AgencyLists): CompanyAgencyReason | null {
-  if (company.agencyFlag) return 'x28_flag';
+  if (company.agencyFlag) return 'source_flag';
   const name = normalize(company.name);
   return lists.names.some(agency => contains(name, agency)) ? 'agency_list' : null;
 }

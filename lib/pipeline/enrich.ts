@@ -1,8 +1,8 @@
-// AI enrichment (plan §7, step 6). Every x28 posting with text is sent once per model and prompt version:
+// AI enrichment (plan §7, step 6). Every posting with text, from any source, is sent once per model and prompt version:
 // radar_enrichments is the cache, keyed by text, so duplicates share an answer and re-runs cost nothing. An
 // answer that fails a code check is retried once with the problems listed; what still fails is dropped and
 // becomes an invalid_ai issue. Applying a model writes its answers as AI values (radar_job_fields, AI skill and
-// language rows), recomputes inferred skills and resolves every x28 job again. Other models can be enriched
+// language rows), recomputes inferred skills and resolves every job again. Other models can be enriched
 // without being applied, to compare them (compareModels).
 
 import type { Connection } from '../data/db';
@@ -21,7 +21,8 @@ import { activeRun, finishRun, startRun } from './runs';
 import { bulkInsert } from './sql';
 import { recomputeInferredSkills } from '../sources/x28/project';
 
-const SOURCE = 'x28';
+// An enrichment covers the jobs of every source: the model reads the text, whatever its origin.
+const RUN_SOURCE = 'all';
 
 export async function enrichmentSetup(db: Connection, configDirectory?: string): Promise<{ context: EnrichContext; reference: Reference }> {
   const config = await readCatalogues(configDirectory);
@@ -43,11 +44,46 @@ export async function enrichmentSetup(db: Connection, configDirectory?: string):
   return { context, reference };
 }
 
+/** What one text costs when nothing is known about the model yet (Haiku 5.5 cost about USD 0.0013 a text in the first runs). */
+export const ASSUMED_COST_PER_TEXT = 0.0015;
+
+export type Estimate = {
+  model: string;
+  prompt_version: string;
+  /** Distinct texts of the stored postings. */
+  texts: number;
+  /** Texts this model has already answered for this prompt: they cost nothing. */
+  answered: number;
+  /** Texts the run would ask about, after the limit. */
+  to_read: number;
+  per_text_usd: number;
+  /** `history`: the average of what this model's valid answers cost so far; `assumed`: it has none yet. */
+  basis: 'history' | 'assumed';
+  estimated_usd: number;
+};
+
+/** How many texts a run would read and what that would cost, without asking the model anything. */
+export async function estimateEnrichment(db: Connection, model: string, options: { force?: boolean; limit?: number } = {}): Promise<Estimate> {
+  const texts = await postingTexts(db);
+  const cached = new Set((await db.query<{ text_hash: string }>(
+    'SELECT text_hash FROM radar_enrichments WHERE model = $1 AND prompt_version = $2 AND valid', [model, ENRICH_PROMPT_VERSION])).rows.map(row => row.text_hash));
+  const pending = texts.filter(text => options.force || !cached.has(text.hash)).length;
+  const toRead = Math.min(pending, options.limit ?? Infinity);
+  const history = (await db.query<{ n: number; average: string | null }>(
+    'SELECT count(*)::int AS n, avg(cost_usd) AS average FROM radar_enrichments WHERE model = $1 AND valid AND cost_usd IS NOT NULL', [model])).rows[0];
+  const basis = history.n > 0 && history.average !== null ? 'history' : 'assumed';
+  const perText = basis === 'history' ? Number(history.average) : ASSUMED_COST_PER_TEXT;
+  return {
+    model, prompt_version: ENRICH_PROMPT_VERSION, texts: texts.length, answered: texts.length - texts.filter(text => !cached.has(text.hash)).length,
+    to_read: toRead, per_text_usd: perText, basis, estimated_usd: Math.round(toRead * perText * 1e4) / 1e4,
+  };
+}
+
 /** The model whose answers are the AI values now: the one of the last successful run that applied answers. */
 export async function appliedModel(db: Connection) {
   const row = (await db.query<{ model: string }>(
-    `SELECT stats->>'model' AS model FROM radar_pipeline_runs WHERE kind = 'enrich' AND source = $1 AND status = 'ok'
-       AND stats->'applied' IS NOT NULL AND stats->'applied' <> 'null'::jsonb ORDER BY finished_at DESC LIMIT 1`, [SOURCE])).rows[0];
+    `SELECT stats->>'model' AS model FROM radar_pipeline_runs WHERE kind = 'enrich' AND status = 'ok'
+       AND stats->'applied' IS NOT NULL AND stats->'applied' <> 'null'::jsonb ORDER BY finished_at DESC LIMIT 1`)).rows[0];
   return row?.model ?? null;
 }
 
@@ -62,6 +98,8 @@ export type EnrichOptions = {
   concurrency?: number;
   configDirectory?: string;
   log?: (message: string) => void;
+  /** Called after each text, for the progress bar of the data page. */
+  onProgress?: (answered: number, total: number) => void;
 };
 
 type Text = { hash: string; title: string; text: string; jobIds: string[] };
@@ -77,14 +115,14 @@ export async function runEnrichment(db: Connection, options: EnrichOptions) {
   const concurrency = options.concurrency ?? 6;
   if (options.limit !== undefined && !(Number.isInteger(options.limit) && options.limit >= 0)) throw new Error('The limit must be a whole number of 0 or more.');
   if (!(Number.isInteger(concurrency) && concurrency >= 1)) throw new Error('The concurrency must be a whole number of 1 or more.');
-  if (await activeRun(db, 'enrich', SOURCE)) throw new Error('An x28 enrichment is already running.');
+  if (await activeRun(db, 'enrich', RUN_SOURCE)) throw new Error('An enrichment is already running.');
   const log = options.log ?? (() => undefined);
   const { context, reference } = await enrichmentSetup(db, options.configDirectory);
   const model = options.ai.model;
   const texts = await postingTexts(db);
-  if (!texts.length) throw new Error('No x28 postings with text: run `npm run pipeline -- ingest x28 <file>` first.');
+  if (!texts.length) throw new Error('No postings with text: run `npm run pipeline -- ingest <source> <file>` first.');
 
-  const runId = await startRun(db, 'enrich', SOURCE, `${model} ${ENRICH_PROMPT_VERSION}`);
+  const runId = await startRun(db, 'enrich', RUN_SOURCE, `${model} ${ENRICH_PROMPT_VERSION}`);
   try {
     const cached = new Set((await db.query<{ text_hash: string }>(
       'SELECT text_hash FROM radar_enrichments WHERE model = $1 AND prompt_version = $2 AND valid', [model, ENRICH_PROMPT_VERSION])).rows.map(row => row.text_hash));
@@ -126,6 +164,7 @@ export async function runEnrichment(db: Connection, options: EnrichOptions) {
           if (!outcome.enrichment) counts.failed++;
           else counts[outcome.errors.length ? 'with_errors' : 'clean']++;
           await store(text, outcome);
+          options.onProgress?.(counts.asked, todo.length);
           if (counts.asked % 25 === 0) log(`${counts.asked}/${todo.length} asked, USD ${usage.cost_usd.toFixed(3)}`);
         }
       } catch (error) {
@@ -159,11 +198,11 @@ export async function runEnrichment(db: Connection, options: EnrichOptions) {
   }
 }
 
-/** The distinct texts of the x28 postings that are not deleted, with the jobs that share each one. */
+/** The distinct texts of the postings of every source that are not deleted, with the jobs that share each one. */
 async function postingTexts(db: Connection): Promise<Text[]> {
   const rows = (await db.query<{ id: string; title: string; text_clean: string; text_hash: string }>(
     `SELECT id, title, text_clean, text_hash FROM radar_jobs
-     WHERE source = $1 AND NOT deleted AND text_clean IS NOT NULL ORDER BY id`, [SOURCE])).rows;
+     WHERE NOT deleted AND excluded_reason IS NULL AND text_clean IS NOT NULL ORDER BY id`)).rows;
   const texts = new Map<string, Text>();
   for (const row of rows) {
     const known = texts.get(row.text_hash);
@@ -235,7 +274,7 @@ export async function resolveToolNames(db: Connection, names: string[]) {
 const levelRank = (level: string | null) => ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].indexOf(level ?? '');
 
 /**
- * Writes the stored answers of one model as the AI values of every x28 job, replacing any earlier model's, then
+ * Writes the stored answers of one model as the AI values of every job, replacing any earlier model's, then
  * recomputes inferred skills and resolves again. Runs in one transaction.
  */
 export async function applyEnrichments(db: Connection, model: string, configDirectory?: string) {
@@ -248,7 +287,7 @@ export async function applyEnrichments(db: Connection, model: string, configDire
     // Applying a model without answers (a typo in --model) would wipe every AI value.
     if (!answers.size) throw new Error(`No stored answers of ${model} for prompt ${ENRICH_PROMPT_VERSION}: nothing to apply.`);
     const jobs = (await tx.query<{ id: string; text_hash: string | null; deleted: boolean }>(
-      'SELECT id, text_hash, deleted FROM radar_jobs WHERE source = $1', [SOURCE])).rows;
+      'SELECT id, text_hash, deleted FROM radar_jobs')).rows;
     const allIds = jobs.map(job => job.id);
     const enriched = jobs.filter(job => job.text_hash && answers.has(job.text_hash));
     const failedTexts = new Set((await tx.query<{ text_hash: string }>(
@@ -272,6 +311,7 @@ export async function applyEnrichments(db: Connection, model: string, configDire
       field('is_it', answer.is_it?.value, answer.is_it?.quote ?? null);
       field('role_family', answer.role_family?.value, answer.role_family?.quote ?? null);
       field('entry_level', answer.entry_level.value, answer.entry_level.quote);
+      field('seniority', answer.seniority?.value, answer.seniority?.quote ?? null);
       field('experience_min_years', answer.experience_min_years?.value, answer.experience_min_years?.quote ?? null);
       field('education_level', answer.education_level?.value, answer.education_level?.quote ?? null);
       field('remote', answer.remote?.value, answer.remote?.quote ?? null);
@@ -357,12 +397,12 @@ const jaccard = (a: Set<string>, b: Set<string>) => {
 };
 const mean = (values: number[]) => (values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null);
 
-/** Compared with x28: the share of texts where both give a value and the values are equal. */
-export const x28Fields = { is_it: 'is_it', role_family: 'role_family', entry_level: 'entry_level', posting_language: 'text_language' } as const;
+/** Compared with the source's own value: the share of texts where both give a value and the values are equal. */
+export const sourceFields = { is_it: 'is_it', role_family: 'role_family', entry_level: 'entry_level', posting_language: 'text_language' } as const;
 export type Agreement = { agree: number; compared: number };
 export type ModelSummary = {
   model: string; texts: number; clean: number; with_errors: number; failed: number; requests: number;
-  input_tokens: number; output_tokens: number; cost_usd: number; x28: Record<keyof typeof x28Fields, Agreement>;
+  input_tokens: number; output_tokens: number; cost_usd: number; source: Record<keyof typeof sourceFields, Agreement>;
 };
 export type ModelPair = { a: string; b: string; texts: number; fields: Record<ScalarField, number | null>; tools: number | null; languages: number | null; soft_skills: number | null };
 
@@ -373,15 +413,15 @@ export type ModelPair = { a: string; b: string; texts: number; fields: Record<Sc
 export async function compareModels(db: Connection) {
   const rows = (await db.query<{ model: string; text_hash: string; valid: boolean; response: Enrichment | null; errors: string[]; input_tokens: number | null; output_tokens: number | null; cost_usd: string | null }>(
     `SELECT model, text_hash, valid, response, errors, input_tokens, output_tokens, cost_usd FROM radar_enrichments e
-     WHERE prompt_version = $1 AND EXISTS (SELECT 1 FROM radar_jobs j WHERE j.text_hash = e.text_hash AND j.source = $2 AND NOT j.deleted)
-     ORDER BY created_at`, [ENRICH_PROMPT_VERSION, SOURCE])).rows;
-  const x28 = new Map<string, Map<string, unknown>>();
-  for (const row of (await db.query<{ text_hash: string; field: string; x28_value: unknown }>(
-    `SELECT DISTINCT ON (j.text_hash, f.field) j.text_hash, f.field, f.x28_value FROM radar_jobs j JOIN radar_job_fields f ON f.job_id = j.id
-     WHERE j.source = $1 AND j.text_hash IS NOT NULL AND f.field = ANY($2::text[]) AND f.x28_value IS NOT NULL AND f.x28_value <> 'null'::jsonb
-     ORDER BY j.text_hash, f.field, j.id`, [SOURCE, Object.keys(x28Fields)])).rows) {
-    if (!x28.has(row.text_hash)) x28.set(row.text_hash, new Map());
-    x28.get(row.text_hash)!.set(row.field, row.x28_value);
+     WHERE prompt_version = $1 AND EXISTS (SELECT 1 FROM radar_jobs j WHERE j.text_hash = e.text_hash AND NOT j.deleted)
+     ORDER BY created_at`, [ENRICH_PROMPT_VERSION])).rows;
+  const theirsByText = new Map<string, Map<string, unknown>>();
+  for (const row of (await db.query<{ text_hash: string; field: string; source_value: unknown }>(
+    `SELECT DISTINCT ON (j.text_hash, f.field) j.text_hash, f.field, f.source_value FROM radar_jobs j JOIN radar_job_fields f ON f.job_id = j.id
+     WHERE j.text_hash IS NOT NULL AND f.field = ANY($1::text[]) AND f.source_value IS NOT NULL AND f.source_value <> 'null'::jsonb
+     ORDER BY j.text_hash, f.field, j.id`, [Object.keys(sourceFields)])).rows) {
+    if (!theirsByText.has(row.text_hash)) theirsByText.set(row.text_hash, new Map());
+    theirsByText.get(row.text_hash)!.set(row.field, row.source_value);
   }
 
   const answers = new Map<string, Map<string, { response: Enrichment; errors: string[] }>>();
@@ -390,7 +430,7 @@ export async function compareModels(db: Connection) {
   for (const row of rows) {
     if (!summaries.has(row.model)) {
       summaries.set(row.model, { model: row.model, texts: 0, clean: 0, with_errors: 0, failed: 0, requests: 0, input_tokens: 0, output_tokens: 0, cost_usd: 0,
-        x28: Object.fromEntries(Object.keys(x28Fields).map(field => [field, { agree: 0, compared: 0 }])) as ModelSummary['x28'] });
+        source: Object.fromEntries(Object.keys(sourceFields).map(field => [field, { agree: 0, compared: 0 }])) as ModelSummary['source'] });
       answers.set(row.model, new Map());
       asked.set(row.model, new Set());
     }
@@ -408,12 +448,12 @@ export async function compareModels(db: Connection) {
     summary.failed = asked.get(model)!.size - byText.size;
     for (const [hash, { response, errors }] of byText) {
       summary[errors.length ? 'with_errors' : 'clean']++;
-      for (const [field, own] of Object.entries(x28Fields) as [keyof typeof x28Fields, ScalarField][]) {
-        const theirs = x28.get(hash)?.get(field);
+      for (const [field, own] of Object.entries(sourceFields) as [keyof typeof sourceFields, ScalarField][]) {
+        const theirs = theirsByText.get(hash)?.get(field);
         const ours = scalar(response, own);
         if (theirs === undefined || ours === null) continue;
-        summary.x28[field].compared++;
-        if (JSON.stringify(theirs) === JSON.stringify(ours)) summary.x28[field].agree++;
+        summary.source[field].compared++;
+        if (JSON.stringify(theirs) === JSON.stringify(ours)) summary.source[field].agree++;
       }
     }
   }

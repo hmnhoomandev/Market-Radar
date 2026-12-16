@@ -34,15 +34,17 @@ One `Filter` object is parsed from URL parameters with Human's `one` and `many` 
 | `exp` | `0-1`, `2-3`, `4+`, `unknown` | its experience bucket (M10) is listed |
 | `edu` | `none`, `vocational`, `tertiary`, `unknown` | its education bucket (M10) is listed |
 | `entry` | `1` | its resolved entry-level value is true |
-| `reach` | `1` | "For our learners" (insights-plan I5): it is open to beginners, and it states no German requirement at an unknown level or above B1 |
 | `agencies` | `exclude` | it was not posted through an agency |
-| `stale` | `exclude` | it does not carry the `stale` flag |
+| `english` | `1` | its stated languages are English only |
+| `degree` | `none` | its education bucket is `none` or `vocational` |
 
-With no parameters the filter is the whole universe. Toggle defaults: entry-level only is **off** (D10), agencies are **included**, stale jobs are **included**.
+With no parameters the filter is the whole universe. Toggle defaults: entry-level only is **off** (D10), agencies are **included**. The filters for our learners and against stale postings were removed on 2026-12-16 (the user's choice: unclear).
 
 ### 1.3 Cross-filtering: the own-dimension rule
 
 A panel ignores the filter on its own dimension and highlights the selected values instead, as Power BI does. Without this rule, clicking ZH would turn the canton map into a single canton.
+
+It does so only while it shows every chosen value among its rows (the user's remark, 2026-12-16). A list that cannot show the choice follows the filter like any other: with a tool chosen, "Programming languages" counts the jobs that ask for that tool. So does a list with two skills that must both be met. The two lists of M10 each ignore their own filter only, and language levels (M6) ignore none.
 
 | Panel | Ignores |
 |---|---|
@@ -76,7 +78,7 @@ Shares are fractions from 0 to 1, computed from counts. The UI rounds them to wh
 ### 1.5 Small numbers and rankings
 
 - Counts are always shown. A share is shown only when its base is at least **10** (`MIN_BASE_SHARE`). Below that the panel shows counts and "base too small for %".
-- Rankings show at most **15** rows (`TOP_N`), ordered by count descending, then label ascending. Catch-all rows ("Other IT", "Other professional skills", "Other combinations", "not stated") always come last and do not take a ranking slot.
+- Rankings show at most **15** rows (`TOP_N`), ordered by count descending, then label ascending. Catch-all rows ("Other IT", "Other professional skills") do not take a ranking slot and come after the named rows (the user's choice, 2026-12-16, replacing the earlier order by count). Remainders ("Other combinations", "not stated", "No location") always come last.
 - These constants live in `lib/metrics/constants.ts`.
 
 ## 2. The ten metrics
@@ -107,30 +109,27 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 - Click: a map shape or a list row toggles that canton in `canton`.
 - Test cases: a job with 52 locations, all in ZH, counts once in ZH and is not `multi_region`; a job in 18 cantons counts in each of them and is `multi_region`; a job without a location counts only in `unknown`.
 
-### M3. Top role families and occupations
+### M3. Top role families
 
 - Every job in the universe has exactly one resolved role family: one of the 15 families or "Other IT". "Non-IT" is outside the universe.
-- **Level 1** (unless exactly one family is selected): one row per family.
-  - n(f) = jobs in J with family *f*; share(f) = n(f) / |J|.
-  - entryShare(f) = entry-level jobs with family *f* / n(f), subject to the small-number rule.
-  - The panel ignores `role` and `occ` and highlights the selected families.
-- **Level 2** (exactly one family *f* selected in `role`): one row per resolved occupation within *f*, plus "occupation not mapped". The panel applies `role` but ignores `occ`. A "back" link clears `role`.
-- Labels are English (D8). Occupation rows show the ESCO English preferred label.
-- Data: `{ level: 'family' | 'occupation', rows: { id, label, count, share, entryShare }[] }`.
-- Click: a family row toggles `role`; an occupation row toggles `occ`.
-- Test cases: "Other IT" sorts last even when it is the largest; a job with JOB tags in two families counts once, in its resolved family.
+- One row per family: n(f) = jobs in J with family *f*; share(f) = n(f) / |J|.
+- entryShare(f) = entry-level jobs with family *f* / n(f), subject to the small-number rule.
+- The panel ignores `role` and highlights the selected families; a click on a row toggles `role`.
+- Occupations (ESCO) are not offered on any page: only x28 names them, and they mostly repeat the role family. An `occ` parameter in an old address still filters.
+- Data: `{ rows: { id, label, count, share, entryShare }[] }`.
+- Test cases: "Other IT" comes last and takes no ranking slot; a job with JOB tags in two families counts once, in its resolved family.
 
 ### M4. Top hard skills
 
 - Only skills of kind `hard`. Each hard skill sits in a three-level tree: category → skill → tool (data-model §2).
-- has(j, s) is true when job *j* has a `radar_job_skills` row for *s* with origin `x28`, `ai` or `manual`, or, when *s* is a category or skill, a row with origin `inferred`. **Tools are never inferred**: inference only goes upwards.
+- has(j, s) is true when job *j* has a `radar_job_skills` row for *s* with origin `source`, `ai` or `manual`, or, when *s* is a category or skill, a row with origin `inferred`. **Tools are never inferred**: inference only goes upwards.
 - share(s) = jobs in J with has(j, s) / |J|.
 - required(s) = jobs in J with a row for *s* whose requirement is `required`. Inferred rows inherit the strongest requirement of the rows they come from.
 - **Levels:**
   - With no single selection, the panel shows categories.
   - When exactly one hard skill is selected in `skill` and it has children, the panel shows its children: a category shows its skills, and a skill shows its tools.
   - The panel ignores `skill` for counting and highlights the selected rows.
-- **Other professional skills.** ESCO hard skills that our technology catalogue does not cover (for example "Dokumentationen erstellen") sit under the category "Other professional skills". It is shown last and does not take a ranking slot.
+- **Other professional skills.** ESCO hard skills that our technology catalogue does not cover (for example "Dokumentationen erstellen") sit under the category "Other professional skills". It comes after the named categories and does not take a ranking slot.
 - Data: `{ level, parent, rows: { id, label, count, share, required }[] }`.
 - Click: a row toggles `skill`, and the panel drills into that row.
 - Test cases:
@@ -140,7 +139,7 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 
 ### M5. Top soft skills
 
-- Only skills of kind `soft`. share(s) = jobs in J with a row for *s* (origin `x28`, `ai` or `manual`) / |J|. There is no hierarchy and no inference.
+- Only skills of kind `soft`. share(s) = jobs in J with a row for *s* (origin `source`, `ai` or `manual`) / |J|. There is no hierarchy and no inference.
 - The AI only confirms or adds soft skills (D5). A soft skill counts once per job, whatever its origins.
 - Data: `{ rows: { id, label, count, share }[] }`.
 - Click: a row toggles `soft`.
@@ -151,8 +150,8 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 - **Combination key:** the stated language codes in the fixed order `de`, `fr`, `it`, `en`, then any others alphabetically, joined with `+` (for example `de+en`). A job with no stated language has the key `none`, shown as "no required language stated".
 - Rows: jobs per combination. The 7 largest combinations are listed; the rest are grouped as "Other combinations"; `none` comes last.
 - **KPI "German not required":** jobs with at least one stated language and no `de` among them / jobs with at least one stated language. Jobs with `none` are excluded from this base and shown as a count beside the KPI.
-- **German level:** among jobs whose stated languages include `de`, the share per minimum level: A1–A2, B1, B2, C1–C2, level unknown. x28 levels are mapped approximately (data-model §4), and the panel says so whenever x28-derived levels are included.
-- Data: `{ combinations: { key, label, count, share }[], germanNotRequired: { count, base, share }, noneStated, germanLevels: { level, count, share }[] }`.
+- **Language level** (German, English, French): among jobs whose stated languages include the language, the share per minimum level: A1–A2, B1, B2, C1–C2, the largest first, then level unknown. x28 levels are mapped approximately (data-model §4), and the panel says so whenever x28-derived levels are included.
+- Data: `{ combinations: { key, label, count, share }[], germanNotRequired: { count, base, share }, noneStated, levels: { de, en, fr: { rows: { level, count, share }[], approximate } } }`.
 - Click: a combination row sets `langset`. The KPI is not clickable in the MVP.
 - Test cases:
   - x28 "Deutsch GOOD" with AI "German C1 required, English preferred" gives key `de` and German level C1–C2.
@@ -218,14 +217,14 @@ Added after the redesign (docs/insights-plan.md I1–I7). The same filter and un
 ### Key figures
 
 - **IT jobs**: |J|. **Employers**: distinct companies of J that post directly, since agencies post for clients that stay unnamed.
-- **Open to beginners**: the share of J whose entry-level value is true. **For our learners**: the share of J that meets `reach`. Both ignore their own switch (the own-dimension rule), so the share stays visible when it is on.
+- **Open to beginners**: the share of J whose entry-level value is true. It ignores its own switch (the own-dimension rule), so the share stays visible when it is on.
 - **Change**: the last 3 complete months before the as-of date against the 3 months before them. When a period is selected, it is compared with the period of the same length just before it.
   - Counts change in percent, and only when the earlier count is at least 10. They stay grey: older months hold only postings still online, so recent months always look stronger.
   - Shares change in percentage points, and only when both bases are at least 10. They are green or red.
 
 ### What to learn
 
-- The base is the beginner jobs of the selection (with `reach`, the jobs for our learners).
+- The base is the beginner jobs of the selection.
 - Every concrete technology counts: a programming language (with SQL) or a tool, but not a method such as Scrum. Technologies the filter already asks for, and the skills above them, are left out, so a click on Python asks what to learn next to it.
 - The top 3 by beginner jobs; each with its share there and the ratio to its share in all jobs of the selection ("1.4× as often").
 - Fewer than 10 beginner jobs: the card says there are too few.
@@ -261,7 +260,7 @@ These are not dashboard metrics, but they are defined here so that `/quality` an
   - tag occurrences mapped / all occurrences;
   - both split by method (exact, alias, AI, manual) and by confidence (≥ 0.8, 0.5–0.8, < 0.5).
 - **Exclusions:** jobs outside the universe by reason (duplicate, non-IT, deleted), and the counts of the flags `stale`, `multi_region`, `no_location`, `via_agency` and `language_unknown`.
-- **Agreement** per field (data-model §4): the share of jobs per status `agree`, `refined`, `ai_only`, `x28_only`, `conflict` and `none`.
+- **Agreement** per field (data-model §4): the share of jobs per status `agree`, `refined`, `ai_only`, `source_only`, `conflict` and `none`.
 - **Spot-check accuracy** per field, separately for AI and for x28:
   - For single-value fields: accuracy = right / checked.
   - For lists such as tools and languages, the reviewer marks every extracted item right or wrong and adds the items that were missed:
@@ -288,7 +287,7 @@ These refine or change the plan. The user accepted all of them on 2026-12-09.
 6. **M6.** "German not required" is computed over jobs that state at least one language. A language whose requirement is unknown counts as required.
 7. **M8 and M9 survivorship.** On a snapshot, these panels show the age of current postings, not demand over time. M9 will report "not enough data" on the sample, but its logic is tested on fixtures.
 8. **M9** uses a significance test instead of a fixed threshold on the change in share.
-9. **Toggle defaults.** Agencies and stale jobs are included by default.
+9. **Toggle defaults.** Agencies are included by default.
 10. **Fixed values for vague experience phrases** (M10).
 
 Decided in step 8 by Claude on the user's behalf (2026-12-09). These fill gaps the definitions above leave open:

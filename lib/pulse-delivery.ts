@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { openDemo } from './data/dataset';
+import { openGuest } from './data/dataset';
 import { readFilter } from './metrics/filter';
 import { pulseMetric, type Edition } from './metrics/pulse';
 import { briefMetric } from './metrics/brief';
@@ -18,15 +18,15 @@ export function testTransport() {
 }
 
 export async function buildTestMessage(edition: Edition, query: Query, day: string, sections?: EmailSection[]) {
-  const db = await openDemo();
-  if (!db) throw new Error('Demo data unavailable.');
+  const { kind, db } = await openGuest();
+  if (!db) throw new Error('Public data unavailable.');
   const filter = await readFilter(db, query);
   const [pulse, archive, coaching] = await Promise.all([
     pulseMetric(db, filter, edition, day), latestPolicySnapshot(),
     !sections || sections.includes('coaching') ? briefMetric(db, filter) : undefined,
   ]);
   return pulseMessage({
-    real: false, pulse, coaching, sections,
+    kind, pulse, coaching, sections,
     headlines: pulse ? policyHighlights(pulse.days, 3, archive, pulse.end) : policyHighlights(30, 3, archive),
   });
 }

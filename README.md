@@ -1,6 +1,6 @@
 # Market Radar for Powercoders
 
-Market Radar shows the Swiss IT job market: where the jobs are, which roles and skills employers ask for, which languages they need and how open they are to beginners. Signed-in Powercoders staff see real data, an x28 sample of Swiss job postings that we clean, map to ESCO and check with AI. Guests see invented demo data in the same charts, clearly labelled.
+Market Radar shows the Swiss IT job market: where the jobs are, which roles and skills employers ask for, which languages they need and how open they are to beginners. Signed-in Powercoders staff see real data, an x28 sample of Swiss job postings that we clean, map to ESCO and check with AI. Guests see the same charts for the public Headcount Labs postings only (ODbL 1.0), without job lists.
 
 This branch (`feature/ai-radar`) gives AI Radar its own page with three modes and a voice; what it changes is in `docs/ai-radar-for-human.md`. The rebuild around one data model before it (`feature/restructure`, merged into `main`) is described in `docs/changes-from-main.md`.
 
@@ -14,8 +14,8 @@ This branch (`feature/ai-radar`) gives AI Radar its own page with three modes an
 | `/brief` | everyone | Market Pulse: recent demand and policy headlines, plus the printable monthly coaching sheet |
 | `/reports` | everyone | Saved Overview and Builder views. Demo reports stay in the visitor’s browser. Staff reports are shared with the team. |
 | `/policy` | everyone | Official headlines, source directory for 26 cantons, population statistics and regulations. Staff editors manage reviewed records. |
-| `/quality` | everyone | A five-number summary, then how the data is built and how far to trust it |
-| `/review` | editors | The spot check: people label a sample of jobs to measure the AI and x28 |
+| `/quality` | everyone | Data Sources and Quality: the sources, adding files (JSON, CSV, TXT, XLSX) TechMap or Headcount Labs postings, the AI step, and how far to trust the result; guests see the demo checks only |
+| `/review` | editors | Opens the Quality tab, where people check postings by eye to measure the AI and x28 |
 | `/radar` | everyone | AI Radar: questions in any language, typed or dictated (the text appears while you speak), answered from the same data and read aloud. The chat is on the right, what it talks about on the left. Three modes: **Tour** shows the site's own pages and lights what the answer names; **Grains** tells the answer with one grain per job, as bars or on the map of the cantons; **Chat** answers in text with the charts beside it. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
 | `/settings` | everyone | Account, the data you see and the menu |
 | `/signin` | staff environments | Staff sign-in when configured |
@@ -25,14 +25,14 @@ This branch (`feature/ai-radar`) gives AI Radar its own page with three modes an
 Use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env.local` and set:
 
 - `LOCAL_DATABASE=1` for the embedded PostgreSQL (PGlite) under `.market-radar/`, which Git ignores;
-- `EDITOR_PASSWORD` for the local editor sign-in (leave the email empty);
+- `EDITOR_PASSWORD` for the local editor, who signs in with the login `admin`;
 - `SESSION_SECRET`, a random value of at least 32 characters, for example from `openssl rand -hex 32`;
 - `OPENROUTER_API_KEY` for the AI steps and for AI Radar. It stays in `.env.local` and is never committed. `RADAR_MODEL`, `RADAR_HOURLY_LIMIT` and `RADAR_DAILY_LIMIT` tune AI Radar (`.env.example`);
 - `ELEVENLABS_API_KEY` for AI Radar's voice, also only in `.env.local`. `ELEVENLABS_VOICE_ID` (the default voice; visitors can pick another in the settings), `ELEVENLABS_MODEL` and `RADAR_VOICE_DAILY_CHARACTERS` tune it. `npm run voice-samples` remakes the voice samples in `public/voices/` (six short ElevenLabs calls).
 
 Then run `npm run dev` and open http://localhost:3000.
 
-Guests see demo data from a second database, `.market-radar/postgres-demo` (or `DEMO_DATABASE_URL`). It fills itself on the first guest visit; `npm run demo [-- --as-of YYYY-MM-DD] [--jobs N] [--seed N]` rebuilds it. The postings are generated from hand-written distributions in `lib/sources/demo/profiles.ts` with fictional employers; nothing in them comes from x28.
+Guests read a second database, `.market-radar/postgres-demo` (or `DEMO_DATABASE_URL`), which holds a copy of the Headcount Labs jobs without their texts, titles and links (`docs/architecture.md`). While there are none, it holds demo data that fills itself on the first guest visit; `npm run demo [-- --as-of YYYY-MM-DD] [--jobs N] [--seed N]` rebuilds it. Those postings are generated from hand-written distributions in `lib/sources/demo/profiles.ts` with fictional employers.
 
 The embedded database serves one process at a time, so stop `npm run dev` before you run a command below.
 
@@ -46,7 +46,7 @@ Put the x28 file in `vendor-data/x28/`, which Git ignores. x28 data is never com
 | Load and clean | `npm run pipeline -- ingest x28 <file> [--as-of YYYY-MM-DD]` | Raw layer, personal data removed from texts, agencies, duplicates and flags; re-running adds nothing |
 | Tag mapping | `npm run pipeline -- map x28 [--no-ai]`, `coverage`, `review x28 <file>` | x28 tags to ESCO and our catalogues; reviewed rows live in `config/x28-tag-map.csv` |
 | AI enrichment | `npm run pipeline -- enrich x28 [--model M] [--limit N] [--no-apply]`, `models` | One answer per text through OpenRouter (no data retention), checked in code, cached |
-| Evaluation | `npm run evaluate` | Accuracy of the AI and of x28 against the spot check on `/review` |
+| Evaluation | `npm run evaluate` | Accuracy of the AI and of x28 against the checks made on the Quality tab |
 
 The tables and field rules are in `docs/data-model.md`, and the metrics are defined in `docs/metrics.md`.
 
@@ -69,6 +69,8 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 | `docs/insights-plan.md` | After the redesign: insight cards, filters, Builder views, posting text, the AI Radar chat, then Human's features (saved reports, the brief, People & policy) |
 | `docs/radar-plan.md` | AI Radar on its own page: modes, voice, answer quality, Tour and Grains |
 | `docs/radar-refine-plan.md` | AI Radar after the user first tried it: live dictation, the layout, whole numbers, highlights in Tour, bars and canton map in Grains |
+| `docs/data-pipeline-plan.md` | How data from several sources (x28 in two formats, CSV, TechMap, KOF) is read, checked against what we already have, filtered to IT, read by the AI and loaded: the design, the decisions and the steps |
+| `docs/headcountlabs-plan.md` | Headcount Labs as a third source: download, loading in portions, employers left out, level and source filters. Job data: [Headcount Labs](https://headcountlabs.com), ODbL 1.0 |
 | `docs/radar-eval.md` | How AI Radar's answers are checked (`npm run radar-eval`), the results, and the model choice |
 | `docs/mvp-plan.md` | The earlier MVP plan, kept for its history and open questions |
 

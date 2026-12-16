@@ -59,6 +59,18 @@ export function addUsage(total: Usage, part: Usage) {
 /** The configured model: OPENROUTER_MODEL, otherwise the default. */
 export const configuredModel = () => process.env.OPENROUTER_MODEL?.trim() || DEFAULT_MODEL;
 
+export type KeyStatus = { limit: number | null; remaining: number | null; used: number };
+
+/** The spending limit of the key and what is left of it: numbers only, the key itself is never shown. */
+export async function keyStatus(options: { apiKey?: string; fetch?: typeof fetch } = {}): Promise<KeyStatus> {
+  const apiKey = options.apiKey ?? process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set: add it to .env.local.');
+  const response = await (options.fetch ?? fetch)(`${BASE_URL}/key`, { headers: { Authorization: `Bearer ${apiKey}` } });
+  if (!response.ok) throw new OpenRouterError(`HTTP ${response.status} when reading the key's limit`, response.status, false);
+  const data = ((await response.json()) as { data?: { limit?: number | null; limit_remaining?: number | null; usage?: number } }).data ?? {};
+  return { limit: data.limit ?? null, remaining: data.limit_remaining ?? null, used: data.usage ?? 0 };
+}
+
 export function openRouterClient(options: OpenRouterOptions = {}) {
   const apiKey = options.apiKey ?? process.env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set: add it to .env.local.');
@@ -72,7 +84,7 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
 
   type Body = {
     model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
-    choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[];
+    choices?: { finish_reason?: string | null; message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[];
   };
 
   /** Sends the body with the privacy settings; throws on a network error or an error status. */
@@ -193,21 +205,28 @@ export function openRouterClient(options: OpenRouterOptions = {}) {
     }
   }
 
+  /** A long posting can need a longer answer than the usual limit: an answer cut off at the limit is asked for again with twice the room. */
+  const LONGEST_ANSWER = 16_000;
   async function once(request: ChatRequest): Promise<ChatResult> {
-    const { body, status, usage: part } = await post({
-      model: request.model ?? model,
-      messages: request.messages,
-      // Only when asked for: with require_parameters, current Claude endpoints refuse a request that sets it.
-      ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
-      max_tokens: request.maxTokens ?? 4000,
-      response_format: { type: 'json_schema', json_schema: { name: request.schema.name, strict: true, schema: request.schema.schema } },
-    });
-    const content = body.choices?.[0]?.message?.content ?? '';
-    let json: unknown;
-    try { json = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch {
-      throw new OpenRouterError('the model returned no valid JSON', status, true);
+    let maxTokens = request.maxTokens ?? 4000;
+    for (;;) {
+      const { body, status, usage: part } = await post({
+        model: request.model ?? model,
+        messages: request.messages,
+        // Only when asked for: with require_parameters, current Claude endpoints refuse a request that sets it.
+        ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
+        max_tokens: maxTokens,
+        response_format: { type: 'json_schema', json_schema: { name: request.schema.name, strict: true, schema: request.schema.schema } },
+      });
+      const choice = body.choices?.[0];
+      const content = choice?.message?.content ?? '';
+      let json: unknown;
+      try { json = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch {
+        if (choice?.finish_reason === 'length' && maxTokens < LONGEST_ANSWER) { maxTokens = Math.min(maxTokens * 2, LONGEST_ANSWER); continue; }
+        throw new OpenRouterError(choice?.finish_reason === 'length' ? 'the answer was cut off at the length limit' : 'the model returned no valid JSON', status, true);
+      }
+      return { json, model: body.model ?? request.model ?? model, usage: part };
     }
-    return { json, model: body.model ?? request.model ?? model, usage: part };
   }
 
   async function onceWithTools(request: ConverseRequest, started: { text: boolean }): Promise<ConverseResult> {

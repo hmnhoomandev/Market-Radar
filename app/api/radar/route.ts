@@ -1,6 +1,6 @@
 // AI Radar (docs/insights-plan.md I14–I20): one question in, progress, figures and the answer streamed back as
 // lines of JSON, then the spoken answer when the voice was asked for (docs/radar-plan.md E8). The session picks
-// the data as on every page, so guests get the demo data (R3). The keys stay on the server, and the log keeps
+// the data as on every page, so guests get the public copy (R3). The keys stay on the server, and the log keeps
 // tokens, cost and spoken characters, never the question.
 
 import { openRouterClient } from '../../../lib/ai/openrouter';
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
       const asked = Date.now();
       const seconds = () => `${((Date.now() - asked) / 1000).toFixed(1)} s`;
       try {
-        const done = await askRadar({ db, kind: dataset.kind, client, request: question, emit });
+        const done = await askRadar({ db, kind: dataset.kind, jobLists: staff, client, request: question, emit });
         console.info(`[radar] ${dataset.kind} data · ${done.model} · ${done.rounds} rounds · ${done.calls} tool calls · `
           + `${done.usage.input_tokens}+${done.usage.output_tokens} tokens · $${done.usage.cost_usd.toFixed(4)} · ${seconds()}`);
         if (question.voice && voiceEnabled() && answer && !stopped) {

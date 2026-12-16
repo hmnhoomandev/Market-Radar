@@ -84,7 +84,7 @@
 
 .figures {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin: 18px 0 6px;
 }
@@ -196,6 +196,9 @@
   .figures {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .figures > :last-child {
+    grid-column: 1 / -1;
+  }
   .grid,
   .rising {
     grid-template-columns: minmax(0, 1fr);
@@ -218,7 +221,10 @@
     text-align: right;
   }
   .figures {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .figures > :last-child {
+    grid-column: auto;
   }
   .figure {
     background: none;

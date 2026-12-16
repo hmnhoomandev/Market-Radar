@@ -26,15 +26,19 @@ demo gen ─┘   (adapter)    load · map ·   (db/003)       ├─ Jobs      
 | Database | Local | Production | Who sees it |
 |---|---|---|---|
 | Real | `.market-radar/postgres` | `DATABASE_URL` | signed-in staff |
-| Demo | `.market-radar/postgres-demo` | `DEMO_DATABASE_URL` | guests |
+| Guests | `.market-radar/postgres-demo` | `DEMO_DATABASE_URL` | guests |
 
-Both use the same schema. `lib/data/dataset.ts` picks one per request from the session alone, so no URL parameter can show a guest the real data. The demo database fills itself on the first guest visit (`lib/sources/demo`); `npm run demo` rebuilds it. Its postings come from hand-written distributions and fictional employers, not from x28.
+Both use the same schema. `lib/data/dataset.ts` picks one per request from the session alone, so no URL parameter can show a guest the staff data (R3). The guests' database holds a copy of the Headcount Labs jobs, the one source whose licence (ODbL) lets us show it: `lib/data/public-copy.ts` makes it from the real database on a guest request and checks for changes at most once a minute. The copy has no posting text, title, link or quote and nothing of x28 or TechMap, so no page, filter list or AI answer for a guest can give them away. Every page names the source to guests.
+
+Job lists, single postings, the CSV of jobs and every link to them are for signed-in staff; guests get the figures only.
+
+While there is nothing to copy (a fresh install, `RADAR_DEMO_ONLY=1`), guests see demo postings generated from hand-written distributions and fictional employers (`lib/sources/demo`); `npm run demo` rebuilds them.
 
 Locally both are PGlite (embedded PostgreSQL), which serves one process per directory: stop `npm run dev` before running a pipeline command. `lib/data/db.ts` applies every `db/NNN*.sql` file on start; each file is idempotent. PGlite has no autovacuum, so the ingest, the mapping, the enrichment and the demo build refresh the planner statistics (`ANALYZE`) when they finish, and a database that has jobs but no statistics gets them when it opens. Without them the queries took several times longer (the guest Overview 3–5 s instead of under 1 s).
 
 ## One filter, three views
 
-The filter lives in the URL (`lib/metrics/filter.ts`): period, cantons, role families, occupations, skills, languages, employers, experience, education and four switches (open to beginners, for our learners, direct employers, hide stale). Every page reads it the same way, so links carry it from page to page:
+The filter lives in the URL (`lib/metrics/filter.ts`): period, cantons, role families, skills, languages, employers, experience, education and four switches (open to beginners, direct employers, English is enough, no degree needed). Every page reads it the same way, so links carry it from page to page:
 
 - **Overview** (`app/(market)/page.tsx`, `lib/metrics/index.ts`, `lib/metrics/insights.ts`): four key figures with their change, three insight cards and nine panels; a click on a bar adds a filter.
 - **Builder** (`lib/metrics/builder.ts`): counts by one or two dimensions, as bars, stacked bars, heat map, profile (radar chart), map, trend or table. Each group turns back into a filter (`groupFilter`), so every bar, cell and point opens its jobs.
@@ -46,7 +50,7 @@ The **Brief** (`app/(market)/brief/`, `lib/metrics/brief.ts`) puts one month of 
 
 ## Team pages
 
-Two staff pages keep the team's own records in the real database; guests never see them, because guests never open it (R3). Every migration still runs on both databases, so the demo one holds the empty tables.
+Two staff pages keep the team's own records in the real database; guests never see them: nothing of these tables is copied for them (R3). Every migration still runs on both databases, so the guests' one holds the empty tables.
 
 - **Saved reports** (`app/(data)/reports/`, `lib/reports.ts`, `db/004_reports.sql`): a named Overview or Builder address. Every signed-in staff member sees all of them; the author or an editor renames or deletes one.
 - **People & policy** (`app/(data)/policy/`, `lib/context.ts`, `db/005_context.sql`): official population statistics and rule changes. Each record needs an HTTPS reference on admin.ch or ch.ch; a statistic also needs a population, a unit, a number and a disclosure check, and fewer than 5 people show as suppressed. Editors save a draft for review and publish it after confirming it matches its source; staff see what is published. This follows Human's editorial model on `main` (`lib/editorial.ts`).
@@ -56,7 +60,7 @@ Two staff pages keep the team's own records in the real database; guests never s
 A chat that answers questions about the market from the same data (docs/insights-plan.md, phase C; its own page and voice: docs/radar-plan.md):
 
 - **The page** (`app/radar/`) has the chat, a mode menu and the settings (kept in the browser). Only the message list scrolls, never the page, so on a phone the stage above the chat stays in view. The button on every page (`app/components/radar-launcher.tsx`) opens it with `?from=<that page>`; the page's filter is what "here" means, shown as a chip the user can remove. It sends the question, the last 8 turns and that address, and shows what comes back as it arrives.
-- **The route** (`app/api/radar/route.ts`) checks the request and, for guests, the limits (20 questions per visitor per hour, 300 per day for all guests; counted in memory; signed-in staff have no limit). It picks the data from the session like every page, so guests get the demo data.
+- **The route** (`app/api/radar/route.ts`) checks the request and, for guests, the limits (20 questions per visitor per hour, 300 per day for all guests; counted in memory; signed-in staff have no limit). It picks the data from the session like every page, so guests get answers from the public copy, and their figures link to no jobs.
 - **The loop** (`lib/radar/engine.ts`) gives the model six tools (`lib/radar/tools.ts`):
   - find values by name;
   - key figures;

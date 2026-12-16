@@ -9,7 +9,7 @@ import { one, type Query } from '../query';
 import { addMonths, metricSource, OTHER_PROFESSIONAL } from './index';
 import {
   combinationKeySql, educationBucketSql, educationBuckets, experienceBucketSql, experienceBuckets, hardSkillRowsSql, jobsCte, monthSql,
-  Params, reachableSql, statedLanguagesSql, type Filter,
+  Params, statedLanguagesSql, type Filter,
 } from './filter';
 import { technologyLabel, technologySql } from './insights';
 import { educationLabels, experienceLabels } from './explorer';
@@ -17,7 +17,6 @@ import { DEMAND_MONTHS } from './constants';
 
 export const dimensions = {
   role: { label: 'Role family', plural: 'role families', multi: false },
-  occ: { label: 'Occupation', plural: 'occupations', multi: false },
   canton: { label: 'Canton', plural: 'cantons', multi: true },
   category: { label: 'Skill category', plural: 'skill categories', multi: true },
   skill: { label: 'Skill', plural: 'skills', multi: true },
@@ -30,7 +29,6 @@ export const dimensions = {
   exp: { label: 'Experience asked', plural: 'experience levels', multi: false },
   edu: { label: 'Education asked', plural: 'education levels', multi: false },
   entry: { label: 'Open to beginners', plural: 'beginner statuses', multi: false },
-  reach: { label: 'For our learners', plural: 'learner statuses', multi: false },
   agency: { label: 'Posted by', plural: 'poster types', multi: false },
   month: { label: 'Month created', plural: 'months', multi: false },
 } as const;
@@ -39,7 +37,7 @@ export const dimensionKeys = Object.keys(dimensions) as DimensionKey[];
 export const isDimension = (value: string): value is DimensionKey => value in dimensions;
 
 const fixed = (keys: readonly string[], alias: string) => `array_position(ARRAY[${keys.map(key => `'${key}'`).join(',')}]::text[], ${alias})`;
-const skillLevel = (level: 'category' | 'skill' | 'tool') => `SELECT h.job_id, k.id AS key, k.label_en AS label,
+const skillLevel = (level: 'category' | 'skill' | 'tool') => `SELECT h.job_id, k.id AS key, radar_label(k.label_en) AS label,
   k.id = '${OTHER_PROFESSIONAL}' AS other, NULL::int AS sort FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id
   JOIN radar_skills k ON k.id = h.skill_id WHERE k.level = '${level}'${level === 'category' ? ' AND k.parent_id IS NULL' : ''}`;
 
@@ -47,30 +45,26 @@ const skillLevel = (level: 'category' | 'skill' | 'tool') => `SELECT h.job_id, k
 const dimensionSql: Record<DimensionKey, string> = {
   role: `SELECT j.id AS job_id, f.id AS key, f.label_en AS label, f.catch_all AS other, NULL::int AS sort
     FROM j JOIN radar_role_family_catalog f ON f.id = j.role_family_id`,
-  occ: `SELECT j.id AS job_id, coalesce(j.occupation_id, 'none') AS key, coalesce(o.label_en, 'occupation not mapped') AS label,
-    j.occupation_id IS NULL AS other, NULL::int AS sort FROM j LEFT JOIN radar_occupations o ON o.id = j.occupation_id`,
   canton: `SELECT j.id AS job_id, coalesce(l.canton, 'unknown') AS key, coalesce(c.label, 'No location') AS label, l.canton IS NULL AS other,
     NULL::int AS sort FROM j LEFT JOIN radar_job_locations l ON l.job_id = j.id LEFT JOIN radar_cantons c ON c.code = l.canton`,
   category: skillLevel('category'),
   skill: skillLevel('skill'),
   tool: skillLevel('tool'),
-  plang: `SELECT h.job_id, k.id AS key, k.label_en AS label, false AS other, NULL::int AS sort FROM (${hardSkillRowsSql}) h
+  plang: `SELECT h.job_id, k.id AS key, radar_label(k.label_en) AS label, false AS other, NULL::int AS sort FROM (${hardSkillRowsSql}) h
     JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE ${technologySql('languages')}`,
-  soft: `SELECT s.job_id, k.id AS key, k.label_en AS label, false AS other, NULL::int AS sort FROM radar_job_skills s
+  soft: `SELECT s.job_id, k.id AS key, radar_label(k.label_en) AS label, false AS other, NULL::int AS sort FROM radar_job_skills s
     JOIN j ON j.id = s.job_id JOIN radar_skills k ON k.id = s.skill_id WHERE k.kind = 'soft' AND s.origin <> 'inferred'`,
   lang: `SELECT s.job_id, s.language AS key, l.label_en AS label, false AS other, NULL::int AS sort FROM (${statedLanguagesSql}) s
     JOIN j ON j.id = s.job_id JOIN radar_languages l ON l.code = s.language`,
   langset: `SELECT j.id AS job_id, k.key, k.key AS label, k.key = 'none' AS other, NULL::int AS sort
     FROM j CROSS JOIN LATERAL (SELECT ${combinationKeySql('j')} AS key) k`,
-  company: `SELECT j.id AS job_id, c.id AS key, c.name AS label, false AS other, NULL::int AS sort FROM j JOIN radar_companies c ON c.id = j.company_id`,
+  company: `SELECT j.id AS job_id, c.id AS key, c.name AS label, false AS other, NULL::int AS sort FROM j JOIN radar_employers c ON c.company_id = j.company_id`,
   exp: `SELECT j.id AS job_id, b.key, b.key AS label, b.key = 'unknown' AS other, ${fixed(experienceBuckets, 'b.key')} AS sort
     FROM j CROSS JOIN LATERAL (SELECT (${experienceBucketSql('j')}) AS key) b`,
   edu: `SELECT j.id AS job_id, b.key, b.key AS label, b.key = 'unknown' AS other, ${fixed(educationBuckets, 'b.key')} AS sort
     FROM j CROSS JOIN LATERAL (SELECT ${educationBucketSql('j')} AS key) b`,
   entry: `SELECT j.id AS job_id, b.key, b.key AS label, b.key = 'unknown' AS other, ${fixed(['yes', 'no', 'unknown'], 'b.key')} AS sort
     FROM j CROSS JOIN LATERAL (SELECT CASE WHEN j.is_entry_level THEN 'yes' WHEN NOT j.is_entry_level THEN 'no' ELSE 'unknown' END AS key) b`,
-  reach: `SELECT j.id AS job_id, CASE WHEN ${reachableSql('j')} THEN 'yes' ELSE 'no' END AS key, '' AS label, false AS other,
-    CASE WHEN ${reachableSql('j')} THEN 1 ELSE 2 END AS sort FROM j`,
   agency: `SELECT j.id AS job_id, CASE WHEN j.via_agency THEN 'agency' ELSE 'direct' END AS key, '' AS label, false AS other,
     CASE WHEN j.via_agency THEN 2 ELSE 1 END AS sort FROM j`,
   month: `SELECT j.id AS job_id, ${monthSql('j')} AS key, ${monthSql('j')} AS label, false AS other, NULL::int AS sort FROM j`,
@@ -79,7 +73,6 @@ const dimensionSql: Record<DimensionKey, string> = {
 const fixedLabels: Partial<Record<DimensionKey, Record<string, string>>> = {
   exp: experienceLabels, edu: educationLabels,
   entry: { yes: 'Open to beginners', no: 'Not for beginners', unknown: 'Not stated' },
-  reach: { yes: 'For our learners', no: 'Not for our learners' },
   agency: { direct: 'Direct employer', agency: 'Recruitment agency' },
 };
 
@@ -96,6 +89,9 @@ export type BuilderTable = {
   cells: Cell[];
 };
 
+/** A table by beginner status is a share of beginners, so it leaves out beginners-only downloads (filter.ts). */
+const beginnerShares = (x: DimensionKey | null, by: DimensionKey | null) => [x, by].some(dimension => dimension === 'entry');
+
 async function labelsFor(db: Connection, dimension: DimensionKey, groups: Group[]) {
   if (fixedLabels[dimension]) for (const group of groups) group.label = fixedLabels[dimension]![group.key] ?? group.key;
   if (dimension === 'month') for (const group of groups) group.label = monthLabel(group.key);
@@ -106,16 +102,25 @@ async function labelsFor(db: Connection, dimension: DimensionKey, groups: Group[
   }
 }
 
-/** Display order: fixed scales and months in their order, everything else by jobs; catch-all groups last. */
+/**
+ * A remainder ("Not stated", "No location") always comes last. "Other IT" and "Other professional skills" are grey
+ * catch-alls too, but real groups of jobs: they keep their place among the largest and are listed after the others.
+ */
+const remainder = (group: Group) => Number(group.other && group.key !== 'rf:other-it' && group.key !== OTHER_PROFESSIONAL);
+
+/** Where a group is listed: named groups, then the catch-alls, then the remainders. */
+const tail = (group: Group) => Number(group.other) + remainder(group);
+
+/** Display order: fixed scales and months in their order, everything else by jobs; catch-alls and remainders last. */
 function order(dimension: DimensionKey, groups: Group[]) {
   return groups.sort((a, b) => dimension === 'month' ? a.key.localeCompare(b.key)
-    : Number(a.other) - Number(b.other) || (a.sort ?? 0) - (b.sort ?? 0) || b.jobs - a.jobs || a.label.localeCompare(b.label));
+    : tail(a) - tail(b) || (a.sort ?? 0) - (b.sort ?? 0) || b.jobs - a.jobs || a.label.localeCompare(b.label));
 }
 
 /** Counts by x, or by x and a split; the whole filter applies (no own-dimension rule, unlike the Overview panels). */
 export async function builderTable(db: Connection, filter: Filter, x: DimensionKey, by: DimensionKey | null): Promise<BuilderTable> {
   const params = new Params();
-  const head = `WITH ${jobsCte(filter, params)}, a AS (${dimensionSql[x]})${by ? `, b AS (${dimensionSql[by]})` : ''}`;
+  const head = `WITH ${jobsCte(filter, params, [], beginnerShares(x, by))}, a AS (${dimensionSql[x]})${by ? `, b AS (${dimensionSql[by]})` : ''}`;
   const run = <T extends object>(body: string) => db.query<T>(`${head} ${body}`, params.values).then(result => result.rows);
   const total = (await run<{ n: number }>('SELECT count(*)::int AS n FROM j'))[0].n;
   const rows = await run<Group>('SELECT key, min(label) AS label, bool_or(other) AS other, min(sort) AS sort, count(DISTINCT job_id)::int AS jobs FROM a GROUP BY key');
@@ -140,7 +145,7 @@ export async function builderTable(db: Connection, filter: Filter, x: DimensionK
 export async function dimensionMembers(db: Connection, filter: Filter, x: DimensionKey) {
   const params = new Params();
   const members = (await db.query<{ job_id: string; key: string; label: string; other: boolean; sort: number | null }>(
-    `WITH ${jobsCte(filter, params)}, a AS (${dimensionSql[x]}) SELECT DISTINCT job_id, key, label, other, sort FROM a`, params.values)).rows;
+    `WITH ${jobsCte(filter, params, [], beginnerShares(x, null))}, a AS (${dimensionSql[x]}) SELECT DISTINCT job_id, key, label, other, sort FROM a`, params.values)).rows;
   const groups = new Map<string, Group & { ids: Set<string> }>();
   for (const row of members) {
     const group = groups.get(row.key) ?? { key: row.key, label: row.label, other: row.other, sort: row.sort, jobs: 0, ids: new Set<string>() };
@@ -177,7 +182,7 @@ export async function builderTrend(db: Connection, filter: Filter, dimension: Di
   const months = await trendMonthList(db, filter);
   const [first, last] = [months[0], months[months.length - 1]];
   const params = new Params();
-  const head = `WITH ${jobsCte(filter, params)}, m AS (SELECT j.id AS job_id, ${monthSql('j')} AS month FROM j)`;
+  const head = `WITH ${jobsCte(filter, params, [], beginnerShares(dimension, null))}, m AS (SELECT j.id AS job_id, ${monthSql('j')} AS month FROM j)`;
   const totalsRows = (await db.query<{ month: string; n: number }>(`${head} SELECT month, count(*)::int AS n FROM m GROUP BY month`, params.values)).rows;
   const totals = months.map(month => totalsRows.find(row => row.month === month)?.n ?? 0);
   if (!dimension || dimension === 'month') return { months, totals, series: [{ key: 'all', label: 'All jobs', counts: totals }], dimension: null, more: 0 };
@@ -201,7 +206,7 @@ export async function builderTrend(db: Connection, filter: Filter, dimension: Di
 /**
  * The filter that selects one group, for "open these jobs": the group's value narrows the filter on that
  * dimension. Groups the filter cannot express exactly return null: not for beginners, beginner status unknown,
- * agency jobs, unmapped occupations, and a value outside a list the filter already restricts in a dimension
+ * agency jobs, and a value outside a list the filter already restricts in a dimension
  * where a job can have several values (a Bern column under a Zürich filter holds jobs listed in both).
  */
 export function groupFilter(filter: Filter, dimension: DimensionKey, key: string, other?: { dimension: DimensionKey; key: string }): Filter | null {
@@ -210,14 +215,12 @@ export function groupFilter(filter: Filter, dimension: DimensionKey, key: string
   const apply = (dim: DimensionKey, value: string): boolean => {
     switch (dim) {
       case 'role': next.role = [value]; return true;
-      case 'occ': if (value === 'none') return false; next.occ = [value]; return true;
       case 'company': next.company = [value]; return true;
       case 'langset': next.langset = [value]; return true;
       case 'exp': next.exp = [value as Filter['exp'][number]]; return true;
       case 'edu': next.edu = [value as Filter['edu'][number]]; return true;
       case 'month': next.from = value; next.to = value; return true;
       case 'entry': if (value !== 'yes') return false; next.entry = true; return true;
-      case 'reach': if (value !== 'yes') return false; next.reach = true; return true;
       case 'agency': if (value !== 'direct') return false; next.excludeAgencies = true; return true;
       case 'canton': case 'soft': case 'lang': {
         const list = narrow(next[dim], value);
@@ -255,7 +258,7 @@ export type BuilderState = {
 };
 export const BUILDER_PATH = '/builder';
 /** Dimensions with an order of their own (months, scales), which "A–Z" does not change. */
-export const ordered = (dimension: DimensionKey) => ['month', 'exp', 'edu', 'entry', 'reach', 'agency'].includes(dimension);
+export const ordered = (dimension: DimensionKey) => ['month', 'exp', 'edu', 'entry', 'agency'].includes(dimension);
 
 /** Reads the question; unknown values fall back to role family, no split, bars (heat map with a split), jobs, the view's own number of groups, largest first. */
 export function readBuilderState(query: Query): BuilderState {
@@ -282,14 +285,14 @@ export const builderQuery = (state: BuilderState): Query => ({
 export const defaultTop = (view: BuilderView): BuilderTop => (view === 'bars' || view === 'table' ? 25 : 10);
 
 /**
- * The groups a chart shows: the `top` largest (catch-all groups last, when there is room), then in the chosen
- * order. Months and scales keep their own order.
+ * The groups a chart shows: the `top` largest (remainders last, when there is room), then in the chosen order.
+ * Without `withOther`, catch-alls and remainders are left out. Months and scales keep their own order.
  */
 export function pickGroups(dimension: DimensionKey, groups: Group[], top: number, sort: BuilderState['sort'], withOther = true) {
-  const ranked = [...groups].filter(group => withOther || !group.other).sort((a, b) => Number(a.other) - Number(b.other) || b.jobs - a.jobs || a.label.localeCompare(b.label));
+  const ranked = [...groups].filter(group => withOther || !group.other).sort((a, b) => remainder(a) - remainder(b) || b.jobs - a.jobs || a.label.localeCompare(b.label));
   const picked = ranked.slice(0, top);
   if (ordered(dimension)) return groups.filter(group => picked.includes(group));
-  return sort === 'name' ? picked.sort((a, b) => Number(a.other) - Number(b.other) || a.label.localeCompare(b.label)) : picked;
+  return picked.sort((a, b) => tail(a) - tail(b) || (sort === 'name' ? a.label.localeCompare(b.label) : b.jobs - a.jobs || a.label.localeCompare(b.label)));
 }
 
 // CSV -----------------------------------------------------------------------------------------------------

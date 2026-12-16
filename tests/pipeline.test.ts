@@ -12,9 +12,12 @@ import { resolveJob, type FamilyInfo, type JobInput, type ResolveConfig } from '
 import { companyAgencyReason, jobAgencyReason } from '../lib/pipeline/rules/agency';
 import { findDuplicates } from '../lib/pipeline/rules/duplicates';
 import { entryTerms, readEntryTerms, titleSignal } from '../lib/pipeline/rules/entry-level';
+import { titleRules } from '../lib/pipeline/rules/it-titles';
+import { reapplyRules } from '../lib/pipeline/reapply';
 import { isStale, qualityFlags, zurichDate } from '../lib/pipeline/rules/flags';
 import { jobLocations } from '../lib/pipeline/rules/locations';
-import { adaptX28 } from '../lib/sources/x28/adapter';
+import { htmlToText } from '../lib/sources/html';
+import { adaptX28, parseX28Records } from '../lib/sources/x28/adapter';
 import { loadCatalogues, readCatalogues } from '../lib/taxonomy/catalogues';
 import { normalize } from '../lib/taxonomy/normalize';
 
@@ -84,6 +87,76 @@ test('the adapter flattens an x28 posting and rejects unusable records', () => {
   assert.equal(canonicalJson({ b: 1, a: [{ d: 2, c: null }] }), canonicalJson({ a: [{ c: null, d: 2 }], b: 1 }));
 });
 
+// The archive shape: one posting per line, camel-case keys, HTML text, a closing date in the field `deleted`.
+const archived = (overrides: Record<string, unknown> = {}) => ({
+  id: '2001', origin: 'WEBSITE', source: 'CRAWLER', duplicateGroup: 'group-1', title: 'Service Desk Agent 80-100%', location: 'Bern',
+  url: 'https://example.test/2001', content: '<p>Dein Verantwortungsbereich</p><ul><li>Tickets bearbeiten</li><li>Kunden beraten &amp; schulen</li></ul>',
+  temporary: false, homeOffice: true, created: '2026-03-02 08:30:00.123 UTC', updated: '2026-03-05 10:00:00 UTC', deleted: '2026-04-01 06:00:00.5 UTC',
+  language: 'de',
+  company: { id: '601', name: 'Beispiel Service AG', uid: 'CHE000000002', recruitmentAgency: false, size: { id: '57000003', name: 'Mittel' },
+    metaData: [{ type: 'MARKET', id: '56000001', name: 'International' }, { type: 'INDUSTRY', id: '65000001', name: 'Informatik' }] },
+  workQuota: { minimum: '80', maximum: '100' }, seniority: 'INTERN', educations: [],
+  locations: [{ country: 'CH', province: 'BE', district: 'Bern', postalCode: '3000' }, { country: 'LI', province: 'LI', district: 'Vaduz', postalCode: '9490' }],
+  metaData: [
+    { type: 'JOB', source: 'TITLE', id: '11001045', name: 'IT-Supporter', phrase: 'Service Desk' },
+    { type: 'SKILL', source: 'CONTENT', id: '25000001', name: 'Kundenberatung', phrase: 'Kunden beraten' },
+    { type: 'EDUCATION', source: 'CONTENT', id: '77001498', name: 'Lehre', phrase: 'Lehre' },
+    { type: 'JOB_CLUSTER', source: 'TITLE', id: '15000043', name: 'IT-Support-Jobs', phrase: 'Service Desk' },
+  ],
+  type: 'JOB_CLUSTER', source_1: 'TITLE', id_1: '15000043', name: 'IT-Support-Jobs', phrase: 'Service Desk',
+  ...overrides,
+});
+
+test('the adapter reads the archive shape as well: camel-case keys, HTML text, a closing date', () => {
+  const adapted = adaptX28(archived());
+  assert.ok(adapted.job);
+  const { job } = adapted;
+  assert.equal(job.id, 'x28:2001');
+  assert.equal(job.createdAt, '2026-03-02T08:30:00.123Z');
+  assert.equal(job.updatedAt, '2026-03-05T10:00:00.000Z');
+  assert.equal(job.deleted, false);
+  assert.equal(job.closedAt, '2026-04-01T06:00:00.500Z');
+  assert.equal(job.text, 'Dein Verantwortungsbereich\n\n- Tickets bearbeiten\n- Kunden beraten & schulen');
+  assert.deepEqual(job.cantons, ['BE', 'LI']);
+  assert.deepEqual([job.workloadMin, job.workloadMax], [80, 100]);
+  assert.equal(job.company.sizeClass, 'medium');
+  assert.equal(job.company.market, 'international');
+  assert.deepEqual(job.company.industryIds, ['65000001']);
+  assert.equal(job.company.agencyFlag, false);
+  assert.equal(job.seniority, 'INTERN');
+  assert.deepEqual([job.level, job.junior], ['intern', true], 'an intern is in the junior group');
+  assert.deepEqual(job.tags.map(tag => tag.type), ['JOB', 'SKILL', 'JOB_CLUSTER']);
+  assert.deepEqual(adapted.warnings, [], 'an EDUCATION tag is skipped without a warning');
+
+  // The language word "undefined" is no language; a true `deleted` still means removed.
+  assert.equal(adaptX28(archived({ language: 'undefined' })).job?.language, null);
+  const removed = adaptX28(archived({ deleted: true })).job;
+  assert.deepEqual([removed?.deleted, removed?.closedAt], [true, null]);
+  assert.equal(adaptX28(archived({ deleted: undefined, seniority: 'junior' })).job?.junior, true);
+  const unusual = adaptX28(archived({ seniority: 'SENIOR' })).job;
+  assert.deepEqual([unusual?.level, unusual?.junior], [null, null], 'an unknown word is no level');
+  assert.deepEqual(['TRAINEE', 'ASSISTANT'].map(word => adaptX28(archived({ seniority: word })).job?.level), ['trainee', 'assistant']);
+  assert.equal(adaptX28(archived({ deleted: undefined })).job?.closedAt, null);
+});
+
+test('an x28 file is a JSON array, an object, one posting or one posting per line', () => {
+  const [first, second] = [posting({ id: 'a1' }), posting({ id: 'a2' })];
+  assert.deepEqual(parseX28Records(JSON.stringify([first, second])).length, 2);
+  assert.equal(parseX28Records(JSON.stringify({ jobs: [first] })).length, 1);
+  assert.equal(parseX28Records(JSON.stringify(first)).length, 1);
+  const lines = '﻿' + [archived({ id: 'b1' }), archived({ id: 'b2' }), archived({ id: 'b3' })].map(record => JSON.stringify(record)).join('\r\n') + '\r\n\r\n';
+  assert.deepEqual(parseX28Records(lines).map(record => (record as { id: string }).id), ['b1', 'b2', 'b3']);
+  assert.throws(() => parseX28Records(''), /empty/);
+  assert.throws(() => parseX28Records('{"id":"1"}\nnot json'), /Line 2/);
+  assert.throws(() => parseX28Records(JSON.stringify({ title: 'no id, no list', other: 1 })), /must hold/);
+});
+
+test('HTML text becomes plain text', () => {
+  assert.equal(htmlToText('<p>Ein Satz.</p><p>Noch einer&nbsp;mit &Uuml;mlaut &#8211; und &#x41;</p>'), 'Ein Satz.\nNoch einer mit Ümlaut – und A');
+  assert.equal(htmlToText('Zeile<br/>Zwei<script>alert(1)</script><ul><li>a</li><li>b</li></ul>'), 'Zeile\nZwei\n- a\n- b');
+  assert.equal(htmlToText('a &unknown; b &lt;tag&gt;'), 'a &unknown; b <tag>');
+});
+
 test('rules: locations, agencies, duplicates and flags', () => {
   const cantons = new Set(['ZH', 'BE', 'LI']);
   assert.deepEqual(jobLocations(['ZH', 'BE', 'ZH', 'XX'], cantons), {
@@ -91,7 +164,7 @@ test('rules: locations, agencies, duplicates and flags', () => {
   });
 
   const lists = { names: ['adecco', 'hays'], phrases: [normalize('im Auftrag unseres Kunden'), normalize('on behalf of our client')] };
-  assert.equal(companyAgencyReason({ agencyFlag: true, name: 'Beispiel AG' }, lists), 'x28_flag');
+  assert.equal(companyAgencyReason({ agencyFlag: true, name: 'Beispiel AG' }, lists), 'source_flag');
   assert.equal(companyAgencyReason({ agencyFlag: false, name: 'Adecco Human Resources AG' }, lists), 'agency_list');
   assert.equal(companyAgencyReason({ agencyFlag: false, name: 'Hayslip Engineering GmbH' }, lists), null);
   assert.equal(jobAgencyReason(null, 'Im Auftrag unseres Kunden, einer Bank in Zürich, suchen wir', lists), 'phrase');
@@ -140,7 +213,7 @@ test('resolve follows the precedence rules of data-model §4', async () => {
   const config: ResolveConfig = { families: new Map(families.map(family => [family.id, family])), entry: await readEntryTerms() };
   const job = (fields: JobInput['fields'], extra: Partial<JobInput> = {}): JobInput =>
     ({ id: 'x28:1', title: 'Software Engineer', text: null, fields, candidates: [], ...extra });
-  const value = (x28: unknown, ai: unknown = null, manual: unknown = null) => ({ x28_value: x28, ai_value: ai, manual_value: manual });
+  const value = (x28: unknown, ai: unknown = null, manual: unknown = null) => ({ source_value: x28, ai_value: ai, manual_value: manual });
 
   // Nothing known: IT by rule, Other IT, entry level unknown.
   let result = resolveJob(job({ posting_language: value('cy') }), config);
@@ -162,6 +235,16 @@ test('resolve follows the precedence rules of data-model §4', async () => {
   result = resolveJob(job({ role_family: value('rf:software-developer', 'rf:data-engineer', 'rf:data-engineer') }), config);
   assert.equal(result.fields.role_family.resolved_origin, 'manual');
   assert.deepEqual(result.issues, []);
+
+  // A title the team has decided on stays IT when the AI says no, with no conflict left; a value set by hand still wins.
+  const decided: ResolveConfig = { ...config, titles: titleRules([{ kind: 'always_it', match: 'stem', term: 'mediamati' }]) };
+  const apprentice = { title: 'Lehrstelle Mediamatiker/in EFZ' };
+  result = resolveJob(job({ is_it: value(null, false), role_family: value(null, 'rf:non-it') }, apprentice), decided);
+  assert.deepEqual(result.fields.is_it, { resolved_value: true, resolved_origin: 'rule', status: 'refined' });
+  assert.equal(result.fields.role_family.resolved_value, 'rf:other-it');
+  assert.deepEqual(result.issues, []);
+  result = resolveJob(job({ is_it: value(null, false, false) }, apprentice), decided);
+  assert.equal(result.fields.is_it.resolved_value, false);
 
   // x28 says non-IT, the AI says IT: the AI wins, the family is the AI's, and the IT status is the one issue.
   result = resolveJob(job({ is_it: value(false, true), role_family: value('rf:non-it', 'rf:data-engineer') }), config);
@@ -195,6 +278,24 @@ test('resolve follows the precedence rules of data-model §4', async () => {
   result = resolveJob(job({ entry_level: value(true, false, true) }, { title: 'Senior Developer' }), config);
   assert.deepEqual(result.fields.entry_level, { resolved_value: true, resolved_origin: 'manual', status: 'conflict' });
   assert.deepEqual(result.issues, []);
+
+  // Seniority: the finer label follows the entry level; a person's value wins; no label and no entry level means unknown.
+  const level = (fields: JobInput['fields'], extra: Partial<JobInput> = {}) => {
+    const { value, origin } = (() => { const f = resolveJob(job(fields, extra), config).fields.seniority; return { value: f.resolved_value, origin: f.resolved_origin }; })();
+    return [value, origin];
+  };
+  assert.deepEqual(level({}), [null, 'none']);
+  assert.deepEqual(level({ seniority: value('intern') }), ['intern', 'source']);
+  assert.deepEqual(level({ seniority: value('intern', 'trainee') }), ['trainee', 'ai']);
+  assert.deepEqual(level({ seniority: value('intern', 'trainee', 'senior') }), ['senior', 'manual']);
+  // An entry level says junior, even over an AI "mid"; the label stays when it is already in the junior group.
+  assert.deepEqual(level({ entry_level: value(true), seniority: value(null, 'mid') }), ['junior', 'rule']);
+  assert.deepEqual(level({ entry_level: value(true), seniority: value(null, 'trainee') }), ['trainee', 'ai']);
+  assert.deepEqual(level({ entry_level: value(true) }), ['junior', 'rule']);
+  // Not entry level: a junior-group label gives way to mid, or to senior when the title says so.
+  assert.deepEqual(level({ entry_level: value(null, false), seniority: value('intern') }), ['mid', 'rule']);
+  assert.deepEqual(level({ entry_level: value(null, false), seniority: value('intern') }, { title: 'Senior Developer' }), ['senior', 'rule']);
+  assert.deepEqual(level({ entry_level: value(null, false), seniority: value(null, 'lead') }), ['lead', 'ai']);
 });
 
 test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothing', async context => {
@@ -225,7 +326,7 @@ test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothin
     // Same title after normalisation, same company and Zurich day, later and with a higher id: a duplicate.
     posting({ id: '1002', title: 'Junior Software Engineer (w/m/d) 80-100%', created: '2026-11-20T15:00:00.000+01:00' }),
     // Non-IT, no location, an unknown posting language, general sample.
-    posting({ id: '1003', title: 'Automechaniker', language: 'cy', seniority: null, sample: 'general', geolocations: [],
+    posting({ id: '1003', title: 'Fachperson Fahrzeugtechnik', language: 'cy', seniority: null, sample: 'general', geolocations: [],
       metadata: [{ type: 'JOB', id: '11009999', name: 'Automechaniker', source: 'TITLE', phrase: 'Automechaniker' }] }),
     // Agency by phrase, five cantons including Liechtenstein, two years old.
     posting({ id: '1004', title: 'Data Engineer', created: '2024-10-01T10:00:00.000+02:00', seniority: null, sample: 'general',
@@ -246,9 +347,9 @@ test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothin
   const summary = first.report.summary;
   assert.equal(summary.jobs, 5);
   assert.equal(summary.universe, 3);
-  assert.deepEqual(summary.excluded, { deleted: 0, duplicate: 1, non_it: 1 });
+  assert.deepEqual(summary.excluded, { deleted: 0, duplicate: 1, non_it: 1, marked: 0 });
   assert.deepEqual(summary.flags, { stale: 1, multi_region: 1, no_location: 1, language_unknown: 1 });
-  assert.deepEqual(summary.via_agency, { total: 2, x28_flag: 1, agency_list: 0, phrase: 1 });
+  assert.deepEqual(summary.via_agency, { total: 2, source_flag: 1, agency_list: 0, phrase: 1 });
   assert.equal(summary.with_occupation, 5);
 
   const run = (await db.query<{ input: string; status: string; as_of: string }>('SELECT input, status, as_of FROM radar_pipeline_runs WHERE id = $1', [first.runId])).rows[0];
@@ -276,21 +377,29 @@ test('x28 ingest: raw layer, cleaning, rules and star tables; re-runs add nothin
   assert.deepEqual(locations, [{ canton: 'BE', n_locations: 1, is_primary: false }, { canton: 'ZH', n_locations: 2, is_primary: true }]);
   const languages = (await db.query("SELECT language, min_level, requirement, origin FROM radar_job_languages WHERE job_id = 'x28:1001' ORDER BY language")).rows;
   assert.deepEqual(languages, [
-    { language: 'de', min_level: 'C2', requirement: 'unknown', origin: 'x28' },
-    { language: 'en', min_level: 'B2', requirement: 'unknown', origin: 'x28' },
+    { language: 'de', min_level: 'C2', requirement: 'unknown', origin: 'source' },
+    { language: 'en', min_level: 'B2', requirement: 'unknown', origin: 'source' },
   ]);
   const skills = (await db.query("SELECT skill_id, origin, evidence, inferred_from FROM radar_job_skills WHERE job_id = 'x28:1001' ORDER BY origin, skill_id")).rows;
   assert.deepEqual(skills, [
     { skill_id: 'tech:cat-databases', origin: 'inferred', evidence: null, inferred_from: ['tech:postgresql'] },
     { skill_id: 'tech:sql', origin: 'inferred', evidence: null, inferred_from: ['tech:postgresql'] },
-    { skill_id: 'tech:postgresql', origin: 'x28', evidence: 'PostgreSQL', inferred_from: null },
+    { skill_id: 'tech:postgresql', origin: 'source', evidence: 'PostgreSQL', inferred_from: null },
   ]);
   const company = (await db.query<{ is_agency: boolean; size_class: string; market: string }>("SELECT is_agency, size_class, market FROM radar_companies WHERE id = 'x28:501'")).rows[0];
   assert.deepEqual(company, { is_agency: false, size_class: 'small', market: 'national' });
   const issues = (await db.query("SELECT job_id, kind, field FROM radar_issues WHERE status = 'open'")).rows;
   assert.deepEqual(issues, [{ job_id: 'x28:1005', kind: 'conflict', field: 'entry_level' }]);
-  const fields = (await db.query("SELECT x28_value, resolved_value, resolved_origin, status FROM radar_job_fields WHERE job_id = 'x28:1005' AND field = 'entry_level'")).rows;
-  assert.deepEqual(fields, [{ x28_value: true, resolved_value: false, resolved_origin: 'rule', status: 'conflict' }]);
+
+  // A name added to the agency list reaches the stored jobs without a new load; the source's own flag stays.
+  await db.query("INSERT INTO radar_agencies(id, name, name_norm) VALUES ('talent-partner', 'Talent Partner', 'talent partner')");
+  const applied = await reapplyRules(db);
+  assert.deepEqual([applied.agency_companies_changed, applied.agency_jobs_changed], [1, 1]);
+  const reasons = (await db.query("SELECT id, agency_reason FROM radar_jobs WHERE via_agency ORDER BY id")).rows;
+  assert.deepEqual(reasons, [{ id: 'x28:1004', agency_reason: 'agency_list' }, { id: 'x28:1005', agency_reason: 'source_flag' }]);
+  assert.equal((await reapplyRules(db)).agency_jobs_changed, 0);
+  const fields = (await db.query("SELECT source_value, resolved_value, resolved_origin, status FROM radar_job_fields WHERE job_id = 'x28:1005' AND field = 'entry_level'")).rows;
+  assert.deepEqual(fields, [{ source_value: true, resolved_value: false, resolved_origin: 'rule', status: 'conflict' }]);
 
   // The same file again: nothing new anywhere.
   const counts = async () => Object.fromEntries(await Promise.all(

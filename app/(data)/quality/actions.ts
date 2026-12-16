@@ -32,5 +32,5 @@ export async function syncReferenceData(form: FormData) {
     const message = error instanceof Error && shown.some(prefix => error.message.startsWith(prefix)) ? error.message : 'The sync failed. Check the server log.';
     result = 'error=' + encodeURIComponent(message);
   }
-  redirect('/quality?' + result);
+  redirect('/quality?tab=quality&' + result);
 }

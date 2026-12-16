@@ -31,7 +31,7 @@ async function report(edition: Frequency, real: boolean, base: URL, day: string,
   const detail = new URL('/brief', base);
   detail.search = new URLSearchParams({ ...query, edition, asOf: day }).toString();
   const coaching = !sections || sections.includes('coaching') ? await briefMetric(db, filter) : undefined;
-  return pulseMessage({ real, pulse, headlines, coaching, sections, href: detail.href });
+  return pulseMessage({ kind: real ? 'real' : 'demo', pulse, headlines, coaching, sections, href: detail.href });
 }
 
 async function sendQueued(pool: Pool, receipt: Receipt, apiKey: string) {

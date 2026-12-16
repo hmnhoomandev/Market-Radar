@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { embedHref } from '../../lib/embed';
 import type { TourView } from '../../lib/radar/tour';
 import { Icon } from '../components/icons';
+import { RadarSpinner } from '../components/radar-spinner';
 import s from './radar.module.css';
 
 /** At most this many pages are kept loaded. */
@@ -111,7 +112,7 @@ export function Stage({ view, rows, preload, turn }: { view: TourView; rows: str
         hidden={href !== view.href} tabIndex={href === view.href ? 0 : -1}
         ref={element => { if (element) frames.current.set(href, element); else frames.current.delete(href); }}
         onLoad={() => setLoaded(current => (current.includes(href) ? current : [...current.slice(-(KEEP * 2)), href]))} />)}
-      {!ready && <p className={s.stageWait}><i aria-hidden="true" />Opening the page…</p>}
+      {!ready && <p className={s.stageWait}><RadarSpinner />Opening the page…</p>}
     </div>
   </section>;
 }

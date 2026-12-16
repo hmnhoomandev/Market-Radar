@@ -90,14 +90,20 @@ CREATE INDEX IF NOT EXISTS radar_jobs_occupation ON radar_jobs(occupation_id);
 CREATE INDEX IF NOT EXISTS radar_jobs_created ON radar_jobs(created_at);
 CREATE INDEX IF NOT EXISTS radar_jobs_text_hash ON radar_jobs(text_hash);
 
--- Every metric starts from this view. It leaves out the private text.
-CREATE OR REPLACE VIEW radar_universe AS
+-- Every metric starts from this view. It leaves out the private text. Later migrations add columns to it, so this
+-- file creates it only when it does not exist yet (CREATE OR REPLACE would refuse to drop those columns).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_views WHERE schemaname = current_schema() AND viewname = 'radar_universe') THEN
+    CREATE VIEW radar_universe AS
 SELECT id, source, external_id, url, title, sample, created_at, updated_at, first_seen, last_seen,
        company_id, occupation_id, role_family_id, is_entry_level, posting_language,
        workload_min, workload_max, remote, experience_min_years, education_level_id,
        via_agency, agency_reason, quality_flags
 FROM radar_jobs
 WHERE NOT deleted AND duplicate_of IS NULL AND is_it;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS radar_job_locations (
   job_id text NOT NULL REFERENCES radar_jobs(id) ON DELETE CASCADE,

@@ -2,6 +2,7 @@
 // Server components; the only interaction is links (every number opens its jobs) and CSS hover tips.
 
 import Link from 'next/link';
+import { cache } from 'react';
 import s from './builder.module.css';
 import { Bars } from '../../components/bars';
 import { Icon } from '../../components/icons';
@@ -28,7 +29,11 @@ const linkProps = { prefetch: false } as const;
 export const BAR_LIMIT = 50;
 const BAR_TOP = 15;
 
+/** Whether this visitor may open job lists (staff only); the page says so once per request. */
+export const jobLists = cache(() => ({ open: false }));
+
 export function jobsHref(filter: Filter, dimension: DimensionKey, key: string, other?: { dimension: DimensionKey; key: string }) {
+  if (!jobLists().open) return null;
   const next = groupFilter(filter, dimension, key, other);
   return next ? url(JOBS_PATH, filterQuery(next)) : null;
 }
@@ -202,7 +207,7 @@ const HEAT_STEPS = 5;
 /** Two dimensions as a heat map in the canton map's colours: the largest rows and columns, darker for more; each cell opens its jobs. */
 export function HeatMap({ table, filter, count, top, sort }: { table: BuilderTable; filter: Filter; count: Count; top: number; sort: Order }) {
   const columns = pickGroups(table.by!, table.columns, Math.min(top, 12), sort, false);
-  const rows = pickGroups(table.x, table.rows, top, sort, false);
+  const rows = pickGroups(table.x, table.rows, top, sort);
   const cell = cellValue(table, count);
   // A row (or column) too small for shares shows dashes, so its cells stay grey and do not set the scale.
   const tooSmall = (row: Group, column: Group) => count !== 'jobs' && cell.base(row, column) < MIN_BASE_SHARE;

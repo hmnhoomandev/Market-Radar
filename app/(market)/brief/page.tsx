@@ -13,7 +13,7 @@ import { AddFilters, FilterChips, filterFlags } from '../../components/filters';
 import { Icon } from '../../components/icons';
 import { PageHead } from '../../components/page-head';
 import { Panel } from '../../components/panel';
-import { currentDataset, openDemo } from '../../../lib/data/dataset';
+import { currentDataset, openGuest } from '../../../lib/data/dataset';
 import { dayLabel, monthLabel, number, percent } from '../../../lib/format';
 import { many, one, url, type Query } from '../../../lib/query';
 import { BRIEF_CAVEAT, BRIEF_PATH, briefMetric, capitalized, type BriefData, type BriefRow } from '../../../lib/metrics/brief';
@@ -37,9 +37,9 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
   const query = await searchParams;
   const current = await currentDataset();
   const { staff } = current;
+  // A test email carries only what guests may see, also when an editor sends it.
   const demoEmail = one(query, 'demoEmail') === '1' && Boolean(staff);
-  const kind = demoEmail ? 'demo' : current.kind;
-  const db = demoEmail ? await openDemo() : current.db;
+  const { kind, db } = demoEmail ? await openGuest() : current;
   if (!db) return <>
     <PageHead title="Market Pulse" info={INFO} data />
     <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>
@@ -56,7 +56,7 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
   const settings = staff?.role === 'editor' ? await monitorSettings(await database(), 'pulse', defaultPulse) : null;
   const requestedSections = many(query, 'section').filter(isEmailSection);
   const sections = requestedSections.length ? requestedSections : settings?.sections ?? defaultEmailSections;
-  const message = pulseMessage({ real: kind === 'real', pulse, headlines, coaching: data, sections });
+  const message = pulseMessage({ kind, pulse, headlines, coaching: data, sections });
   const view = { ...filterQuery(filter), edition, asOf: day, demoEmail: demoEmail ? '1' : undefined };
   const viewHref = url(BRIEF_PATH, view);
   const link = (change: FilterChange) => filterHref(BRIEF_PATH, filter, change, { edition, asOf: day === today ? undefined : day, demoEmail: view.demoEmail, section: sections });
@@ -67,14 +67,14 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
 
   return <>
     <PageHead title="Market Pulse" info={INFO} data={!demoEmail}><BriefActions text={message.text} />
-      {demoEmail && <span className="data-badge" data-kind="demo">Demo data</span>}
+      {demoEmail && <span className="data-badge" data-kind="demo">{kind === 'open' ? 'Public data' : 'Demo data'}</span>}
       {settings && <Link href="/settings/monitor#recipients" className="button quiet">Email recipients & schedule</Link>}
     </PageHead>
     <Pulse data={pulse} edition={edition} query={{ ...query, status: undefined }} headlines={headlines} />
     <details className={s.email} id="email-preview" open={Boolean(demoEmail || requestedSections.length || one(query, 'status'))} data-print="hide">
       <summary>Email preview</summary>
       <p>Choose which parts of this view to include. The email uses the same reporting window, filters and data shown in this preview.</p>
-      {settings && !demoEmail && <p><Link href={url(BRIEF_PATH, view, { demoEmail: '1', section: sections }) + '#email-preview'}>Open demo view to send a test email</Link></p>}
+      {settings && !demoEmail && <p><Link href={url(BRIEF_PATH, view, { demoEmail: '1', section: sections }) + '#email-preview'}>Open the public view to send a test email</Link></p>}
       <form action="/brief#email-preview" className={s.emailControls}>
         {Object.entries(view).flatMap(([name, value]) => (Array.isArray(value) ? value : [value]).filter(Boolean)
           .map(item => <input key={`${name}:${item}`} type="hidden" name={name} value={item} />))}
@@ -100,18 +100,18 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
       <label className={s.month}><span>Month</span>
         <MonthSelect value={data.period.from === data.period.to ? data.period.from : data.period.label} options={months} /></label>
       <noscript><nav className={s.months} aria-label="Months">{months.map(month => <a key={month.value} href={month.href}>{month.label}</a>)}</nav></noscript>
-      <AddFilters action={BRIEF_PATH} keep={{ ...filterQuery(filter), edition, asOf: day === today ? undefined : day, demoEmail: view.demoEmail, section: sections }} filter={filter} options={options} keys={['canton', 'role', 'occ', 'skill']} />
+      <AddFilters flags={filterFlags(filter, link)} action={BRIEF_PATH} keep={{ ...filterQuery(filter), edition, asOf: day === today ? undefined : day, demoEmail: view.demoEmail, section: sections }} filter={filter} options={options} keys={['canton', 'role', 'skill', 'level', 'source']} />
       <FilterChips chips={chips} flags={filterFlags(filter, link)} clearHref={link(clearAll)} />
     </section>
     <Sheet data={data} links={<>
       <Link className="button quiet" href={url(OVERVIEW_PATH, scope)} prefetch={false}>Open the Overview<Icon name="arrow" size={15} className="go" /></Link>
-      {data.figures.jobs.total > 0 && <Link className="button quiet" href={url(JOBS_PATH, scope)} prefetch={false}>Show the jobs<Icon name="arrow" size={15} className="go" /></Link>}
+      {staff && data.figures.jobs.total > 0 && <Link className="button quiet" href={url(JOBS_PATH, scope)} prefetch={false}>Show the jobs<Icon name="arrow" size={15} className="go" /></Link>}
     </>} />
   </>;
 }
 
 function Sheet({ data, links }: { data: BriefData; links: ReactNode }) {
-  const { jobs, employers, entry, reach } = data.figures;
+  const { jobs, employers, entry } = data.figures;
   const growth = percentChange(jobs.created);
   const before = data.period.previous;
   return <article className={s.sheet} aria-label={`Brief for ${data.period.label}`} data-sheet>
@@ -134,8 +134,6 @@ function Sheet({ data, links }: { data: BriefData; links: ReactNode }) {
         <Figure label="Employers hiring directly" value={number(employers.total)} sub="with new postings, agencies left out" />
         <Figure label="Open to beginners" value={percent(entry.share, entry.base)}
           sub={`${number(entry.count)} of ${number(entry.base)} postings${points(pointChange(entry.change), before)}`} />
-        <Figure label="For our learners" value={percent(reach.share, reach.base)}
-          sub={`${number(reach.count)} of ${number(reach.base)} postings${points(pointChange(reach.change), before)}`} />
       </section>
 
       <div className={s.grid}>

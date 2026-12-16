@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import Form from 'next/form';
 import Link from 'next/link';
 import s from './jobs.module.css';
@@ -8,7 +9,7 @@ import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
 import { filterQuery, readFilter, type Filter } from '../../../lib/metrics/filter';
-import { clearAll, filterChips, filterHref, filterOptions, type FilterChange } from '../../../lib/metrics/explorer';
+import { clearAll, filterChips, filterHref, filterOptions, levelLabels, type FilterChange } from '../../../lib/metrics/explorer';
 import { AddFilters, FilterChips, filterFlags } from '../../components/filters';
 import { PageHead } from '../../components/page-head';
 import { Panel } from '../../components/panel';
@@ -19,6 +20,7 @@ import { JOBS_PATH, jobDetail, jobList, jobPath, jobsQuery, readJobsState, type 
 export default async function Jobs({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
   const { kind, db, staff } = await currentDataset();
+  if (!staff) redirect('/signin');
   if (!db) return <>
     <Head />
     <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>
@@ -40,8 +42,8 @@ export default async function Jobs({ searchParams }: { searchParams: Promise<Que
   return <>
     <Head />
     <section className={s.bar} aria-label="Filters">
-      <AddFilters action={JOBS_PATH} keep={{ ...filterQuery(filter), ...jobsQuery({ sort: state.sort }) }} filter={filter} options={options}
-        keys={['canton', 'role', 'occ', 'company', 'skill']} />
+      <AddFilters flags={filterFlags(filter, filterLink)} action={JOBS_PATH} keep={{ ...filterQuery(filter), ...jobsQuery({ sort: state.sort }) }} filter={filter} options={options}
+        keys={['canton', 'role', 'company', 'skill', 'level', 'source']} />
       <FilterChips chips={chips} flags={filterFlags(filter, filterLink)} clearHref={filterLink(clearAll)} />
     </section>
     <div className={s.split} data-picked={String(Boolean(picked))}>
@@ -80,20 +82,16 @@ function ListHead({ filter, state, total }: { filter: Filter; state: JobsState; 
   </div>;
 }
 
-const remoteLabels: Record<string, string> = { hybrid: 'Hybrid', remote: 'Remote' };
-
+/** Three lines that read at a glance: what, who and where, and the kind of job. The rest is in the posting. */
 function Card({ row }: { row: JobRow }) {
+  const places = row.cantons.length > 2 ? `${row.cantons.slice(0, 2).join(', ')} +${row.cantons.length - 2}` : row.cantons.join(', ');
   return <>
     <span className={s.title}>{row.title}</span>
-    <span className={s.date}>{shortDate(row.created)}</span>
-    <span className={s.meta}>{row.company}{row.cantons.length > 0 && <> · {row.cantons.join(', ')}</>}</span>
-    <span className={s.tags}>
-      <span className={s.tag}>{row.roleFamily}</span>
-      {row.entry && <span className={s.tag} data-kind="entry"><i aria-hidden="true" />Open to beginners</span>}
-      {row.languages.length > 0 && <span className={s.tag}>{row.languages.join(' + ')}</span>}
-      {row.remote && remoteLabels[row.remote] && <span className={s.tag}>{remoteLabels[row.remote]}</span>}
-      {row.agency && <span className={s.tag}>Agency</span>}
-      {row.stale && <span className={s.tag} data-kind="stale"><i aria-hidden="true" />Stale</span>}
+    <span className={s.date} title={row.firstSeenDate ? 'First seen by the source' : 'Posted'}>{shortDate(row.created)}</span>
+    <span className={s.meta}><b>{row.company}</b>{places && <> · {places}</>}</span>
+    <span className={s.kind}>
+      <span>{row.roleFamily}{row.level && <> · {levelLabels[row.level]}</>}{row.stale && <> · Stale</>}</span>
+      {row.entry && <span className={s.entry}>Open to beginners</span>}
     </span>
   </>;
 }
