@@ -175,7 +175,7 @@ export function DemandPanel({ result, filter }: { result: Metrics['demand']; fil
     && (!filter.from || month >= filter.from) && (!filter.to || month <= filter.to);
   const anySelected = months.some(row => selected(row.month));
   const notes = [
-    'New postings per month. Click a month to filter. Hatched: month in progress.',
+    'New postings per month. Click a month to filter.',
     ...(earlier > 0 && months.length > 0 ? [`Older than ${monthLabel(months[0].month)}: ${jobs(earlier)}, not shown.`] : []),
     ...result.notes,
   ];
@@ -201,24 +201,21 @@ export function DemandPanel({ result, filter }: { result: Metrics['demand']; fil
       <div className={s.monthLabels} aria-hidden="true">
         {months.map((row, index) => <span key={row.month}>{shortMonth(row.month)}{(index === 0 || row.month.endsWith('-01')) && <small>{row.month.slice(0, 4)}</small>}</span>)}
       </div>
+      {months.filter(row => row.partial).map(row => <p key={row.month} className={s.partialNote}><i aria-hidden="true" />{shortMonth(row.month)}: month not finished yet</p>)}
     </div>
   </Panel>;
 }
 
 // M9 -------------------------------------------------------------------------------------------------
 
-/** Each row as "was → now" on one scale: a hollow dot before, a filled one now, green up and red down. */
+/** Each change as a bar from zero: a rise to the right in green, a fall to the left in red; the largest rise first. */
 function TrendList({ title, rows, max, href }: { title: string; rows: TrendRow[]; max: number; href: (id: string) => string }) {
-  const at = (share: number) => `${(share / max) * 100}%`;
   return <div className={s.trendGroup}><h3>{title}</h3>
-    {rows.length ? <ul className={s.trendList}>{rows.map(row => <li key={row.id} data-radar-row={row.label}>
+    {rows.length ? <ul className={s.trendList}>{[...rows].sort((a, b) => b.change - a.change).map(row => <li key={row.id} data-radar-row={row.label}>
       <Link href={href(row.id)} {...linkProps} data-up={String(row.change > 0)}
         title={`${row.label}: ${Math.round(row.p0 * 100)}% → ${Math.round(row.p1 * 100)}% of jobs`}>
         <span className={s.trendLabel}>{row.label}</span>
-        <span className={s.dumbbell} aria-hidden="true">
-          <i style={{ left: at(Math.min(row.p0, row.p1)), width: at(Math.abs(row.p1 - row.p0)) }} />
-          <i data-was style={{ left: at(row.p0) }} /><i data-now style={{ left: at(row.p1) }} />
-        </span>
+        <span className={s.diverging} aria-hidden="true"><i style={{ width: `${(Math.abs(row.change) / max) * 50}%` }} /></span>
         <span className={s.trendShares}>{Math.round(row.p0 * 100)}% → <b>{Math.round(row.p1 * 100)}%</b></span>
         <b className={s.trendChange}>{row.change > 0 ? '▲ +' : '▼ −'}{Math.abs(row.change * 100).toFixed(1)}</b>
       </Link></li>)}</ul> : <p className="empty">No clear change</p>}
@@ -228,7 +225,7 @@ function TrendList({ title, rows, max, href }: { title: string; rows: TrendRow[]
 export function TrendsPanel({ result, filter }: { result: Metrics['trends']; filter: Filter }) {
   const { periods, roles, skills, status } = result.data;
   // One scale for roles and skills, so that lengths can be compared.
-  const max = Math.max(0.05, ...[roles, skills].flatMap(group => [...group.rising, ...group.falling]).flatMap(row => [row.p0, row.p1])) * 1.06;
+  const max = Math.max(0.01, ...[roles, skills].flatMap(group => [...group.rising, ...group.falling]).map(row => Math.abs(row.change)));
   const message = status === 'base-too-small' ? result.notes[0] : null;
   return <Panel id="trends" title="What is rising or falling?" radar="trends" source={source(result)}
     info={[`Change in share of jobs: ${periodLabel(periods.p0.from, periods.p0.to)} → ${periodLabel(periods.p1.from, periods.p1.to)}. Only clear changes are listed.`,
@@ -237,7 +234,7 @@ export function TrendsPanel({ result, filter }: { result: Metrics['trends']; fil
       label: months === 1 ? '1 month' : `${months} months`, current: filter.trendMonths === months,
       href: explorerHref(filter, next => { next.trendMonths = months; }),
     }))} />}>
-    <p className={s.trendPeriods}><span data-was />{periodLabel(periods.p0.from, periods.p0.to)}<span data-now />{periodLabel(periods.p1.from, periods.p1.to)}<small>share of jobs</small></p>
+    <p className={s.trendPeriods}>{periodLabel(periods.p0.from, periods.p0.to)} → <b>{periodLabel(periods.p1.from, periods.p1.to)}</b><small>share of jobs</small></p>
     {message ? <p className="empty">{message}</p> : <>
       <TrendList max={max} title="Roles" rows={[...roles.rising, ...roles.falling]} href={id => toggleHref(filter, 'role', id)} />
       <TrendList max={max} title="Skills" rows={[...skills.rising, ...skills.falling]} href={id => skillRowHref(filter, id, null)} />
