@@ -62,3 +62,7 @@ theme, so there was none to check. Not run for real: a TechMap request and an AI
 money); their code is covered by tests with a fake API.
 
 Not in this plan: buttons that decide a duplicate or mark a rejected record as IT, and loading on a schedule.
+
+**2026-12-16 (the user's remarks).** The Quality tab shows three things: the jobs in use, "Is the AI right?" with the check
+button, and how complete the postings are. Problems, lists and calculations are folded under "Details". The count on the
+tab and the freshness card are gone (the TechMap gap stands on the Sources tab). *Claude: the layout.*

@@ -17,22 +17,6 @@
   border-color: var(--accent);
   color: var(--ink);
 }
-.tabs span {
-  margin-left: 6px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--soft);
-  font-size: 12px;
-  color: var(--accent-dark);
-}
-.sections {
-  margin: 0 0 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: .07em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
 
 /* A folded section: the title and a one-line status; open for the details. */
 details.fold {
@@ -288,71 +272,10 @@ details.fold > summary:hover {
   color: var(--ink);
 }
 
-/* The three questions. */
-.trio {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 16px;
-}
-.trio > .question {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-}
-.note {
-  font-size: 13px;
-  color: var(--muted);
-}
-.meter {
-  height: 6px;
-  margin-top: auto;
-  overflow: hidden;
-  border-radius: 9px;
-  background: var(--line-soft);
-}
-.note + .meter {
-  transform: translateY(2px);
-}
-.meter i {
-  display: block;
-  height: 100%;
-  background: var(--bar);
-}
-.months {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 3px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.months li {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-end;
-  height: 60px;
-  text-align: center;
-}
-.months i {
-  display: block;
-  min-height: 1px;
-  border-radius: 2px 2px 0 0;
-  background: var(--bar);
-}
-.months li {
-  position: relative;
-  padding-bottom: 14px;
-}
-.months span {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  font-size: 10px;
-  color: var(--faint);
-}
+/* Everything that is not needed at a glance. */
+.details > summary { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 6px 0; list-style: none; cursor: pointer; font-weight: 600; color: var(--muted); }
+.details > summary::-webkit-details-marker { display: none; }
+.details[open] > summary .chevron { transform: rotate(90deg); }
 
 /* What needs a look, and the lists behind it. */
 .rows, .list {
@@ -417,12 +340,6 @@ details.fold > summary:hover {
   background: var(--soft);
   color: var(--accent-dark);
 }
-@media (max-width: 900px) {
-  .trio {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* The guided flow (docs/guided-data-plan.md §3): the next step, the progress of the steps and one card per step. */
 .next {
   display: flex;
@@ -813,9 +730,9 @@ button.plain:hover,
 .results { margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .results li { padding: 8px 0; border-top: 1px solid var(--line-soft); }
 .results small { margin-left: 8px; color: var(--faint); }
-.fill { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
-.fill li { display: flex; justify-content: space-between; }
-.fill li[data-weak] { font-weight: 600; color: var(--demo-ink); }
+.fill { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.fill b { margin-left: 4px; font-size: 18px; color: var(--ink); }
+.fill li[data-weak], .fill li[data-weak] b { color: var(--demo-ink); }
 @media (max-width: 900px) {
   .checkGrid { grid-template-columns: minmax(0, 1fr); }
   .posting { position: static; max-height: 45vh; }

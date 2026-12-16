@@ -87,8 +87,7 @@ export default async function Data({ searchParams }: { searchParams: Promise<Que
     {db && summary && <>
       {!step && !checking && !result && <nav className={s.tabs} aria-label="Data views">
         <Link href="/quality" aria-current={tab === 'sources' ? 'page' : undefined}>Sources</Link>
-        <Link href="/quality?tab=quality" aria-current={tab === 'quality' ? 'page' : undefined}>Quality
-          {summary.attention.total > 0 && <span title="Items that need a look">{number(summary.attention.total)}</span>}</Link>
+        <Link href="/quality?tab=quality" aria-current={tab === 'quality' ? 'page' : undefined}>Quality</Link>
       </nav>}
       {checking ? <CheckPosting db={db} mode={checking} ids={ids} at={Math.max(0, Number(one(query, 'at')) || 0)} />
         : result ? <CheckResult db={db} ids={ids} reviewer={staff!.id} />

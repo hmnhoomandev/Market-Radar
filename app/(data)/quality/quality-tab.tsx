@@ -1,12 +1,12 @@
-// The Quality tab (docs/quality-page-plan.md, docs/guided-data-plan.md §5): what to check next, three questions about the
-// data, postings to open and check by eye, how many stored jobs the market pages use, what a person can act on, and the
-// technical details folded away.
+// The Quality tab (docs/quality-page-plan.md, docs/guided-data-plan.md §5): how many stored jobs the market pages use,
+// whether the AI is right, how complete the postings are; everything else folded under "Details".
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import s from './quality.module.css';
 import { Panel } from '../../components/panel';
-import { dayLabel, number, shortMonth } from '../../../lib/format';
+import { Icon } from '../../components/icons';
+import { dayLabel, number } from '../../../lib/format';
 import type { Connection } from '../../../lib/data/db';
 import { jobPath } from '../../../lib/metrics/jobs';
 import { evaluateSpotChecks } from '../../../lib/pipeline/evaluate';
@@ -18,11 +18,8 @@ import { Fold, Technical } from './details';
 import { startCheck } from './check-actions';
 import { fieldLabels } from './check';
 import { SubmitButton } from './submit';
-import { missingDays } from '../../../lib/pipeline/next-step';
-import { zurichDate } from '../../../lib/pipeline/rules/flags';
 import { sourcesOverview } from '../../../lib/pipeline/sources';
 import { CHECK_SIZE, checkScore, PERCENT_FROM, searchPostings, type Score } from '../../../lib/pipeline/spot-check';
-import { techmapLoadedThrough } from '../../../lib/pipeline/techmap-pull';
 import { one, type Query } from '../../../lib/query';
 
 const percent = (value: number) => `${Math.round(100 * value)}%`;
@@ -40,7 +37,7 @@ function Used({ summary }: { summary: QualitySummary }) {
     { label: 'Left out: removed by the source', jobs: out.removed, tone: 'dark' },
     { label: 'Left out: marked employer', jobs: out.marked, tone: 'marked' },
   ].filter(part => part.tone === 'used' || part.jobs > 0);
-  return <Panel title="How many jobs the market pages use"
+  return <Panel title="Jobs the market pages use"
     info="IT postings, without repeats, removed ones and marked employers. Nothing is deleted."
     tools={summary.as_of && <span className={s.panelNote}>Data as of {dayLabel(summary.as_of)}</span>}>
     <p className={s.big}>{number(summary.used)} <small>of {number(summary.stored)} stored</small></p>
@@ -49,39 +46,15 @@ function Used({ summary }: { summary: QualitySummary }) {
   </Panel>;
 }
 
-function Question({ title, value, share, children }: { title: string; value: string; share: number | null; children: ReactNode }) {
-  return <Panel title={title} className={s.question}>
-    <p className={s.big}>{value}</p>
-    <div className={s.note}>{children}</div>
-    {share !== null && <div className={s.meter} aria-hidden="true"><i style={{ width: percent(share) }} /></div>}
-  </Panel>;
-}
-
-type QuestionData = { summary: QualitySummary; score: Score; gap: ReturnType<typeof missingDays> };
-
-/** Is the AI right, is the information complete, is it fresh. */
-function Questions({ summary, score, gap }: QuestionData) {
+/** How complete the counted postings are, field by field; the weakest one stands out. */
+function Filled({ summary }: { summary: QualitySummary }) {
   const complete = summary.completeness;
   const parts = complete ? [['Text', complete.text], ['Level', complete.level], ['Place', complete.place], ['Workload', complete.workload]] as const : [];
   const lowest = parts.length ? Math.min(...parts.map(([, value]) => value)) : null;
-  const fresh = summary.used ? summary.posted_in_year / summary.used : null;
-  const most = Math.max(1, ...summary.months.map(month => month.jobs));
-  const right = score.values ? score.right / score.values : null;
-  const sure = score.postings >= PERCENT_FROM;
-  return <div className={s.trio}>
-    <Question title="Is the AI right?" value={right === null ? '—' : sure ? percent(right) : `${score.right} of ${score.values}`} share={right}>
-      {right === null ? 'Not checked yet.' : <>{sure ? 'of values right' : 'values right'} on {number(score.postings)} random {score.postings === 1 ? 'posting' : 'postings'}.
-        {score.weakest && <> Weakest: {fieldLabels[score.weakest.field].toLowerCase()}.</>}</>}
-    </Question>
-    <Question title="Is the information complete?" value={lowest === null ? '—' : lowest > 0.9 ? 'Yes' : lowest > 0.5 ? 'Mostly' : 'Partly'} share={null}>
-      {complete ? <ul className={s.fill}>{parts.map(([label, value]) => <li key={label} data-weak={value === lowest && value < 1 ? true : undefined}><span>{label}</span><b>{percent(value)}</b></li>)}</ul> : 'No jobs yet.'}
-    </Question>
-    <Question title="How fresh is it?" value={gap ? 'Gap' : fresh === null ? '—' : percent(fresh)} share={null}>
-      {gap ? <>TechMap: {dayLabel(gap.from)} to {dayLabel(gap.to)} missing.</> : <>posted in {summary.year}</>}
-      <ol className={s.months}>{summary.months.map(month => <li key={month.month} title={`${shortMonth(month.month)} ${summary.year}: ${number(month.jobs)}`}>
-        <i style={{ height: `${(100 * month.jobs) / most}%` }} /><span>{shortMonth(month.month).charAt(0)}</span></li>)}</ol>
-    </Question>
-  </div>;
+  return <Panel title="Filled in" info="Share of the counted postings that state each value.">
+    {complete ? <ul className={s.fill}>{parts.map(([label, value]) => <li key={label} data-weak={value === lowest && value < 1 ? true : undefined}>{label} <b>{percent(value)}</b></li>)}</ul>
+      : <p className="empty">No jobs yet.</p>}
+  </Panel>;
 }
 
 const modes = [
@@ -115,22 +88,22 @@ async function Look({ db, sources, words, mode, open }: { db: Connection; source
   </Fold>;
 }
 
-/** The one thing to check now. */
-function NextCheck({ score, unchecked }: { score: Score; unchecked: { source: string; name: string } | null }) {
-  const fair = score.postings < PERCENT_FROM;
-  return <section className={`panel ${s.next}`} aria-label="Your next step">
+/** Is the AI right: the score of the random checks, and the one button that adds to it. */
+function AiCheck({ score, unchecked, editor }: { score: Score; unchecked: { source: string; name: string } | null; editor: boolean }) {
+  const right = score.values ? score.right / score.values : null;
+  const fair = score.postings >= PERCENT_FROM;
+  return <section className={`panel ${s.next}`} aria-label="Is the AI right?">
     <div>
-      <p className={s.kicker}>Your next step</p>
-      <h2>{unchecked ? `Check the ${unchecked.name} postings with your own eyes` : fair ? 'Check a few more postings' : 'Look at the doubtful ones'}</h2>
-      <p>{unchecked ? 'About 5 minutes.'
-        : fair ? `${number(score.postings)} of ${PERCENT_FROM} checked. Then the score becomes a percentage.`
-          : 'Where an error is most likely.'}</p>
+      <h2>Is the AI right?</h2>
+      <p>{right === null ? 'Not checked yet.' : <>{fair ? `${percent(right)} of values right` : `${score.right} of ${score.values} values right`} on {number(score.postings)} random {score.postings === 1 ? 'posting' : 'postings'}.
+        {score.weakest && <> Weakest: {fieldLabels[score.weakest.field].toLowerCase()}.</>}</>}
+        {right !== null && unchecked && <> {unchecked.name} is not checked yet.</>}</p>
     </div>
-    <form action={startCheck}>
-      <input type="hidden" name="mode" value={unchecked || fair ? 'random' : 'doubtful'} />
+    {editor && <form action={startCheck}>
+      <input type="hidden" name="mode" value={unchecked || !fair ? 'random' : 'doubtful'} />
       {unchecked && <input type="hidden" name="source" value={unchecked.source} />}
-      <SubmitButton className={`button ${s['big-button']} ${s.halo}`} busy="Choosing…">Check {CHECK_SIZE} postings</SubmitButton>
-    </form>
+      <SubmitButton className={`button ${s['big-button']}`} busy="Choosing…">Check {CHECK_SIZE} postings</SubmitButton>
+    </form>}
   </section>;
 }
 
@@ -175,23 +148,23 @@ export async function QualityTab({ db, summary, list, editor, synced, query }: {
   const score = await checkScore(db);
   const sources = (await sourcesOverview(db)).sources.filter(row => row.counted > 0).map(row => ({ source: row.source, name: row.name }));
   const unchecked = await uncheckedSource(db);
-  const gap = missingDays(await techmapLoadedThrough(db), zurichDate(new Date()));
   const q = one(query, 'q')?.trim();
+  const mode = one(query, 'mode');
   return <>
-    {editor && <NextCheck score={score} unchecked={sources.find(row => row.source === unchecked) ?? null} />}
-    <Questions summary={summary} score={score} gap={gap} />
-    {editor && <Look key={`look:${one(query, 'mode') ?? ''}${q ?? ''}`} open={Boolean(q || one(query, 'mode'))} db={db} sources={sources} mode={q ? 'search' : one(query, 'mode') ?? 'random'} words={q ? { q, source: one(query, 'source') ?? '' } : null} />}
     <Used summary={summary} />
-    <Attention summary={summary} />
-    <section id="details">
-      <h2 className={s.sections}>Details</h2>
-      {/* The key opens the list anew when a "Show" link picks one, also after it was closed by hand. */}
+    <AiCheck score={score} unchecked={sources.find(row => row.source === unchecked) ?? null} editor={editor} />
+    <Filled summary={summary} />
+    {/* The key opens it anew when a link inside picks a list or a way to look, also after it was closed by hand. */}
+    <details key={`details:${list}:${mode ?? ''}${q ?? ''}`} id="details" className={s.details} open={list !== null || Boolean(q || mode) || synced}>
+      <summary><Icon name="chevron" size={16} className={s.chevron} />Details</summary>
+      {editor && <Look key={`look:${mode ?? ''}${q ?? ''}`} open={Boolean(q || mode)} db={db} sources={sources} mode={q ? 'search' : mode ?? 'random'} words={q ? { q, source: one(query, 'source') ?? '' } : null} />}
+      <Attention summary={summary} />
       <Fold key={`list:${list}`} title="Problem lists" note="behind “Needs your attention”" open={list !== null}>
         <Lists db={db} list={list ?? 'contradictions'} />
       </Fold>
       <Fold title="How the numbers are calculated" note="technical details" open={synced}>
         <Technical data={data} editor={editor} open={synced} />
       </Fold>
-    </section>
+    </details>
   </>;
 }
