@@ -15,8 +15,8 @@ import { RadarLauncher } from './radar-launcher';
 export type NavItem = { label: string; href: string; icon: IconName };
 export type NavGroup = { name: string; items: NavItem[] };
 
-export function AppFrame({ groups, who, signInAvailable, collapsed: initial, radar, embed = false, children }: {
-  groups: NavGroup[]; who: string | null; signInAvailable: boolean; collapsed: boolean;
+export function AppFrame({ groups, who, signInAvailable, collapsed: initial, radar, credit, embed = false, children }: {
+  groups: NavGroup[]; who: string | null; signInAvailable: boolean; collapsed: boolean; credit: boolean;
   /** Whether AI Radar is set up, so its button shows. */
   radar: boolean;
   /** The page is shown in AI Radar's Tour frame: no menu, no button. */
@@ -74,7 +74,9 @@ export function AppFrame({ groups, who, signInAvailable, collapsed: initial, rad
         <span>Market Radar</span>
       </div>
       {children}
-      <footer className="site-footer"><span>Powercoders Market Radar</span><span>Swiss IT job market intelligence</span></footer>
+      <footer className="site-footer"><span>Powercoders Market Radar</span>{credit
+        ? <span>Job data: <a href="https://headcountlabs.com" target="_blank" rel="noreferrer">Headcount Labs</a>, ODbL 1.0</span>
+        : <span>Swiss IT job market intelligence</span>}</footer>
     </div>
     {radar && <RadarLauncher />}
   </div>;

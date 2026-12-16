@@ -1,6 +1,6 @@
 # Market Radar for Powercoders
 
-Market Radar shows the Swiss IT job market: where the jobs are, which roles and skills employers ask for, which languages they need and how open they are to beginners. Signed-in Powercoders staff see real data, an x28 sample of Swiss job postings that we clean, map to ESCO and check with AI. Guests see invented demo data in the same charts, clearly labelled.
+Market Radar shows the Swiss IT job market: where the jobs are, which roles and skills employers ask for, which languages they need and how open they are to beginners. Signed-in Powercoders staff see real data, an x28 sample of Swiss job postings that we clean, map to ESCO and check with AI. Guests see the same charts for the public Headcount Labs postings only (ODbL 1.0), without job lists.
 
 This branch (`feature/ai-radar`) gives AI Radar its own page with three modes and a voice; what it changes is in `docs/ai-radar-for-human.md`. The rebuild around one data model before it (`feature/restructure`, merged into `main`) is described in `docs/changes-from-main.md`.
 
@@ -32,7 +32,7 @@ Use Node.js 22 or newer. Run `npm ci`, copy `.env.example` to `.env.local` and s
 
 Then run `npm run dev` and open http://localhost:3000.
 
-Guests see demo data from a second database, `.market-radar/postgres-demo` (or `DEMO_DATABASE_URL`). It fills itself on the first guest visit; `npm run demo [-- --as-of YYYY-MM-DD] [--jobs N] [--seed N]` rebuilds it. The postings are generated from hand-written distributions in `lib/sources/demo/profiles.ts` with fictional employers; nothing in them comes from x28.
+Guests read a second database, `.market-radar/postgres-demo` (or `DEMO_DATABASE_URL`), which holds a copy of the Headcount Labs jobs without their texts, titles and links (`docs/architecture.md`). While there are none, it holds demo data that fills itself on the first guest visit; `npm run demo [-- --as-of YYYY-MM-DD] [--jobs N] [--seed N]` rebuilds it. Those postings are generated from hand-written distributions in `lib/sources/demo/profiles.ts` with fictional employers.
 
 The embedded database serves one process at a time, so stop `npm run dev` before you run a command below.
 

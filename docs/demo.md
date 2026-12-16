@@ -1,29 +1,29 @@
 # Market Radar: demo script
 
-About 20 minutes, on a local copy. The story: the same pages work for everyone; guests see invented data, staff see the real x28 sample, and every number opens the postings behind it.
+About 20 minutes, on a local copy. The story: everyone sees the market; guests see the public Headcount Labs postings as figures, staff see every source and the postings behind each number.
 
-Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) and from the x28 test sample (357 postings, as of 1 Dec 2026).
+Numbers below, where given, were taken from the demo data (900 invented postings) and the x28 test sample (357 postings); on the loaded data they differ, so read them off the screen.
 
 ## Before the demo
 
 - `.env.local` has `LOCAL_DATABASE=1`, an `EDITOR_PASSWORD` and a `SESSION_SECRET`. The pages use stored AI answers; only AI Radar needs `OPENROUTER_API_KEY` (without it, its button does not appear), and its voice `ELEVENLABS_API_KEY`.
 - Stop any other `next` or pipeline command: the local database serves one process at a time.
 - Run `npm run build`, then `npm start` (the production build: pages and AI Radar respond faster than with `npm run dev`). Open http://localhost:3000 in a private window (the guest) and in a normal window where you sign in at `/signin` with the login `admin` and the editor password (staff).
-- Optional: `npm run demo` rebuilds the demo data to the same 900 postings.
+- The first guest visit after a new load makes the copy for guests; open the guest window once before the demo.
 
-## 1. The guest sees demo data (3 min)
+## 1. The guest sees the public data (3 min)
 
-- The badge at the top right: **Demo data**, with a link to sign in; hover it for what that means. Every market page has it.
-- **Overview**: four key figures with their change against the three months before: 900 IT jobs, 36 employers hiring directly, 28% open to beginners (256 jobs), 11% for our learners (103 jobs: open to beginners and no German above B1). Changes in counts stay grey (the ⓘ says why); changes in shares are green or red.
-- Three cards answer the team's questions: **What to learn** (SQL, in 27% of 256 beginner jobs), **Rising skill** (Machine learning & AI, +6.6 points) and **Who hires beginners** (Lavaux Numérique SA, 15 of 164). **Compare** opens the same question in the Builder.
-- Then the canton map and panels titled as questions, among them **Which technologies?** with programming languages and tools. Explanations sit behind the ⓘ by each title; under each chart there is only its source line.
-- Hover a canton for its jobs and share, then click **ZH**: the whole page filters (274 jobs) and the other cantons fade. Pick **Open to beginners** in **+ Only** (with For our learners, Direct employers only and Hide stale postings), or a role family from **+ Role family**. Each filter appears as a chip; ✕ removes it. The count at the end of the filter row (**274 jobs →**) opens the same selection as a list.
+- The badge at the top right: **Headcount Labs data**, with a link to sign in; the footer names the source and its licence. There is no **Jobs** in the menu and no number opens a posting.
+- **Overview**: four key figures with their change against the three months before, and one bar of the jobs by level (junior, middle, senior, not stated); a click on a part filters.
+- Then the canton map and panels titled as questions, among them **Which technologies?** with programming languages and tools. Explanations sit behind the ⓘ by each title.
+- Hover a canton for its jobs and share, then click **ZH**: the whole page filters and the other cantons fade. Pick **Open to beginners** in **+ Only**, or a role family from **+ Role family**. Each filter appears as a chip; ✕ removes it.
 
 ## 2. From a number to the postings (3 min)
 
-- **Builder** → quick question **Which roles, in which canton?**: a heat map in the map's colours. Hover **Software Developer × Zürich** (40 jobs, 30% of the role family's jobs) and click it: the job list shows exactly 40 jobs.
+- Sign in as `admin`: the badge says **Real data**, and the count at the end of the filter row (**… jobs →**) opens the selection as a list.
+- **Builder** → quick question **Which roles, in which canton?**: a heat map in the map's colours. Click a cell: the job list shows exactly that many jobs.
 - **How does demand per role change?**: the 4 largest role families per month. Hover a month for every line's value; the table below holds the same numbers, and each of its rows opens its jobs.
-- **Skill profile of each role**: a radar chart of skill areas for up to four role families. **Where are the jobs for our learners?**: the same map, for the 103 jobs our learners can reach.
+- **Skill profile of each role**: a radar chart of skill areas for up to four role families. **Where are the jobs for our learners?**: the same map for the jobs our learners can reach.
 - **CSV** and **Copy link**: the link holds the whole question, so it can be shared.
 
 ## 3. Ask AI Radar (5 min)
@@ -32,10 +32,10 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 - **Tour**: pick it and click **Tell me about this selection**. After about 10 seconds the answer is spoken while the site's own pages move to the left of the chat: each sentence's bar, card or canton lights while it is talked about (274 jobs in Zürich, 71 open to beginners, 21 for our learners; the wording varies, the numbers come from the data). **Show again** replays it.
 - Click ✕ on **Here: Zürich**: the next questions are about all jobs.
 - **Chat**: pick it and type **Where are the most jobs for our learners?** (the same as one of the examples shown in a new conversation). The charts the answer uses appear on the left, each with its selection, source and base, and **Open in Builder** / **Show jobs** to check them; then the text is written on the right: Zürich 21 of 103, Genève and Vaud 18 each. **Listen** reads it aloud with the word being said highlighted.
-- **Grains**: pick it and press the microphone. Ask **What should a beginner learn?** in any language: the words appear in the box as you speak. Press **Enter** to stop, check the text, press **Enter** again to send. One grain is one job: the stage builds bars of grains for what the answer names, and for **Where are the jobs?** it fills the map of the cantons. Hover a grain for its job; a click opens the posting in a new tab. The lit grains are always as many as the number counted.
+- **Grains**: pick it and press the microphone. Ask **What should a beginner learn?** in any language: the words appear in the box as you speak. Press **Enter** to stop, check the text, press **Enter** again to send. One grain is one job: the stage builds bars of grains for what the answer names, and for **Where are the jobs?** it fills the map of the cantons. Signed in, hover a grain for its job; a click opens the posting in a new tab. The lit grains are always as many as the number counted.
 - Follow up in another language, or with one of the suggested questions under the answer: it keeps the conversation and answers in the language of the question.
 - Ask **How much does a junior developer earn?**: there are no salaries in the data, and it says so instead of guessing.
-- Say clearly: every number is checked against the data before it is shown or spoken. A question costs under a cent; the voice is made by ElevenLabs. Guests get answers from the demo data (20 questions an hour), staff from the real data.
+- Say clearly: every number is checked against the data before it is shown or spoken. A question costs under a cent; the voice is made by ElevenLabs. Guests get answers from the public data (20 questions an hour) and no links to jobs, staff from every source.
 
 ## 4. One posting, and where each value comes from (2 min)
 
@@ -78,6 +78,6 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 
 ## If something goes wrong
 
-- "Demo data unavailable" for guests: stop the server, run `npm run demo`, start the server again.
+- "Demo data unavailable" for guests: stop the server and start it again; `.market-radar/server.err.log` says why.
 - "Storage unavailable" for staff: check `LOCAL_DATABASE=1` in `.env.local`.
 - A page hangs on start: another process holds the local database. Stop it and restart `npm start`.

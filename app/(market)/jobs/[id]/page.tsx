@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import s from '../jobs.module.css';
 import { JobDetailView } from '../detail';
 import { DataBadge } from '../../../components/data-badge';
@@ -12,6 +12,7 @@ import { JOBS_PATH, jobDetail } from '../../../../lib/metrics/jobs';
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const { kind, db, staff } = await currentDataset();
+  if (!staff) redirect('/signin');
   if (!db) return <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>
     <p className="empty">The postings could not be opened on this server.</p></Panel>;
   const job = await jobDetail(db, decoded(id));

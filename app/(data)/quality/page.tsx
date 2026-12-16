@@ -41,17 +41,17 @@ export const metadata = { title: 'Data Sources and Quality · Market Radar' };
 export default async function Data({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
   const { staff, db: dataset, kind } = await currentDataset();
-  if (kind === 'demo') {
+  if (kind !== 'real') {
     const [jobs, gaps] = dataset ? await Promise.all([jobSummary(dataset), postingGaps(dataset)]) : [null, null];
     return <>
-      <PageHead title="Data Sources and Quality" data info="What is missing in the demo postings." />
-      <Panel title="Demo dataset checks">
+      <PageHead title="Data Sources and Quality" data info={kind === 'demo' ? 'What is missing in the demo postings.' : 'What is missing in the public postings.'} />
+      <Panel title={kind === 'demo' ? 'Demo dataset checks' : 'Headcount Labs: what postings leave unsaid'}>
         {jobs && gaps ? <div className="metrics">
           <div className="metric"><span>Postings loaded</span><strong>{number(jobs.jobs)}</strong></div>
           <div className="metric"><span>IT postings counted</span><strong>{number(jobs.universe)}</strong></div>
           <div className="metric"><span>Beginner eligibility unstated</span><strong>{number(gaps.entryUnclear)}</strong><small>Of {number(gaps.jobs)} counted postings</small></div>
           <div className="metric"><span>Language requirement unstated</span><strong>{number(gaps.noLanguage)}</strong><small>Of {number(gaps.jobs)} counted postings</small></div>
-        </div> : <p>The demo dataset is temporarily unavailable.</p>}
+        </div> : <p>The data is temporarily unavailable.</p>}
       </Panel>
     </>;
   }

@@ -7,7 +7,7 @@ export default function NotFound() {
     <div className="state">
       <Panel title="Page not found">
         <p className="empty">There is no page at this address. It may have moved, or the link may be cut short.</p>
-        <p className="button-row"><Link className="button" href="/">Overview</Link><Link className="button quiet" href="/jobs">Jobs</Link></p>
+        <p className="button-row"><Link className="button" href="/">Overview</Link></p>
       </Panel>
     </div>
   </main>;

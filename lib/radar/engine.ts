@@ -3,6 +3,7 @@
 // the `present` tool. Every number of the answer is checked against the tool results; progress, figures and the
 // answer are emitted as they come.
 
+import { JOBS_PATH } from '../metrics/jobs';
 import { addUsage, emptyUsage, type ConversationMessage, type ToolClient } from '../ai/openrouter';
 import type { Connection } from '../data/db';
 import { dayLabel, number } from '../format';
@@ -13,7 +14,7 @@ import { groundsOf, strayLetters, uncheckedNote, ungroundedNumbers } from './che
 import { questionLanguage } from './language';
 import { checkScript, presentTool, scriptCorrection, scriptText, splitFollowUps } from './script';
 import { describeSelection, radarTools, runTool, toolFilter, toolStatus, type ToolOutcome } from './tools';
-import { RADAR_LIMITS, type Figure, type RadarEvent, type RadarMode, type RadarRequest } from './types';
+import { type FigureDraft, RADAR_LIMITS, type Figure, type RadarEvent, type RadarMode, type RadarRequest } from './types';
 
 /** Pages whose filter lives in the URL, by path. */
 const FILTER_PAGES: Record<string, string> = { '/': 'the Overview', '/builder': 'the Builder', '/jobs': 'the job list' };
@@ -29,7 +30,7 @@ export async function pageContext(db: Connection, page: string) {
 type Page = Awaited<ReturnType<typeof pageContext>>;
 
 export function systemPrompt({ kind, source, jobs, page, mode = 'chat', language = null }: {
-  kind: 'demo' | 'real'; source: Source; jobs: number; page: Page; mode?: RadarMode; language?: string | null;
+  kind: 'demo' | 'open' | 'real'; source: Source; jobs: number; page: Page; mode?: RadarMode; language?: string | null;
 }) {
   const data = kind === 'demo'
     ? `invented demo data: ${number(jobs)} generated IT job postings that look like the Swiss market but are not real. Guests see it; signing in shows the real data. The page is labelled "Demo data", so do not say this in your answers; only when the user asks whether the data is real, say that it is invented.`
@@ -80,14 +81,16 @@ function correction(numbers: string[], stray: string[]) {
 
 export type RadarOptions = {
   db: Connection;
-  kind: 'demo' | 'real';
+  kind: 'demo' | 'open' | 'real';
+  /** false: this visitor has no job lists, so figures link to none. */
+  jobLists?: boolean;
   client: ToolClient;
   request: RadarRequest;
   emit: (event: RadarEvent) => void;
 };
 
 /** Answers one question; returns what it cost. Errors of the model's provider propagate to the caller. */
-export async function askRadar({ db, kind, client, request, emit }: RadarOptions) {
+export async function askRadar({ db, kind, jobLists = true, client, request, emit }: RadarOptions) {
   const source = await metricSource(db);
   const jobs = (await db.query<{ n: number }>('SELECT count(*)::int AS n FROM radar_universe')).rows[0].n;
   const page = await pageContext(db, request.page);
@@ -191,7 +194,7 @@ export async function askRadar({ db, kind, client, request, emit }: RadarOptions
         const known = shown.get(key);
         if (known) { ids.push(known.id); continue; }
         if (shown.size >= RADAR_LIMITS.figures) continue;
-        const figure = { ...draft, id: `figure-${shown.size + 1}` } as Figure;
+        const figure = { ...(jobLists ? draft : withoutJobs(draft)), id: `figure-${shown.size + 1}` } as Figure;
         shown.set(key, figure);
         ids.push(figure.id);
         emit({ type: 'figure', figure });
@@ -200,6 +203,15 @@ export async function askRadar({ db, kind, client, request, emit }: RadarOptions
       messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(scripted && ids.length ? { ...outcome.result, figure: ids.join(', ') } : outcome.result) });
     }
   }
+}
+
+/** A figure for a visitor without job lists: the same numbers, no links to jobs. */
+export function withoutJobs(figure: FigureDraft): FigureDraft {
+  const open = (href: string | null) => (href?.startsWith(JOBS_PATH) ? null : href);
+  const links = figure.links.filter(link => open(link.href));
+  if (figure.kind === 'bars') return { ...figure, links, rows: figure.rows.map(row => ({ ...row, href: open(row.href) })) };
+  if (figure.kind === 'table') return { ...figure, links, rows: figure.rows.map(row => ({ ...row, cells: row.cells.map(cell => ({ ...cell, href: open(cell.href) })) })) };
+  return { ...figure, links };
 }
 
 /** A tool call's arguments as an object, or null when they are not a JSON object. */

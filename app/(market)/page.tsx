@@ -43,15 +43,15 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       <p>{kind === 'demo'
         ? 'The demo data could not be opened. Refresh the page to try again.'
         : 'Configure PostgreSQL or enable the local development database (see the README).'}</p></section>}
-    {loaded && <Dashboard {...loaded} />}
+    {loaded && <Dashboard {...loaded} jobList={Boolean(staff)} />}
   </>;
 }
 
-function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metrics: Metrics; chips: Chip[]; options: FilterOptions }) {
+function Dashboard({ filter, metrics, chips, options, jobList }: { filter: Filter; metrics: Metrics; chips: Chip[]; options: FilterOptions; jobList: boolean }) {
   const { total } = metrics.postings.data;
   const empty = !total;
   return <div className={s.root}>
-    <FilterBar filter={filter} metrics={metrics} chips={chips} options={options} />
+    <FilterBar filter={filter} metrics={metrics} chips={chips} options={options} jobList={jobList} />
     {empty ? <section className="panel"><h2>No IT jobs match these filters</h2>
       <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
       : <>
@@ -82,7 +82,7 @@ function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metric
  * profession, an employer or an on/off filter ("Only"), the period and the job count, which opens these jobs as a
  * list; below it the active filters as chips, only when there are any. Every change applies at once.
  */
-function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metrics: Metrics; chips: Chip[]; options: FilterOptions }) {
+function FilterBar({ filter, metrics, chips, options, jobList }: { filter: Filter; metrics: Metrics; chips: Chip[]; options: FilterOptions; jobList: boolean }) {
   const months = metrics.demand.data.months.map(row => ({ value: row.month, label: monthLabel(row.month) }));
   const flags = filterFlags(filter, change => explorerHref(filter, change));
   const active = chips.length > 0 || flags.some(flag => flag.on);
@@ -103,7 +103,7 @@ function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metric
           <noscript><button className="quiet">Apply</button></noscript>
         </Form>
         </PeriodMenu>
-        {total > 0
+        {total > 0 && jobList
           ? <Link className={s.selection} href={url(JOBS_PATH, filterQuery(filter))} prefetch={false} title="Show these jobs as a list">
             {count}<Icon name="arrow" size={14} className="go" /></Link>
           : <span className={s.selection}>{count}</span>}

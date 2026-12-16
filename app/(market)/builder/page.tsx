@@ -2,7 +2,7 @@ import Form from 'next/form';
 import Link from 'next/link';
 import s from './builder.module.css';
 import { AutoSelect, CopyLink } from '../../components/controls';
-import { BAR_LIMIT, BuilderMap, GroupedBars, GroupTable, HeatMap, ProfileChart, RankedBars, StackedBars, TrendChart, TrendTable } from './charts';
+import { jobLists, BAR_LIMIT, BuilderMap, GroupedBars, GroupTable, HeatMap, ProfileChart, RankedBars, StackedBars, TrendChart, TrendTable } from './charts';
 import { currentDataset } from '../../../lib/data/dataset';
 import { number } from '../../../lib/format';
 import { url, type Query } from '../../../lib/query';
@@ -50,6 +50,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
   const query = await searchParams;
   const { kind, db, staff } = await currentDataset();
   const state = readBuilderState(query);
+  jobLists().open = Boolean(staff);
   if (!db) return <>
     <Head />
     <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>
@@ -82,9 +83,9 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
     <div className={s.layout}>
       <Controls state={state} filter={filter} chips={chips} href={href} options={options} />
       <div className={s.results}>
-        <Panel className={s.result} radar="result" title={title(state)} info={[explain(state, table, trend), ...howWeCount(state)]}
+        <Panel className={s.result} radar="result" title={title(state)} info={[staff ? explain(state, table, trend) : explain(state, table, trend).replace(toJobs, ''), ...howWeCount(state)]}
           tools={<>
-            <Link className="button quiet" href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show jobs<Icon name="arrow" size={15} className="go" /></Link>
+            {staff && <Link className="button quiet" href={url(JOBS_PATH, filterQuery(filter))} prefetch={false}>Show jobs<Icon name="arrow" size={15} className="go" /></Link>}
             <a className="button quiet" href={exportHref} download><Icon name="download" size={15} />CSV</a>
             <CopyLink />
             <SaveReport path={currentQuery} suggested={suggested} team={Boolean(staff)} />
@@ -92,7 +93,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
           source={<SourceLine source={source} base={table?.total ?? trend?.totals.reduce((sum, n) => sum + n, 0)} extra={sourceExtra(state, table, trend)} />}>
           <Result state={state} filter={filter} table={table} trend={trend} href={href} />
         </Panel>
-        {state.view !== 'table' && hasData && <Panel title="Table" radar="table" info={table ? 'Largest groups first. Every row opens its jobs.' : 'Jobs per month for each line.'}>
+        {state.view !== 'table' && hasData && <Panel title="Table" radar="table" info={table ? `Largest groups first.${staff ? ' Every row opens its jobs.' : ''}` : 'Jobs per month for each line.'}>
           {table ? <GroupTable table={table} filter={filter} limit={25} sort={state.sort} /> : trend && <TrendTable trend={trend} />}
         </Panel>}
       </div>
@@ -102,7 +103,7 @@ export default async function Builder({ searchParams }: { searchParams: Promise<
 
 function Head() {
   return <PageHead title="Builder" data
-    info="Count jobs by any one or two dimensions, as bars, 100% bars, a heat map, a profile (radar), a map, a trend or a table. Every number opens its jobs, and the address holds the whole question, so it can be shared." />;
+    info="Count jobs by any one or two dimensions, as bars, 100% bars, a heat map, a profile (radar), a map, a trend or a table. The address holds the whole question, so it can be shared." />;
 }
 
 function title(state: BuilderState) {
@@ -110,6 +111,9 @@ function title(state: BuilderState) {
   if (state.view === 'trend') return state.x === 'month' ? (state.by ? `${dimensions[state.by].label} per month` : 'Jobs per month') : `${x} per month`;
   return state.by ? `${x} × ${dimensions[state.by].label.toLowerCase()}` : x;
 }
+
+/** The sentences about opening jobs, which guests are not told. */
+const toJobs = / (Click [^.]*jobs|Every row opens its jobs)\./;
 
 /** What the chart shows and how to use it: the panel's ⓘ. */
 function explain(state: BuilderState, table: BuilderTable | null, trend: BuilderTrend | null) {

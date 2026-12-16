@@ -1,5 +1,5 @@
-// CSV of every job that matches the filter, in the list's order. The same dataset rule as the pages: guests get
-// the demo data, signed-in staff the real data and the link to each original posting.
+// CSV of every job that matches the filter, in the list's order, with the link to each original posting. For
+// signed-in staff only, like the job list.
 
 import type { NextRequest } from 'next/server';
 import { csvResponse } from '../../../../lib/csv';
@@ -10,8 +10,9 @@ import { searchQuery } from '../../../../lib/query';
 
 export async function GET(request: NextRequest) {
   const query = searchQuery(request.nextUrl.searchParams);
-  const { kind, db, staff } = await currentDataset();
+  const { db, staff } = await currentDataset();
+  if (!staff) return new Response('Sign in to download jobs.', { status: 403, headers: { 'Cache-Control': 'no-store' } });
   if (!db) return new Response('Data unavailable.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
-  const body = await jobsCsv(db, await readFilter(db, query), { withUrl: Boolean(staff), sort: readJobsState(query).sort });
-  return csvResponse(body, `market-radar-${kind === 'demo' ? 'demo-' : ''}jobs.csv`);
+  const body = await jobsCsv(db, await readFilter(db, query), { withUrl: true, sort: readJobsState(query).sort });
+  return csvResponse(body, 'market-radar-jobs.csv');
 }

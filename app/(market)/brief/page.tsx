@@ -25,7 +25,7 @@ const INFO = 'One page about a selection for one month, to print or to paste int
  */
 export default async function Brief({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const { kind, db } = await currentDataset();
+  const { kind, db, staff } = await currentDataset();
   if (!db) return <>
     <PageHead title="Brief for coaches" info={INFO} data />
     <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>
@@ -51,7 +51,7 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
     </section>
     <Sheet data={data} links={<>
       <Link className="button quiet" href={url(OVERVIEW_PATH, scope)} prefetch={false}>Open the Overview<Icon name="arrow" size={15} className="go" /></Link>
-      {data.figures.jobs.total > 0 && <Link className="button quiet" href={url(JOBS_PATH, scope)} prefetch={false}>Show the jobs<Icon name="arrow" size={15} className="go" /></Link>}
+      {staff && data.figures.jobs.total > 0 && <Link className="button quiet" href={url(JOBS_PATH, scope)} prefetch={false}>Show the jobs<Icon name="arrow" size={15} className="go" /></Link>}
     </>} />
   </>;
 }

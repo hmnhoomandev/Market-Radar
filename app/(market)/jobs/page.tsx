@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import Form from 'next/form';
 import Link from 'next/link';
 import s from './jobs.module.css';
@@ -19,6 +20,7 @@ import { JOBS_PATH, jobDetail, jobList, jobPath, jobsQuery, readJobsState, type 
 export default async function Jobs({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
   const { kind, db, staff } = await currentDataset();
+  if (!staff) redirect('/signin');
   if (!db) return <>
     <Head />
     <Panel title={kind === 'demo' ? 'Demo data unavailable' : 'Storage unavailable'}>

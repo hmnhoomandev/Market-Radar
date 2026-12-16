@@ -87,12 +87,12 @@ export function GrainStage({ href, title, rows, preload }: { href: string; title
   const hover = (event: MouseEvent<HTMLCanvasElement>) => {
     const { x, y, width } = point(event);
     const found = world.current?.hit(x, y);
-    setTip(found ? { left: Math.min(x + 12, Math.max(0, width - 240)), top: y + 14, title: found.title, place: found.place } : null);
+    setTip(found && (found.title || found.place) ? { left: Math.min(x + 12, Math.max(0, width - 240)), top: y + 14, title: found.title, place: found.place } : null);
   };
   const open = (event: MouseEvent<HTMLCanvasElement>) => {
     const { x, y } = point(event);
     const found = world.current?.hit(x, y);
-    if (found) window.open(jobHref(found.id), '_blank', 'noopener');
+    if (found && !data?.closed) window.open(jobHref(found.id), '_blank', 'noopener');
   };
 
   // What the canvas shows, in words: the scene and each lit row's jobs (in each period of a comparison).
@@ -115,10 +115,10 @@ export function GrainStage({ href, title, rows, preload }: { href: string; title
       {data && <span className={s.stageNote}>{note(data)}</span>}
     </div>
     <div className={s.grains} ref={box}>
-      <canvas ref={canvas} role="img" aria-label={summary} data-pointing={tip ? '' : undefined}
+      <canvas ref={canvas} role="img" aria-label={summary} data-pointing={tip && !data?.closed ? '' : undefined}
         onPointerMove={hover} onPointerLeave={() => setTip(null)} onClick={open} />
       {tip && <div className={s.grainTip} style={{ left: tip.left, top: tip.top }} aria-hidden="true">
-        <strong>{tip.title}</strong>{tip.place && <span>{tip.place}</span>}<em>Click to open the job</em>
+        {tip.title && <strong>{tip.title}</strong>}{tip.place && <span>{tip.place}</span>}{!data?.closed && <em>Click to open the job</em>}
       </div>}
       {!data && !error && <p className={s.stageWait}><RadarSpinner />Gathering the jobs…</p>}
       {error && <p className={s.stageWait}>{error}</p>}

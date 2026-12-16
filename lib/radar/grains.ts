@@ -37,6 +37,8 @@ export type GrainData = {
   totals?: number[];
   /** Bars: whether a job can stand in several of them. */
   repeats?: boolean;
+  /** true: the visitor has no job lists, so a grain has no title and opens nothing. */
+  closed?: boolean;
   /** Jobs left out above the limit (one grain per job is drawn for up to GRAIN_LIMIT jobs). */
   more: number;
 };

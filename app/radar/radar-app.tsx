@@ -99,7 +99,7 @@ function readSettings(): Settings {
 }
 
 /** `defaultVoice`: the key of the server's voice when it is one of the list. */
-export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | 'real'; here: Here | null; voice: boolean; defaultVoice: string | null }) {
+export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | 'open' | 'real'; here: Here | null; voice: boolean; defaultVoice: string | null }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
