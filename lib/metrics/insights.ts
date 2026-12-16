@@ -4,7 +4,7 @@
 import type { Connection } from '../data/db';
 import { MIN_BASE_SHARE, TOP_N } from './constants';
 import { addMonths, allMetrics, metricSource, rankRows, share, type MetricResult } from './index';
-import { hardSkillRowsSql, jobsCte, monthSql, Params, reachableSql, wideSql, statedLanguagesSql, type Dimension, type Filter } from './filter';
+import { levelBuckets, type LevelBucket, hardSkillRowsSql, jobsCte, monthSql, Params, reachableSql, wideSql, statedLanguagesSql, type Dimension, type Filter } from './filter';
 
 export const PROGRAMMING = 'tech:cat-programming';
 /** SQL sits under Databases in the catalogue, but people look for it as a language (I4). */
@@ -46,6 +46,7 @@ export type HighlightsData = {
   employers: { total: number; posting: Change };
   entry: { count: number; base: number; share: number | null; change: ShareChange };
   reach: { count: number; base: number; share: number | null; change: ShareChange };
+  levels: { base: number; rows: { level: LevelBucket; count: number; share: number | null }[] };
   /** Jobs that come only from beginners-only downloads: left out of the changes and the two shares. */
   narrow: number;
 };
@@ -100,10 +101,23 @@ export async function highlightsMetric(db: Connection, filter: Filter): Promise<
       employers: { total: all.employers, posting: { now: created.e1, before: created.e0 } },
       entry: await shareOf('entry', 'j.is_entry_level IS TRUE'),
       reach: await shareOf('reach', reachableSql('j')),
+      levels: await levelMix(db, filter),
       narrow: narrow.n,
     },
     base: all.total, source, notes: [],
   };
+}
+
+/**
+ * The jobs of the selection by level, every level listed. The level filter is left out, so the other levels stay in
+ * view; downloads that asked for beginners only are left out, as in the shares of beginners.
+ */
+async function levelMix(db: Connection, filter: Filter) {
+  const found = await rows<{ level: LevelBucket; count: number }>(db, filter, ['level'], () =>
+    "SELECT coalesce(j.seniority_group, 'unknown') AS level, count(*)::int AS count FROM j GROUP BY 1", true);
+  const counts = new Map(found.map(row => [row.level, row.count]));
+  const base = found.reduce((sum, row) => sum + row.count, 0);
+  return { base, rows: levelBuckets.map(level => ({ level, count: counts.get(level) ?? 0, share: share(counts.get(level) ?? 0, base) })) };
 }
 
 /** A change in percent, or null when the earlier count is too small to compare. */

@@ -45,6 +45,14 @@ test('key figures, insight cards and technologies follow the filter', async cont
   const direct = (await db.query<{ n: number }>('SELECT count(DISTINCT company_id)::int AS n FROM radar_universe WHERE NOT via_agency')).rows[0].n;
   assert.equal(highlights.data.employers.total, direct, 'employers are direct employers');
 
+  // The level bar: every level listed, adding up to its base, and unchanged by its own filter.
+  const { levels } = highlights.data;
+  assert.deepEqual(levels.rows.map(row => row.level), ['junior', 'middle', 'senior', 'unknown']);
+  assert.equal(levels.rows.reduce((sum, row) => sum + row.count, 0), levels.base);
+  assert.ok(levels.base > 0 && levels.base <= all.postings.data.total);
+  const junior = await overviewMetrics(db, await readFilter(db, { level: 'junior' }));
+  assert.deepEqual(junior.highlights.data.levels, levels);
+
   // Programming languages, with SQL; tools without methods.
   const languageIds = technologies.data.rows.map(row => row.id);
   assert.ok(languageIds.includes('tech:python'));

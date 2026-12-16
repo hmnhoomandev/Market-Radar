@@ -2,11 +2,11 @@ import Link from 'next/link';
 import s from './overview.module.css';
 import { Info } from '../components/info';
 import { REACH_TITLE } from '../components/filters';
-import { number, percent, periodLabel, shortMonth } from '../../lib/format';
+import { jobsLabel, number, percent, periodLabel, shortMonth } from '../../lib/format';
 import { narrowNote } from '../../lib/metrics';
 import { pointChange, type Span } from '../../lib/metrics/insights';
 import type { Filter } from '../../lib/metrics/filter';
-import { explorerHref } from '../../lib/metrics/explorer';
+import { explorerHref, levelLabels, toggleHref } from '../../lib/metrics/explorer';
 import type { Metrics } from './panels';
 
 // The top of the Overview (docs/insights-plan.md I1, I2, I7): four key figures with their change against the
@@ -66,5 +66,26 @@ export function KeyFigures({ filter, metrics }: { filter: Filter; metrics: Metri
       delta={<Delta value={pointChange(reach.change)} before={periods.before} />}
       href={explorerHref(filter, next => { next.reach = !next.reach; })} on={filter.reach}
       info={<><p>{REACH_TITLE}. Click to {filter.reach ? 'show all' : 'show only these'}.</p>{caveat}</>} />
+  </section>;
+}
+
+/** One 100% bar of the selection by level. A click on a part or its name filters; a second click removes it. */
+export function LevelBar({ filter, metrics }: { filter: Filter; metrics: Metrics }) {
+  const { base, rows } = metrics.highlights.data.levels;
+  const { narrow } = metrics.highlights.data;
+  if (!base) return null;
+  const chosen = (level: string) => !filter.level.length || (filter.level as string[]).includes(level);
+  const title = (row: typeof rows[number]) => `${levelLabels[row.level]}: ${jobsLabel(row.count)}`;
+  return <section className={s.levels} aria-label="Jobs by level">
+    <span className={s.kpiLabel}>Level<Info label="Level"><p>The level the posting states. Click to filter.</p>{narrow > 0 && <p>{narrowNote(narrow)}</p>}</Info></span>
+    <div className={s.levelBar} aria-hidden="true">
+      {rows.filter(row => row.count).map(row => <Link key={row.level} href={toggleHref(filter, 'level', row.level)} {...linkProps} tabIndex={-1}
+        data-level={row.level} data-off={String(!chosen(row.level))} style={{ flexGrow: row.count }} title={title(row)} />)}
+    </div>
+    <div className={s.levelKey}>
+      {rows.map(row => <Link key={row.level} href={toggleHref(filter, 'level', row.level)} {...linkProps} title={title(row)}
+        data-level={row.level} data-on={String((filter.level as string[]).includes(row.level))}>
+        <i aria-hidden="true" />{levelLabels[row.level]} <b>{percent(row.share, base)}</b></Link>)}
+    </div>
   </section>;
 }

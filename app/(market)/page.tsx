@@ -19,7 +19,7 @@ import {
   CantonPanel, DemandPanel, EmployersPanel, EntryBarrierPanel, LanguagesPanel, RolesPanel, SkillsPanel, TechnologiesPanel, TrendsPanel,
   type Metrics,
 } from './panels';
-import { KeyFigures } from './cards';
+import { KeyFigures, LevelBar } from './cards';
 
 const linkProps = { scroll: false, prefetch: false } as const;
 
@@ -56,6 +56,7 @@ function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metric
       <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
       : <>
         <KeyFigures filter={filter} metrics={metrics} />
+        <LevelBar filter={filter} metrics={metrics} />
         <CantonPanel result={metrics.cantons} filter={filter} total={total} />
         <div className={s.pair}>
           <RolesPanel result={metrics.roles} filter={filter} total={total} />
