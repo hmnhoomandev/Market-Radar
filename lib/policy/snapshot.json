@@ -1,0 +1,410 @@
+{
+  "checkedAt": "2026-12-11T18:09:49+00:00",
+  "checks": {
+    "sem": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "ge": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "vd": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "hospice": {
+      "status": "ok",
+      "found": 1,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "geneva-city": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "evam": {
+      "status": "ok",
+      "found": 1,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "aoz": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "ag": {
+      "status": "ok",
+      "found": 1,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "ai": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "ar": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "be": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "bl": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "bs": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "fr": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "gl": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "gr": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "ju": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "lu": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "ne": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "nw": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "ow": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "sg": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "sh": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "so": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "sz": {
+      "status": "partial",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "tg": {
+      "status": "partial",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "ti": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "ur": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "vs": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "zg": {
+      "status": "ok",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    },
+    "zh": {
+      "status": "error",
+      "found": 0,
+      "checkedAt": "2026-12-11T18:09:49+00:00"
+    }
+  },
+  "items": [
+    {
+      "source": "sem",
+      "date": "2026-12-09",
+      "topic": "integration",
+      "priority": false,
+      "title": "La Suisse et le Maroc franchissent une nouvelle étape dans leur coopération migratoire",
+      "url": "https://www.sem.admin.ch/fr/newnsb/sFskNp13Edxh"
+    },
+    {
+      "source": "sem",
+      "date": "2026-12-04",
+      "topic": "integration",
+      "priority": false,
+      "title": "Stratégie Asile 2027 : Les trois niveaux de l’État dressent un bilan et le Conseil fédéral propose des modifications législatives",
+      "url": "https://www.sem.admin.ch/fr/newnsb/cq2jPNX5-Uyy"
+    },
+    {
+      "source": "sem",
+      "date": "2026-12-04",
+      "topic": "rules",
+      "priority": true,
+      "title": "Pacte de l’UE sur la migration et l’asile : le Conseil fédéral approuve l’ordonnance Eurodac",
+      "url": "https://www.sem.admin.ch/fr/newnsb/XlIzw9fFVw38"
+    },
+    {
+      "source": "evam",
+      "date": "2026-12-03",
+      "topic": "integration",
+      "priority": false,
+      "title": "Réouverture temporaire du foyer EVAM de Buyère à Bussigny",
+      "url": "https://www.evam.ch/reouverture-temporaire-du-foyer-evam-de-buyere-a-bussigny/"
+    },
+    {
+      "source": "evam",
+      "date": "2026-12-02",
+      "topic": "integration",
+      "priority": false,
+      "title": "Zoom sur l'atelier informatique",
+      "url": "https://www.evam.ch/zoom-sur-latelier-informatique/"
+    },
+    {
+      "source": "sem",
+      "date": "2026-11-28",
+      "topic": "integration",
+      "priority": false,
+      "title": "Une nouvelle étude met en évidence la réussite de l’intégration de la population d’origine sri-lankaise",
+      "url": "https://www.sem.admin.ch/fr/newnsb/LnKAbUzfm7F1"
+    },
+    {
+      "source": "sem",
+      "date": "2026-11-25",
+      "topic": "rules",
+      "priority": true,
+      "title": "Federal Council to maintain third-country quotas for 2027",
+      "url": "https://www.sem.admin.ch/en/newnsb/dvHGtzzJ-yR0"
+    },
+    {
+      "source": "sem",
+      "date": "2026-11-16",
+      "topic": "statistics",
+      "priority": true,
+      "title": "Asile : statistiques d’octobre 2026",
+      "url": "https://www.sem.admin.ch/fr/newnsb/W11FHTquJJ9Z"
+    },
+    {
+      "source": "sem",
+      "date": "2026-11-12",
+      "topic": "integration",
+      "priority": false,
+      "title": "29e réunion du Comité mixte Suisse-UE sur la libre circulation des personnes à Berne",
+      "url": "https://www.sem.admin.ch/fr/newnsb/vpJVENEuDlBz"
+    },
+    {
+      "source": "sem",
+      "date": "2026-11-12",
+      "topic": "integration",
+      "priority": false,
+      "title": "29th Switzerland-EU Joint Committee on Free Movement of Persons in Berne",
+      "url": "https://www.sem.admin.ch/en/newnsb/vpJVENEuDlBz"
+    },
+    {
+      "source": "sem",
+      "date": "2026-11-11",
+      "topic": "rules",
+      "priority": true,
+      "title": "Voyages à l’étranger : pour le maintien des facilités accordées aux bénéficiaires du statut S",
+      "url": "https://www.sem.admin.ch/fr/newnsb/Oq0CiNf6IUcX"
+    },
+    {
+      "source": "hospice",
+      "date": "2026-10-30",
+      "topic": "integration",
+      "priority": false,
+      "title": "Aïre: nouveau lieu de vie pour requérants d’asile mineurs non accompagnés et familles - Hospice général",
+      "url": "https://www.hospicegeneral.ch/actualites/aire-nouveau-lieu-de-vie-pour-requerants-dasile-mineurs-non-accompagnes-et-familles/"
+    },
+    {
+      "source": "sem",
+      "date": "2026-10-15",
+      "topic": "integration",
+      "priority": false,
+      "title": "Le SEM renforce temporairement le nombre de places d’hébergement pour requérants d’asile",
+      "url": "https://www.sem.admin.ch/fr/newnsb/y-pC31bf0r-j"
+    },
+    {
+      "source": "sem",
+      "date": "2026-10-15",
+      "topic": "statistics",
+      "priority": true,
+      "title": "Asile : statistiques de septembre 2026",
+      "url": "https://www.sem.admin.ch/fr/newnsb/7K7ruIJJ7dL5"
+    },
+    {
+      "source": "evam",
+      "date": "2026-09-30",
+      "topic": "integration",
+      "priority": false,
+      "title": "L’EVAM prévoit un foyer temporaire de 82 places à Prilly",
+      "url": "https://www.evam.ch/levam-prevoit-un-foyer-temporaire-de-82-places-a-prilly/"
+    },
+    {
+      "source": "sem",
+      "date": "2026-09-25",
+      "topic": "integration",
+      "priority": false,
+      "title": "Moyens accrus pour l’encouragement de l’intégration",
+      "url": "https://www.sem.admin.ch/fr/newnsb/DU299Gbe1zOk"
+    },
+    {
+      "source": "sem",
+      "date": "2026-09-23",
+      "topic": "integration",
+      "priority": false,
+      "title": "Le SEM s’apprête à accueillir une nouvelle sous-directrice à la tête du domaine de direction Immigration et intégration",
+      "url": "https://www.sem.admin.ch/fr/newnsb/i9Ll9vQyl3Tb"
+    },
+    {
+      "source": "sem",
+      "date": "2026-08-19",
+      "topic": "rules",
+      "priority": true,
+      "title": "Protection status S to continue, subject to further restrictions",
+      "url": "https://www.sem.admin.ch/en/newnsb/hFEfxUQEMQFg"
+    },
+    {
+      "source": "evam",
+      "date": "2026-08-05",
+      "topic": "integration",
+      "priority": false,
+      "title": "Découvrez notre rapport d'activité 2025",
+      "url": "https://www.evam.ch/decouvrez-notre-rapport-dactivite-2025/"
+    },
+    {
+      "source": "evam",
+      "date": "2026-07-28",
+      "topic": "integration",
+      "priority": false,
+      "title": "Le programme OUVERTURE facilite l’accès aux métiers de la construction",
+      "url": "https://www.evam.ch/le-programme-ouverture-facilite-lacces-aux-metiers-de-la-construction/"
+    },
+    {
+      "source": "hospice",
+      "date": "2026-07-24",
+      "topic": "rules",
+      "priority": true,
+      "title": "Festival Plein-les-Watts : un tremplin vers l’emploi - Hospice général",
+      "url": "https://www.hospicegeneral.ch/actualites/plein-les-watts-un-festival-qui-favorise-lintegration-professionnelle/"
+    },
+    {
+      "source": "evam",
+      "date": "2026-07-15",
+      "topic": "integration",
+      "priority": false,
+      "title": "Retour sur la soirée Carte Blanche du 1er juillet 2026",
+      "url": "https://www.evam.ch/retour-sur-la-soiree-carte-blanche-du-1er-juillet-2026/"
+    },
+    {
+      "source": "sem",
+      "date": "2026-06-19",
+      "topic": "rules",
+      "priority": true,
+      "title": "Protection status S after March 2027: Federal Council launches consultation",
+      "url": "https://www.sem.admin.ch/en/newnsb/0oWuu8LZli5y"
+    },
+    {
+      "source": "evam",
+      "date": "2026-06-19",
+      "topic": "integration",
+      "priority": false,
+      "title": "Publication du barème salarial",
+      "url": "https://www.evam.ch/publication-du-bareme-salarial/"
+    },
+    {
+      "source": "sem",
+      "date": "2026-05-12",
+      "topic": "integration",
+      "priority": false,
+      "title": "Switzerland is committed to strengthening the sustainable reintegration of migrants and developing countries of origin",
+      "url": "https://www.sem.admin.ch/en/newnsb/NqOBGOLCaMK79UvLFtaFn"
+    },
+    {
+      "source": "evam",
+      "date": "2026-04-30",
+      "topic": "integration",
+      "priority": false,
+      "title": "142 - Nouveau numéro pour les personnes victimes de violence",
+      "url": "https://www.evam.ch/142-nouveau-numero-pour-les-personnes-victimes-de-violence/"
+    },
+    {
+      "source": "sem",
+      "date": "2026-04-23",
+      "topic": "integration",
+      "priority": false,
+      "title": "Feasibility study launched for a new federal asylum centre in Allschwil (BL)",
+      "url": "https://www.sem.admin.ch/en/newnsb/gI7mxMlvMNxzzaVFCNQqr"
+    },
+    {
+      "source": "sem",
+      "date": "2026-04-17",
+      "topic": "integration",
+      "priority": false,
+      "title": "SEM to resume deciding on asylum applications from Syrian nationals",
+      "url": "https://www.sem.admin.ch/en/newnsb/dTm8DSMjpPOEDkeA-HmZT"
+    },
+    {
+      "source": "evam",
+      "date": "2026-04-07",
+      "topic": "work",
+      "priority": true,
+      "title": "Un poste à pourvoir ? Nouveau formulaire destiné aux employeurs",
+      "url": "https://www.evam.ch/un-poste-a-pourvoir-nouveau-formulaire-destine-aux-employeurs/"
+    },
+    {
+      "source": "evam",
+      "date": "2026-01-22",
+      "topic": "integration",
+      "priority": false,
+      "title": "Tir à l’arc : un projet d’intégration qui vise haut",
+      "url": "https://www.evam.ch/tir-a-larc-projet-dintegration/"
+    },
+    {
+      "source": "sem",
+      "date": "2026-01-14",
+      "topic": "integration",
+      "priority": false,
+      "title": "Thresholds to restrict free movement with Croatia not reached",
+      "url": "https://www.sem.admin.ch/en/newnsb/ciU7vNgDGQu6"
+    }
+  ]
+}

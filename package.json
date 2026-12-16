@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "staff": "node --env-file-if-exists=.env.local --import tsx scripts/staff.ts",
+    "pulse": "node --env-file-if-exists=.env.local --import tsx scripts/market-pulse.ts",
     "demo": "node --env-file-if-exists=.env.local --import tsx scripts/demo.ts",
     "taxonomy": "node --env-file-if-exists=.env.local --import tsx scripts/taxonomy.ts",
     "pipeline": "node --env-file-if-exists=.env.local --import tsx scripts/pipeline.ts",

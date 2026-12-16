@@ -12,7 +12,7 @@ function navigation(radar: boolean, staff: boolean): NavGroup[] {
     { label: 'Builder', href: '/builder', icon: 'builder' },
     // The postings themselves are for staff.
     ...(staff ? [{ label: 'Jobs', href: '/jobs', icon: 'jobs' } as const] : []),
-    { label: 'Brief', href: '/brief', icon: 'brief' },
+    { label: 'Market Pulse', href: '/brief', icon: 'brief' },
     // AI Radar's own page (docs/radar-plan.md E1), when the server has a model key.
     ...(radar ? [{ label: 'AI Radar', href: '/radar', icon: 'radar' } as const] : []),
   ] };

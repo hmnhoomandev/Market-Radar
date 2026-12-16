@@ -1,0 +1,83 @@
+[
+  {
+    "source": "sem",
+    "date": "2026-08-19",
+    "topic": "rules",
+    "priority": true,
+    "title": "Federal Council extends protection status S",
+    "url": "https://www.sem.admin.ch/en/newnsb/hFEfxUQEMQFg",
+    "note": "The decision extends both protection status S and Programme S support to 4 March 2028. Check the official eligibility details before advising learners."
+  },
+  {
+    "source": "sem-stats",
+    "date": "2026-02-19",
+    "topic": "statistics",
+    "priority": true,
+    "title": "2025 asylum statistics: 71,762 people with status S at year end",
+    "url": "https://www.sem.admin.ch/de/newnsb/iiAHV0k5TFjK",
+    "note": "Official Swiss year-end stock of people with temporary protection status S. Keep this population count separate from measures of job demand."
+  },
+  {
+    "source": "vd",
+    "date": "2026-11-27",
+    "topic": "integration",
+    "priority": false,
+    "title": "Vaud announces new leadership for EVAM",
+    "url": "https://www.vd.ch/actualites/communiques-de-presse-de-letat-de-vaud/detail/communique/patricia-solioz-mathys-prendra-la-direction-de-levam",
+    "note": "The appointment takes effect on 1 January 2027."
+  },
+  {
+    "source": "ge",
+    "date": "2026-01-28",
+    "topic": "rules",
+    "priority": true,
+    "title": "Geneva responds to a federal consultation on travel rules",
+    "url": "https://www.ge.ch/document/communique-hebdomadaire-du-conseil-etat-du-28-janvier-2026",
+    "note": "The canton discusses proposed travel rules for people with protection status S. This is a cantonal consultation response."
+  },
+  {
+    "source": "evam",
+    "date": "2026-12-02",
+    "topic": "training",
+    "priority": true,
+    "title": "EVAM highlights its IT workshop",
+    "url": "https://www.evam.ch/zoom-sur-latelier-informatique/",
+    "note": "Participants practise refurbishing computers and build experience in maintenance, support and digital assistance."
+  },
+  {
+    "source": "sem",
+    "date": "2026-12-04",
+    "topic": "integration",
+    "priority": false,
+    "title": "SEM temporarily reopened federal asylum centres",
+    "url": "https://www.sem.admin.ch/fr/le-sem-rouvre-temporairement-des-cfa-supplementaires",
+    "note": "SEM cites continued arrivals and reduced accommodation capacity after the Zürich centre fire."
+  },
+  {
+    "source": "sem",
+    "date": "2026-09-25",
+    "topic": "integration",
+    "priority": true,
+    "title": "Federal Council approves funding for integration programmes",
+    "url": "https://www.sem.admin.ch/fr/newnsb/DU299Gbe1zOk",
+    "note": "The 2028–2032 funding includes cantonal programmes as well as national projects such as integration pre-apprenticeship."
+  },
+  {
+    "source": "zh",
+    "date": "2026-08-27",
+    "topic": "work",
+    "priority": true,
+    "title": "Zürich reports on job coaching for refugees",
+    "url": "https://www.zh.ch/de/news-uebersicht/medienmitteilungen/2026/08/mehr-gefluechtete-auf-dem-weg-in-den-arbeitsmarkt.html",
+    "note": "The cantonal report tracks participation in job coaching for asylum and refugee groups, with a separate count for status S."
+  },
+  {
+    "source": "zh",
+    "date": "2026-06-19",
+    "topic": "rules",
+    "priority": true,
+    "title": "Zürich responds to federal proposals on status S",
+    "url": "https://www.zh.ch/de/news-uebersicht/medienmitteilungen/2026/06/status-s-kanton-zuerich-begruesst-kompetenzverlagerung-an-die-kantone.html",
+    "note": "The canton sets out its position on proposals to shift support responsibilities to cantons."
+  }
+]

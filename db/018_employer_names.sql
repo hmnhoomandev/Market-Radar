@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION radar_employer_name(name text) RETURNS text LANGUAGE 
     ELSE btrim(regexp_replace(name, '^([A-Z]{2}[0-9]{2}[[:space:]]*-[[:space:]]*|([0-9]{4,5}|[0-9]{3}[a-z])[[:space:]]+)', '')) END
 $$;
 
--- "0NLU" and "0NLU AG" are one employer: case, signs and legal forms do not count.
+-- "Acme" and "Acme AG" are one employer: case, signs and legal forms do not count.
 CREATE OR REPLACE FUNCTION radar_employer_key(name text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
   SELECT coalesce(nullif(btrim(regexp_replace(
     ' ' || regexp_replace(lower(radar_employer_name(name)), '[^[:alnum:]]+', '  ', 'g') || ' ',

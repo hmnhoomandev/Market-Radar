@@ -26,7 +26,7 @@ export const currentDataset = cache(async (): Promise<Dataset> => {
 });
 
 /** The guests' database; null (and a log line) when it cannot be opened, so guests see a notice. */
-async function openGuest(): Promise<{ kind: DatasetKind; db: Connection | null }> {
+export async function openGuest(): Promise<{ kind: DatasetKind; db: Connection | null }> {
   try {
     const db = await demoDatabase();
     if (databaseEnabled() && await publicCopy(database, db)) return { kind: 'open', db };
