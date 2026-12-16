@@ -62,7 +62,7 @@ export default async function MonitorSettings({ searchParams }: { searchParams: 
       </Panel>
       <Panel title="Send a test email">
         <p>{transport === 'mailpit' ? 'Free local test inbox. The email is captured on this Mac.' :
-          transport === 'resend' ? 'Resend sends to the approved test address. The test always uses demo job data.' : 'Set up Mailpit or Resend to enable a test send.'}</p>
+          transport === 'resend' ? 'Resend sends to the approved test address. The test uses the same data guests see.' : 'Set up Mailpit or Resend to enable a test send.'}</p>
         <form action={sendPulseTest} className={s.form}>
           <label>Test email address<input type="email" name="to" required maxLength={254} /></label>
           <label>Test edition<select name="frequency" defaultValue="weekly">{reportFrequencies.map(value =>

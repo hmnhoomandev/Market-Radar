@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { closeDatabase, database, demoDatabase, type Connection } from '../lib/data/db';
-import { copyPublic } from '../lib/data/public-copy';
+import { copyPublic, exportSnapshot, restoreSnapshot } from '../lib/data/public-copy';
 import { emptyFilter } from '../lib/metrics/filter';
 import { filterOptions } from '../lib/metrics/explorer';
 import { withoutJobs } from '../lib/radar/engine';
@@ -45,6 +45,13 @@ test('guests get a copy of the Headcount Labs jobs and nothing else', async cont
   assert.equal(metrics.postings.data.total, expected);
   assert.deepEqual([metrics.postings.source.label, metrics.postings.source.asOf], ['Headcount Labs', '2026-12-09']);
   assert.deepEqual((await filterOptions(guest)).source, [], 'one source, so no source filter');
+
+  const snapshot = await exportSnapshot(real);
+  await guest.query('DELETE FROM radar_jobs');
+  await restoreSnapshot(guest, snapshot);
+  await restoreSnapshot(guest, snapshot);
+  assert.equal(await count(guest, 'radar_universe'), expected);
+  assert.equal(await count(guest, "radar_jobs WHERE source <> 'headcountlabs' OR url IS NOT NULL OR text_clean IS NOT NULL OR title <> 'IT job'"), 0);
 
   // A change in the real database reaches the copy; nothing new leaves it as it is.
   await real.query("UPDATE radar_jobs SET excluded_reason = 'other' WHERE id = (SELECT id FROM radar_universe WHERE source = 'headcountlabs' ORDER BY id LIMIT 1)");

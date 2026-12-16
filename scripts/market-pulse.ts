@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Pool } from 'pg';
-import { closeDatabase, database, demoDatabase } from '../lib/data/db';
-import { ensureDemo } from '../lib/sources/demo';
+import { closeDatabase, database } from '../lib/data/db';
+import { openGuest } from '../lib/data/dataset';
 import { reportDue, reportWindow, swissDay, isFrequency, type Frequency } from '../lib/metrics/pulse-calendar';
 import { defaultPulse, emailPattern, monitorSettings } from '../lib/monitor-settings';
 import { emptyFilter, readFilter } from '../lib/metrics/filter';
@@ -19,8 +19,8 @@ const preview = process.argv.includes('--preview');
 const test = process.argv.includes('--test');
 
 async function report(edition: Frequency, real: boolean, base: URL, day: string, sections?: EmailSection[]) {
-  const db = real ? await database() : await demoDatabase();
-  if (!real) await ensureDemo(db);
+  const { kind, db } = real ? { kind: 'real' as const, db: await database() } : await openGuest();
+  if (!db) throw new Error('Public data unavailable.');
   const query = Object.fromEntries(new URLSearchParams(env.PULSE_FILTERS || ''));
   const filter = Object.keys(query).length ? await readFilter(db, query) : emptyFilter();
   if (filter.dropped.length) throw new Error('Configured Pulse filters were rejected.');
@@ -31,7 +31,7 @@ async function report(edition: Frequency, real: boolean, base: URL, day: string,
   const detail = new URL('/brief', base);
   detail.search = new URLSearchParams({ ...query, edition, asOf: day }).toString();
   const coaching = !sections || sections.includes('coaching') ? await briefMetric(db, filter) : undefined;
-  return pulseMessage({ kind: real ? 'real' : 'demo', pulse, headlines, coaching, sections, href: detail.href });
+  return pulseMessage({ kind, pulse, headlines, coaching, sections, href: detail.href });
 }
 
 async function sendQueued(pool: Pool, receipt: Receipt, apiKey: string) {

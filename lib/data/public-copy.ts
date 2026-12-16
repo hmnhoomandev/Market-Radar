@@ -2,6 +2,8 @@
 // (ODbL) lets us show it, in the second database. The copy holds no posting text, title, link or quote, and nothing
 // of the other sources, so no page, filter list or AI answer for a guest can give them away.
 
+import { readFile } from 'node:fs/promises';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { HEADCOUNT_SOURCE } from '../sources/headcountlabs/adapter';
 import { refreshStatistics, type Connection } from './db';
@@ -36,7 +38,7 @@ async function insert(db: Connection, table: string, values: Row[]) {
 /** The jobs guests may see, with everything that could quote a posting left out. */
 async function read(real: Connection) {
   const jobs = (await rows(real, `SELECT * FROM radar_jobs WHERE id IN (${SHOWN}) ORDER BY id`)).map(job => ({
-    ...job, title: 'IT job', url: null, text_clean: null, text_hash: null, duplicate_of: null, run_id: PUBLIC_RUN,
+    ...job, source: job.source, title: 'IT job', url: null, text_clean: null, text_hash: null, duplicate_of: null, run_id: PUBLIC_RUN,
   }));
   const companies = (await rows(real, `SELECT * FROM radar_companies WHERE id IN
     (SELECT company_id FROM radar_jobs WHERE id IN (${SHOWN})) ORDER BY id`)).map(company => ({ ...company, uid: null }));
@@ -60,11 +62,52 @@ export async function copyPublic(real: Connection, guest: Connection) {
   const stored = await storedHash(guest);
   if (stored === hash) return true;
   if (!data.jobs.length && !stored) return false;
-  const catalogues: [table: string, values: Row[]][] = [];
-  for (const table of CATALOGUES) catalogues.push([table, await rows(real, `SELECT * FROM ${table}`)]);
+  return replaceCopy(guest, data, await readCatalogues(real), hash);
+}
+
+async function readCatalogues(real: Connection) {
+  const catalogues: Record<string, Row[]> = {};
+  for (const table of CATALOGUES) catalogues[table] = await rows(real, `SELECT * FROM ${table}`);
+  return catalogues;
+}
+
+type Snapshot = { data: Awaited<ReturnType<typeof read>>; catalogues: Record<string, Row[]> };
+
+/** Export only the same redacted rows guests see, never a database dump. */
+export async function exportSnapshot(real: Connection) {
+  const data = await read(real);
+  if (!data.jobs.length || !data.asOf) throw new Error('No public Headcount Labs jobs to export.');
+  return gzipSync(JSON.stringify({ data, catalogues: await readCatalogues(real) }));
+}
+
+export async function restoreSnapshot(guest: Connection, bytes: Buffer) {
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  if (await storedHash(guest) === hash) return;
+  const { data, catalogues }: Snapshot = JSON.parse(gunzipSync(bytes).toString());
+  if (!data.jobs.length || !data.asOf || data.jobs.some(job => job.source !== HEADCOUNT_SOURCE ||
+    job.url || job.text_clean || job.text_hash || job.title !== 'IT job') ||
+    data.skills.some(skill => skill.evidence || skill.source_tag) || data.languages.some(language => language.evidence)) {
+    throw new Error('Invalid public snapshot.');
+  }
+  await replaceCopy(guest, data, catalogues, hash);
+}
+
+const loaded = new WeakMap<Connection, Promise<void>>();
+export function loadSnapshot(guest: Connection) {
+  let task = loaded.get(guest);
+  if (!task) {
+    task = readFile('config/headcount-public.json.gz')
+      .then(bytes => restoreSnapshot(guest, bytes))
+      .catch(error => { loaded.delete(guest); throw error; });
+    loaded.set(guest, task);
+  }
+  return task;
+}
+
+async function replaceCopy(guest: Connection, data: Snapshot['data'], catalogues: Snapshot['catalogues'], hash: string) {
   await guest.transaction(async tx => {
     await tx.query(`TRUNCATE ${[...CATALOGUES, 'radar_companies', 'radar_jobs', 'radar_pipeline_runs'].join(', ')} CASCADE`);
-    for (const [table, values] of catalogues) await insert(tx, table, values);
+    for (const table of CATALOGUES) await insert(tx, table, catalogues[table]);
     await tx.query(`INSERT INTO radar_pipeline_runs(id, kind, source, input, status, as_of, finished_at, stats)
       VALUES ($1, 'ingest', $2, 'copy for guests', 'ok', $3, now(), $4)`, [PUBLIC_RUN, HEADCOUNT_SOURCE, data.asOf, JSON.stringify({ hash })]);
     await insert(tx, 'radar_companies', data.companies);

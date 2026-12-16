@@ -6,7 +6,7 @@
 import { cache } from 'react';
 import { staffSession } from '../auth/session';
 import { database, databaseEnabled, demoDatabase, type Connection } from './db';
-import { publicCopy } from './public-copy';
+import { loadSnapshot, publicCopy } from './public-copy';
 import { ensureDemo } from '../sources/demo';
 import type { StaffRole } from '../auth/staff';
 
@@ -30,6 +30,10 @@ export async function openGuest(): Promise<{ kind: DatasetKind; db: Connection |
   try {
     const db = await demoDatabase();
     if (databaseEnabled() && await publicCopy(database, db)) return { kind: 'open', db };
+    if (!databaseEnabled() && process.env.RADAR_PUBLIC_SNAPSHOT === '1') {
+      await loadSnapshot(db);
+      return { kind: 'open', db };
+    }
     await ensureDemo(db);
     return { kind: 'demo', db };
   } catch (error) {

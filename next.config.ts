@@ -8,7 +8,7 @@ const config: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: '25mb' } },
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
   // Migrations and the catalogues are read from disk at run time (the /quality actions reload them).
-  outputFileTracingIncludes: { '/*': ['./db/*.sql', './config/*.csv'] },
+  outputFileTracingIncludes: { '/*': ['./db/*.sql', './config/*.csv', './config/headcount-public.json.gz'] },
 };
 
 export default config;

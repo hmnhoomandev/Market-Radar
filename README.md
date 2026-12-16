@@ -10,11 +10,11 @@ This branch (`feature/ai-radar`) gives AI Radar its own page with three modes an
 | --- | --- | --- |
 | `/` Overview | everyone | Key figures with their change, insight cards for the team, a canton map and panels that filter each other; the filter lives in the URL |
 | `/builder` | everyone | Your own question: one or two dimensions as bars, stacked bars, heat map, profile, map, trend or table; every group opens its jobs |
-| `/jobs` | everyone | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from and the text with its quotes marked |
+| `/jobs` | staff | The postings behind any number, 25 per page, with CSV; `/jobs/[id]` shows where each value comes from and the text with its quotes marked |
 | `/brief` | everyone | Market Pulse: recent demand and policy headlines, plus the printable monthly coaching sheet |
 | `/reports` | everyone | Saved Overview and Builder views. Demo reports stay in the visitor’s browser. Staff reports are shared with the team. |
 | `/policy` | everyone | Official headlines, source directory for 26 cantons, population statistics and regulations. Staff editors manage reviewed records. |
-| `/quality` | everyone | Data Sources and Quality: the sources, adding files (JSON, CSV, TXT, XLSX) TechMap or Headcount Labs postings, the AI step, and how far to trust the result; guests see the demo checks only |
+| `/quality` | everyone | Data Sources and Quality: the sources, adding files (JSON, CSV, TXT, XLSX) TechMap or Headcount Labs postings, the AI step, and how far to trust the result; guests see public checks only |
 | `/review` | editors | Opens the Quality tab, where people check postings by eye to measure the AI and x28 |
 | `/radar` | everyone | AI Radar: questions in any language, typed or dictated (the text appears while you speak), answered from the same data and read aloud. The chat is on the right, what it talks about on the left. Three modes: **Tour** shows the site's own pages and lights what the answer names; **Grains** tells the answer with one grain per job, as bars or on the map of the cantons; **Chat** answers in text with the charts beside it. A button on every page opens it with that page's filter as "here". It appears when `OPENROUTER_API_KEY` is set; the voice when `ELEVENLABS_API_KEY` is set too |
 | `/settings` | everyone | Account, the data you see and the menu |
@@ -79,3 +79,9 @@ Shared PostgreSQL deployments use individual staff accounts. Create one with `np
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before every commit. The `Dockerfile` builds the app without local files or secrets, and `compose.production.yml` starts it on the host's loopback interface. Set `DATABASE_URL` and a high-entropy `SESSION_SECRET` in the private environment file, and never set `LOCAL_HTTP` in production. `/health` is a liveness probe.
 
 [Policy Watch and Market Pulse setup](docs/policy-market-pulse.md) covers the source adapters, daily schedule and email configuration.
+
+### Public hosting without a staff database
+
+Run `node --env-file=.env.local --import tsx scripts/public-snapshot.ts` after loading and classifying Headcount Labs jobs, with the local server stopped. Review the redacted export in `config/headcount-public.json.gz` before publishing it. It contains the public sample and reference catalogues. Job titles, posting texts, URLs and evidence are removed. The sample is a dated extract from [Headcount Labs](https://headcountlabs.com/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+Set `RADAR_DEMO_ONLY=1` and `RADAR_PUBLIC_SNAPSHOT=1` on the public host. Set `LOCAL_DEMO_DATABASE_DIR` to a writable directory dedicated to this app. The sample refreshes on redeploy after a new export. Staff access stays disabled. Guest AI limits apply per server process.
