@@ -9,6 +9,7 @@ import { AutoSelect } from '../components/controls';
 import { AddFilters, FilterChips, filterFlags, HiddenQuery, SwitchChip } from '../components/filters';
 import { Icon } from '../components/icons';
 import { PageHead } from '../components/page-head';
+import { PeriodMenu } from '../components/filter-menu';
 import { SaveReport } from '../components/save-report';
 import { SourceLine } from '../components/source-line';
 import { filterQuery, readFilter, type Filter } from '../../lib/metrics/filter';
@@ -47,28 +48,39 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 }
 
 function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metrics: Metrics; chips: Chip[]; options: FilterOptions }) {
-  const empty = !metrics.postings.data.total;
+  const { total } = metrics.postings.data;
+  const empty = !total;
   return <div className={s.root}>
     <FilterBar filter={filter} metrics={metrics} chips={chips} options={options} />
     {empty ? <section className="panel"><h2>No IT jobs match these filters</h2>
       <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
       : <>
         <KeyFigures filter={filter} metrics={metrics} />
-        <CantonPanel result={metrics.cantons} filter={filter} />
-        <div className={s.pair}>
-          <RolesPanel result={metrics.roles} filter={filter} />
-          <SkillsPanel hard={metrics.hardSkills} soft={metrics.softSkills} filter={filter} />
+        {/* Two tabs without a script: radios and CSS. AI Radar's framed pages show both parts. */}
+        <div className={s.tabbed}>
+          <input type="radio" name="overview-tab" id="tab-market" className="sr-only" defaultChecked />
+          <input type="radio" name="overview-tab" id="tab-skills" className="sr-only" />
+          <div className={s.tabs}><label htmlFor="tab-market">Market</label><label htmlFor="tab-skills">Skills & entry</label></div>
+          <div className={s.tabMarket}>
+            <CantonPanel result={metrics.cantons} filter={filter} total={total} />
+            <div className={s.pair}>
+              <RolesPanel result={metrics.roles} filter={filter} total={total} />
+              <EmployersPanel result={metrics.employers} filter={filter} total={total} />
+            </div>
+            <DemandPanel result={metrics.demand} filter={filter} />
+          </div>
+          <div className={s.tabSkills}>
+            <div className={s.pair}>
+              <SkillsPanel hard={metrics.hardSkills} soft={metrics.softSkills} filter={filter} total={total} />
+              <TechnologiesPanel result={metrics.technologies} filter={filter} total={total} />
+            </div>
+            <div className={s.pair}>
+              <LanguagesPanel result={metrics.languages} filter={filter} total={total} />
+              <EntryBarrierPanel result={metrics.entryBarrier} filter={filter} total={total} />
+            </div>
+            <TrendsPanel result={metrics.trends} filter={filter} />
+          </div>
         </div>
-        <div className={s.pair}>
-          <TechnologiesPanel result={metrics.technologies} filter={filter} />
-          <LanguagesPanel result={metrics.languages} filter={filter} />
-        </div>
-        <DemandPanel result={metrics.demand} filter={filter} />
-        <div className={s.pair}>
-          <EmployersPanel result={metrics.employers} filter={filter} />
-          <EntryBarrierPanel result={metrics.entryBarrier} filter={filter} />
-        </div>
-        <TrendsPanel result={metrics.trends} filter={filter} />
         <p className={s.pageSource}><SourceLine source={metrics.postings.source} extra="Map: BFS GEOSTAT" /></p>
       </>}
   </div>;
@@ -90,7 +102,7 @@ function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metric
       <div className={s.filterRow}>
         <AddFilters action={OVERVIEW_PATH} keep={filterQuery(filter)} filter={filter} options={options} flags={flags}
           keys={['canton', 'role', 'occ', 'company', 'skill', 'level', 'source']} />
-        <span className={s.divider} aria-hidden="true" />
+        <PeriodMenu on={Boolean(filter.from || filter.to)}>
         <Form className={s.period} action={OVERVIEW_PATH} scroll={false} prefetch={false}>
           <HiddenQuery query={filterQuery({ ...filter, from: null, to: null })} />
           <label><span>From</span><AutoSelect name="from" label="Created from" defaultValue={filter.from ?? ''}
@@ -99,6 +111,7 @@ function FilterBar({ filter, metrics, chips, options }: { filter: Filter; metric
             options={[{ value: '', label: 'Any month' }, ...months]} /></label>
           <noscript><button className="quiet">Apply</button></noscript>
         </Form>
+        </PeriodMenu>
         {total > 0
           ? <Link className={s.selection} href={url(JOBS_PATH, filterQuery(filter))} prefetch={false} title="Show these jobs as a list">
             {count}<Icon name="arrow" size={14} className="go" /></Link>

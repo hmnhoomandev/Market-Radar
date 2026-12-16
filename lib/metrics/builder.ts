@@ -39,7 +39,7 @@ export const dimensionKeys = Object.keys(dimensions) as DimensionKey[];
 export const isDimension = (value: string): value is DimensionKey => value in dimensions;
 
 const fixed = (keys: readonly string[], alias: string) => `array_position(ARRAY[${keys.map(key => `'${key}'`).join(',')}]::text[], ${alias})`;
-const skillLevel = (level: 'category' | 'skill' | 'tool') => `SELECT h.job_id, k.id AS key, k.label_en AS label,
+const skillLevel = (level: 'category' | 'skill' | 'tool') => `SELECT h.job_id, k.id AS key, radar_label(k.label_en) AS label,
   k.id = '${OTHER_PROFESSIONAL}' AS other, NULL::int AS sort FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id
   JOIN radar_skills k ON k.id = h.skill_id WHERE k.level = '${level}'${level === 'category' ? ' AND k.parent_id IS NULL' : ''}`;
 
@@ -54,15 +54,15 @@ const dimensionSql: Record<DimensionKey, string> = {
   category: skillLevel('category'),
   skill: skillLevel('skill'),
   tool: skillLevel('tool'),
-  plang: `SELECT h.job_id, k.id AS key, k.label_en AS label, false AS other, NULL::int AS sort FROM (${hardSkillRowsSql}) h
+  plang: `SELECT h.job_id, k.id AS key, radar_label(k.label_en) AS label, false AS other, NULL::int AS sort FROM (${hardSkillRowsSql}) h
     JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE ${technologySql('languages')}`,
-  soft: `SELECT s.job_id, k.id AS key, k.label_en AS label, false AS other, NULL::int AS sort FROM radar_job_skills s
+  soft: `SELECT s.job_id, k.id AS key, radar_label(k.label_en) AS label, false AS other, NULL::int AS sort FROM radar_job_skills s
     JOIN j ON j.id = s.job_id JOIN radar_skills k ON k.id = s.skill_id WHERE k.kind = 'soft' AND s.origin <> 'inferred'`,
   lang: `SELECT s.job_id, s.language AS key, l.label_en AS label, false AS other, NULL::int AS sort FROM (${statedLanguagesSql}) s
     JOIN j ON j.id = s.job_id JOIN radar_languages l ON l.code = s.language`,
   langset: `SELECT j.id AS job_id, k.key, k.key AS label, k.key = 'none' AS other, NULL::int AS sort
     FROM j CROSS JOIN LATERAL (SELECT ${combinationKeySql('j')} AS key) k`,
-  company: `SELECT j.id AS job_id, c.id AS key, c.name AS label, false AS other, NULL::int AS sort FROM j JOIN radar_companies c ON c.id = j.company_id`,
+  company: `SELECT j.id AS job_id, c.id AS key, c.name AS label, false AS other, NULL::int AS sort FROM j JOIN radar_employers c ON c.company_id = j.company_id`,
   exp: `SELECT j.id AS job_id, b.key, b.key AS label, b.key = 'unknown' AS other, ${fixed(experienceBuckets, 'b.key')} AS sort
     FROM j CROSS JOIN LATERAL (SELECT (${experienceBucketSql('j')}) AS key) b`,
   edu: `SELECT j.id AS job_id, b.key, b.key AS label, b.key = 'unknown' AS other, ${fixed(educationBuckets, 'b.key')} AS sort

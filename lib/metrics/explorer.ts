@@ -87,11 +87,11 @@ export async function filterChips(db: Connection, filter: Filter, href: (change:
     canton: await lookup('SELECT code AS id, label FROM radar_cantons WHERE code = ANY($1)', filter.canton),
     role: await lookup('SELECT id, label_en AS label FROM radar_role_family_catalog WHERE id = ANY($1)', filter.role),
     occ: await lookup('SELECT id, label_en AS label FROM radar_occupations WHERE id = ANY($1)', filter.occ),
-    skill: await lookup('SELECT id, label_en AS label FROM radar_skills WHERE id = ANY($1)', filter.skill),
-    soft: await lookup('SELECT id, label_en AS label FROM radar_skills WHERE id = ANY($1)', filter.soft),
+    skill: await lookup('SELECT id, radar_label(label_en) AS label FROM radar_skills WHERE id = ANY($1)', filter.skill),
+    soft: await lookup('SELECT id, radar_label(label_en) AS label FROM radar_skills WHERE id = ANY($1)', filter.soft),
     lang: await lookup('SELECT code AS id, label_en AS label FROM radar_languages WHERE code = ANY($1)', filter.lang),
     langset: new Map(),
-    company: await lookup('SELECT id, name AS label FROM radar_companies WHERE id = ANY($1)', filter.company),
+    company: await lookup('SELECT company_id AS id, name AS label FROM radar_employers WHERE company_id = ANY($1)', filter.company),
     exp: new Map(Object.entries(experienceLabels)),
     edu: new Map(Object.entries(educationLabels)),
     level: new Map(Object.entries(levelLabels)),
@@ -160,13 +160,13 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
     FROM radar_universe u JOIN radar_occupations o ON o.id = u.occupation_id JOIN radar_role_family_catalog f ON f.id = u.role_family_id
     GROUP BY f.id, f.label_en, f.sort, o.id, o.label_en ORDER BY f.sort, f.label_en, o.label_en`);
   const company = await rows(`SELECT c.id AS value, c.name AS label, count(*)::int AS count FROM radar_universe u
-    JOIN radar_companies c ON c.id = u.company_id GROUP BY c.id, c.name ORDER BY count(*) DESC, lower(c.name), c.id`);
+    JOIN radar_employers c ON c.company_id = u.company_id GROUP BY c.id, c.name ORDER BY count(*) DESC, lower(c.name), c.id`);
   const skills = await rows<Row & { level: string; parent: string | null; category: string }>(`
     WITH counts AS (SELECT h.skill_id, count(DISTINCT h.job_id)::int AS count FROM (${hardSkillRowsSql}) h JOIN radar_universe u ON u.id = h.job_id GROUP BY h.skill_id)
-    SELECT k.id AS value, k.label_en AS label, k.level, k.parent_id AS parent, counts.count,
+    SELECT k.id AS value, radar_label(k.label_en) AS label, k.level, k.parent_id AS parent, counts.count,
       CASE k.level WHEN 'category' THEN k.id WHEN 'skill' THEN k.parent_id ELSE (SELECT p.parent_id FROM radar_skills p WHERE p.id = k.parent_id) END AS category
     FROM radar_skills k JOIN counts ON counts.skill_id = k.id WHERE k.kind = 'hard' ORDER BY k.label_en`);
-  const soft = await rows(`SELECT k.id AS value, k.label_en AS label, count(DISTINCT s.job_id)::int AS count FROM radar_job_skills s
+  const soft = await rows(`SELECT k.id AS value, radar_label(k.label_en) AS label, count(DISTINCT s.job_id)::int AS count FROM radar_job_skills s
     JOIN radar_universe u ON u.id = s.job_id JOIN radar_skills k ON k.id = s.skill_id
     WHERE k.kind = 'soft' AND s.origin <> 'inferred' GROUP BY k.id, k.label_en ORDER BY k.label_en`);
   const lang = await rows(`SELECT g.code AS value, g.label_en AS label, count(DISTINCT s.job_id)::int AS count FROM (${statedLanguagesSql}) s

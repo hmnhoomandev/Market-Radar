@@ -139,7 +139,7 @@ async function skillJobs(db: Connection, filter: Filter) {
   const beginner = `j.is_entry_level IS TRUE${filter.reach ? ` AND ${reachableSql('j')}` : ''}`;
   const rows = (await jobRows<{ beginner: boolean }>(db, filter, ignore, () => `(${beginner}) AS beginner`)).filter(row => row.beginner);
   const technologies = byJob((await labelRows<{ job_id: string; id: string; label: string }>(db, filter, ignore, `SELECT DISTINCT h.job_id, k.id,
-    k.label_en AS label FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE ${technologySql('both')}`))
+    radar_label(k.label_en) AS label FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE ${technologySql('both')}`))
     .map(row => ({ job_id: row.job_id, label: technologyLabel(row.id, row.label) })));
   const shown = (await insightsMetric(db, filter)).data.learn.rows.map(row => ({ key: row.label, label: row.label }));
   return bars(shown, rows.map(row => ({ id: row.id, title: row.title, keys: new Set(technologies.get(row.id) ?? []) })), rows.length, true);
@@ -152,7 +152,7 @@ async function compareJobs(db: Connection, filter: Filter) {
   const rows = await jobRows<{ period: number | null }>(db, filter, ignore, params => `CASE
     WHEN ${monthSql('j')} BETWEEN ${params.add(p0.from)} AND ${params.add(p0.to)} THEN 0
     WHEN ${monthSql('j')} BETWEEN ${params.add(p1.from)} AND ${params.add(p1.to)} THEN 1 END AS period`);
-  const skills = byJob(await labelRows<{ job_id: string; label: string }>(db, filter, ignore, `SELECT DISTINCT h.job_id, k.label_en AS label
+  const skills = byJob(await labelRows<{ job_id: string; label: string }>(db, filter, ignore, `SELECT DISTINCT h.job_id, radar_label(k.label_en) AS label
     FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id WHERE k.level = 'skill'`));
   const trends = (await trendsMetric(db, filter)).data;
   // The rows of the figure (lib/radar/tools.ts): every rising skill and the first three falling ones.

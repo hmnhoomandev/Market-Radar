@@ -16,24 +16,38 @@ const SEARCH_FROM = 8;
 /** Lower case without accents, so that "zurich" finds "Zürich". */
 const plain = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-export function FilterMenu({ label, action, groups, children }: {
-  label: string; action: string; groups: MenuGroup[];
-  /** Hidden inputs that carry the rest of the query. */
-  children: ReactNode;
-}) {
+/** A menu closes on Escape or a click outside it. */
+function useClosing() {
   const box = useRef<HTMLDetailsElement>(null);
-  const [words, setWords] = useState('');
-  const options = groups.flatMap(group => group.options);
-  const count = options.filter(option => option.checked).length;
-  const close = () => { if (box.current) box.current.open = false; };
-
   useEffect(() => {
-    const outside = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) close(); };
+      const outside = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) close(); };
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
   }, []);
+  return box;
+}
+
+/** The period's two selects behind one button; `on` marks that a period is chosen. */
+export function PeriodMenu({ on, children }: { on: boolean; children: ReactNode }) {
+  const box = useClosing();
+  return <details ref={box} className={s.menu}>
+    <summary data-on={on || undefined}>Period</summary>
+    <div className={s.pop} data-period>{children}</div>
+  </details>;
+}
+
+export function FilterMenu({ label, action, groups, children }: {
+  label: string; action: string; groups: MenuGroup[];
+  /** Hidden inputs that carry the rest of the query. */
+  children: ReactNode;
+}) {
+  const box = useClosing();
+  const [words, setWords] = useState('');
+  const options = groups.flatMap(group => group.options);
+  const count = options.filter(option => option.checked).length;
+  const close = () => { if (box.current) box.current.open = false; };
 
   const wanted = plain(words.trim());
   const matches = (option: MenuOption) => !wanted || plain(option.label).includes(wanted);
@@ -46,7 +60,7 @@ export function FilterMenu({ label, action, groups, children }: {
     menu.querySelector<HTMLInputElement>('input[type=search]')?.focus();
   }}>
     <summary data-on={count > 0 || undefined}>{label}{count > 0 && <b>{count}</b>}</summary>
-    <Form action={action} scroll={false} prefetch={false} className={s.pop} onSubmit={close}>
+    <Form action={action} scroll={false} prefetch={false} className={s.pop} onSubmit={event => event.currentTarget.closest('details')?.removeAttribute('open')}>
       {children}
       {options.length >= SEARCH_FROM && <input type="search" className={s.search} placeholder="Search…" aria-label={`Search in ${label}`}
         value={words} onChange={event => setWords(event.target.value)}

@@ -18,7 +18,6 @@ import { RADAR_LIMITS, RADAR_PATH, RECORDING_SECONDS, TOKEN_PATH, type Figure, t
 import { dictation, realtimeUrl, toPcm16, type DictationSocket } from '../../lib/voice/realtime';
 import { VOICES, voiceByKey, voiceSample } from '../../lib/voice/voices';
 import { Icon } from '../components/icons';
-import { FigureStage } from './figure-stage';
 import { RichText } from './figures';
 import { pageGrains } from '../../lib/radar/grains';
 import { GrainStage } from './grain-stage';
@@ -70,11 +69,10 @@ const SETTINGS = 'market-radar-settings';
 const MODES: { key: Mode; label: string; hint: string }[] = [
   { key: 'tour', label: 'Tour', hint: 'Leads you through the site and highlights what it talks about' },
   { key: 'grains', label: 'Grains', hint: 'Tells the answer as a story; each grain is one job' },
-  { key: 'chat', label: 'Chat', hint: 'Text answers, with their charts beside them' },
 ];
 /** The modes that work in this version; the others are shown as coming. */
-const READY = new Set<Mode>(['chat', 'tour', 'grains']);
-const DEFAULTS: Settings = { mode: 'chat', speak: true, highlight: true, voice: null };
+const READY = new Set<Mode>(['tour', 'grains']);
+const DEFAULTS: Settings = { mode: 'tour', speak: true, highlight: true, voice: null };
 const GENDERS = [{ key: 'female', label: 'Female voices' }, { key: 'male', label: 'Male voices' }] as const;
 const EXAMPLES = [
   'What should a beginner learn to get a data job?',
@@ -486,13 +484,7 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
   const homeGrains = pageGrains(home.href);
   const grainPreload = [...new Set((latest?.frames ?? []).flatMap(item => (item.view?.grains ? [item.view.grains] : [])))];
 
-  // The Chat stage: the figures of the picked answer, or of the latest one.
-  const lastAnswer = messages.findLast(message => message.role === 'assistant');
-  const charted = messages.find(message => message.id === chartsOf) ?? lastAnswer;
-
   return <div className={s.layout} data-mode={settings.mode} ref={layout}>
-    {settings.mode === 'chat' && <FigureStage key={charted?.id} figures={charted?.figures ?? []}
-      state={mic !== 'off' ? 'listening' : busy ? 'thinking' : playing !== null ? 'speaking' : 'idle'} />}
     {settings.mode === 'tour' && <Stage view={frame?.view ?? home} rows={settings.highlight ? frame?.rows ?? [] : []} preload={preload} turn={latest?.id} />}
     {settings.mode === 'grains' && <GrainStage href={frame?.view?.grains ?? homeGrains} title={frame?.view?.grains ? frame.view.title : home.title}
       rows={settings.highlight && frame?.view?.grains ? frame.rows : []} preload={grainPreload} />}
@@ -549,8 +541,6 @@ export function RadarApp({ data, here, voice, defaultVoice }: { data: 'demo' | '
               onClick={() => (playing === message.id ? stopVoice() : playSilently(message))} aria-pressed={playing === message.id}>
               <Icon name={playing === message.id ? 'stop' : 'play'} size={14} />{playing === message.id ? 'Stop' : 'Show again'}</button>}
             {message.note && <p className={s.note}>{message.note}</p>}
-            {settings.mode === 'chat' && message.figures.length > 0 && message.id !== charted?.id && <button type="button" className={s.listen}
-              onClick={() => setChartsOf(message.id)}>Show charts</button>}
             {message.id === messages.at(-1)?.id && !busy && message.followUps.length > 0 && <div className={s.followUps} role="group" aria-label="Ask next">
               {message.followUps.map(question => <button type="button" key={question} className={s.followUp} onClick={() => void ask(question)}>
                 <Icon name="arrow" size={12} />{question}</button>)}

@@ -174,7 +174,7 @@ export type HardSkillsData = { level: 'category' | 'skill' | 'tool'; parent: { i
 export async function hardSkillsMetric(db: Connection, filter: Filter): Promise<MetricResult<HardSkillsData>> {
   type Node = { id: string; label: string; level: string | null; parent_id: string | null; children: number };
   const node = async (id: string) => (await db.query<Node>(`
-    SELECT k.id, k.label_en AS label, k.level, k.parent_id,
+    SELECT k.id, radar_label(k.label_en) AS label, k.level, k.parent_id,
       (SELECT count(*)::int FROM radar_skills c WHERE c.parent_id = k.id AND c.kind = 'hard') AS children
     FROM radar_skills k WHERE k.id = $1`, [id])).rows[0];
   let parent: Node | undefined;
@@ -186,7 +186,7 @@ export async function hardSkillsMetric(db: Connection, filter: Filter): Promise<
   const ignore: Dimension[] = ['skill'];
   const base = await jobCount(db, filter, ignore);
   const raw = await withJobs<{ id: string; label: string; count: number; required: number }>(db, filter, ignore, params => `
-    SELECT k.id, k.label_en AS label, count(DISTINCT h.job_id)::int AS count,
+    SELECT k.id, radar_label(k.label_en) AS label, count(DISTINCT h.job_id)::int AS count,
       count(DISTINCT h.job_id) FILTER (WHERE h.requirement = 'required')::int AS required
     FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id
     WHERE ${parent ? `k.parent_id = ${params.add(parent.id)}` : "k.level = 'category' AND k.parent_id IS NULL"}
@@ -203,7 +203,7 @@ export type SoftSkillsData = { rows: { id: string; label: string; count: number;
 export async function softSkillsMetric(db: Connection, filter: Filter): Promise<MetricResult<SoftSkillsData>> {
   const base = await jobCount(db, filter, ['soft']);
   const raw = await withJobs<{ id: string; label: string; count: number }>(db, filter, ['soft'], () => `
-    SELECT k.id, k.label_en AS label, count(DISTINCT s.job_id)::int AS count
+    SELECT k.id, radar_label(k.label_en) AS label, count(DISTINCT s.job_id)::int AS count
     FROM radar_job_skills s JOIN j ON j.id = s.job_id JOIN radar_skills k ON k.id = s.skill_id
     WHERE k.kind = 'soft' AND s.origin <> 'inferred' GROUP BY k.id, k.label_en`);
   return result({ rows: rankRows(raw).map(row => ({ ...row, share: share(row.count, base) })) }, base, await metricSource(db));
@@ -275,7 +275,7 @@ export async function employersMetric(db: Connection, filter: Filter): Promise<M
     'SELECT count(*)::int AS base, count(*) FILTER (WHERE via_agency)::int AS agency FROM j');
   const raw = await withJobs<{ id: string; label: string; count: number; is_agency: boolean }>(db, filter, ['company'], () => `
     SELECT c.id, c.name AS label, count(*)::int AS count, bool_or(j.via_agency) OR c.is_agency AS is_agency
-    FROM j JOIN radar_companies c ON c.id = j.company_id
+    FROM j JOIN radar_employers c ON c.company_id = j.company_id
     ${filter.employersWithAgencies ? '' : 'WHERE NOT j.via_agency'} GROUP BY c.id, c.name, c.is_agency`);
   const notes = !filter.employersWithAgencies && totals.agency
     ? [`Direct employers only: ${totals.agency} ${totals.agency === 1 ? 'job' : 'jobs'} posted through agencies ${totals.agency === 1 ? 'is' : 'are'} not listed.`] : [];
@@ -386,7 +386,7 @@ export async function trendsMetric(db: Connection, filter: Filter): Promise<Metr
     SELECT f.id, f.label_en AS label, count(*) FILTER (WHERE p.period = 0)::int AS k0, count(*) FILTER (WHERE p.period = 1)::int AS k1
     FROM p JOIN radar_role_family_catalog f ON f.id = p.role_family_id WHERE p.period IS NOT NULL GROUP BY f.id, f.label_en`, true);
   const skills = await withJobs<Raw>(db, filter, ['period'], params => `, ${periodSql(params)}
-    SELECT k.id, k.label_en AS label, count(DISTINCT h.job_id) FILTER (WHERE p.period = 0)::int AS k0,
+    SELECT k.id, radar_label(k.label_en) AS label, count(DISTINCT h.job_id) FILTER (WHERE p.period = 0)::int AS k0,
       count(DISTINCT h.job_id) FILTER (WHERE p.period = 1)::int AS k1
     FROM p JOIN (${hardSkillRowsSql}) h ON h.job_id = p.id JOIN radar_skills k ON k.id = h.skill_id
     WHERE k.level = 'skill' AND p.period IS NOT NULL GROUP BY k.id, k.label_en`, true);

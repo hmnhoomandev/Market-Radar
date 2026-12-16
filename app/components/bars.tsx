@@ -14,10 +14,12 @@ const linkProps = { scroll: false, prefetch: false } as const;
 /**
  * A ranked bar list: label, bar, share and jobs. The whole row links to the filtered page; the first `top` rows show
  * and "Show all" opens the rest (docs/redesign-plan.md V4, V6). While this list's own filter is on, it shows the
- * selected rows only, so that every chart visibly follows the filters; bars and shares keep their scale.
+ * selected rows only, with their shares of the selection, so that every chart visibly follows the filters.
  */
-export function Bars({ rows, base, caption, anySelected = false, scale, top = 8 }: {
+export function Bars({ rows, base, caption, anySelected = false, scale, top = 8, total }: {
   rows: BarRow[]; base: number; caption: string; anySelected?: boolean; scale?: number; top?: number;
+  /** The jobs of the selection: the base of the shares while the list shows the selected rows only. */
+  total?: number;
 }) {
   if (!rows.length) return <p className="empty">No postings in this selection.</p>;
   const max = scale ?? Math.max(...rows.map(row => row.count));
@@ -30,7 +32,7 @@ export function Bars({ rows, base, caption, anySelected = false, scale, top = 8 
       const inner = <>
         <span className="bar-label">{row.label}{row.tag && <span className="tag">{row.tag}</span>}{row.selected && <span className="sr-only"> (selected)</span>}</span>
         <span className="bar-track"><i style={{ width: `${width}%` }} /></span>
-        <span className="bar-share">{percent(row.share, base)}</span>
+        <span className="bar-share">{chosen.length && total ? percent(row.count / total, total) : percent(row.share, base)}</span>
         <span className="bar-count">{number(row.count)}</span>
         {row.href ? <Icon name="arrow" size={14} className="bar-go" /> : <span />}
       </>;

@@ -249,17 +249,3 @@ a.bar:hover { background: var(--hover); }
 .wait li[data-state='now'] { font-weight: 700; }
 .wait li[data-state='now'] i { background: var(--accent); color: #fff; }
 .waitFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); color: var(--faint); font-size: 12.5px; }
-/* The scene beside the chat (chat-scene.tsx): waves around a radar; the bars move while someone is talking. */
-.scene { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 24px 0; color: var(--muted); font-size: 14px; }
-.scene p { margin: 0; }
-.orb { --beat: 4.5s; position: relative; display: grid; place-items: center; width: 280px; height: 280px; }
-.orb > i { position: absolute; width: 150px; height: 150px; border: 2px solid var(--accent); border-radius: 50%; opacity: 0; animation: wave-out var(--beat) ease-out infinite; }
-.orb > i:nth-child(2) { animation-delay: calc(var(--beat) / 3); }
-.orb > i:nth-child(3) { animation-delay: calc(var(--beat) * 2 / 3); }
-.scene:not([data-state='idle']) .orb { --beat: 2.2s; }
-.sound { display: flex; align-items: center; gap: 5px; height: 30px; }
-.sound i { width: 4px; height: 4px; border-radius: 2px; background: var(--accent-line); }
-.scene[data-state='listening'] .sound i,
-.scene[data-state='speaking'] .sound i { height: 28px; background: var(--accent); animation: ripple .55s ease-in-out infinite alternate; }
-@keyframes wave-out { from { transform: scale(1); opacity: .45; } to { transform: scale(1.85); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .orb > i, .sound i { animation: none !important; } }

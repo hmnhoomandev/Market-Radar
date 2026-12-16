@@ -221,3 +221,5 @@
     width: auto;
   }
 }
+
+.pop[data-period] { width: 240px; }

@@ -135,7 +135,7 @@ export async function insightsMetric(db: Connection, filter: Filter): Promise<Me
   const [bases] = await rows<{ whole: number; beginners: number }>(db, filter, ['entry', 'reach'], () =>
     `SELECT count(*)::int AS whole, count(*) FILTER (WHERE ${beginner})::int AS beginners FROM j`);
   const raw = await rows<{ id: string; label: string; count: number; overall: number }>(db, filter, ['entry', 'reach'], params => `
-    SELECT k.id, k.label_en AS label, count(DISTINCT h.job_id) FILTER (WHERE ${beginner})::int AS count, count(DISTINCT h.job_id)::int AS overall
+    SELECT k.id, radar_label(k.label_en) AS label, count(DISTINCT h.job_id) FILTER (WHERE ${beginner})::int AS count, count(DISTINCT h.job_id)::int AS overall
     FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id
     WHERE ${technologySql('both')}${chosen.length ? ` AND NOT k.id = ANY(${params.add(chosen)}::text[])` : ''}
     GROUP BY k.id, k.label_en`);
@@ -147,7 +147,7 @@ export async function insightsMetric(db: Connection, filter: Filter): Promise<Me
   });
 
   const employers = await rows<{ id: string; label: string; count: number }>(db, filter, ['company'], () => `
-    SELECT c.id, c.name AS label, count(*)::int AS count FROM j JOIN radar_companies c ON c.id = j.company_id
+    SELECT c.id, c.name AS label, count(*)::int AS count FROM j JOIN radar_employers c ON c.company_id = j.company_id
     WHERE j.is_entry_level IS TRUE AND NOT j.via_agency GROUP BY c.id, c.name`);
   return {
     data: {
@@ -169,7 +169,7 @@ export async function technologiesMetric(db: Connection, filter: Filter): Promis
   const ignore: Dimension[] = ['skill'];
   const [{ base }] = await rows<{ base: number }>(db, filter, ignore, () => 'SELECT count(*)::int AS base FROM j');
   const raw = await rows<{ id: string; label: string; count: number; required: number; parent: string | null; grandparent: string | null }>(db, filter, ignore, () => `
-    SELECT k.id, k.label_en AS label, count(DISTINCT h.job_id)::int AS count,
+    SELECT k.id, radar_label(k.label_en) AS label, count(DISTINCT h.job_id)::int AS count,
       count(DISTINCT h.job_id) FILTER (WHERE h.requirement = 'required')::int AS required,
       k.parent_id AS parent, (SELECT p.parent_id FROM radar_skills p WHERE p.id = k.parent_id) AS grandparent
     FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id

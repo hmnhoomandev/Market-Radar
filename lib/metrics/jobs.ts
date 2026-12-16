@@ -23,7 +23,7 @@ const cantonsSql = (column: 'l.canton' | 'ca.label') => `ARRAY(SELECT ${column} 
   WHERE l.job_id = j.id ORDER BY l.is_primary DESC, ${column})`;
 const languageOrderSql = "CASE r.language WHEN 'de' THEN 0 WHEN 'fr' THEN 1 WHEN 'it' THEN 2 WHEN 'en' THEN 3 ELSE 4 END, r.language";
 /** Explicit hard skills below the category level, required ones first. */
-const skillsSql = `ARRAY(SELECT k.label_en FROM radar_job_skills s JOIN radar_skills k ON k.id = s.skill_id
+const skillsSql = `ARRAY(SELECT radar_label(k.label_en) FROM radar_job_skills s JOIN radar_skills k ON k.id = s.skill_id
   WHERE s.job_id = j.id AND k.kind = 'hard' AND s.origin <> 'inferred' AND k.level IS DISTINCT FROM 'category'
   GROUP BY k.label_en ORDER BY min(CASE s.requirement WHEN 'required' THEN 0 WHEN 'unknown' THEN 1 ELSE 2 END), k.label_en)`;
 
@@ -73,7 +73,7 @@ export async function jobList(db: Connection, filter: Filter, { page = 1, sort =
     id: string; title: string; company: string; agency: boolean; cantons: string[]; role_family: string; created: string;
     entry: boolean | null; remote: string | null; stale: boolean; languages: string[]; level: SeniorityGroup | null; estimated: boolean;
   }>(`WITH ${cte}
-    SELECT j.id, j.title, c.name AS company, j.via_agency AS agency, ${cantonsSql('ca.label')} AS cantons, rf.label_en AS role_family,
+    SELECT j.id, j.title, radar_employer_name(c.name) AS company, j.via_agency AS agency, ${cantonsSql('ca.label')} AS cantons, rf.label_en AS role_family,
       ${createdSql} AS created, j.is_entry_level AS entry, j.remote, 'stale' = ANY(j.quality_flags) AS stale,
       j.seniority_group AS level, EXISTS (SELECT 1 FROM radar_jobs e2 WHERE e2.id = j.id AND e2.date_estimated) AS estimated,
       ARRAY(SELECT concat_ws(' ', g.label_en, r.min_level) FROM (${statedLanguagesSql}) r JOIN radar_languages g ON g.code = r.language
@@ -107,7 +107,7 @@ export async function jobsCsv(db: Connection, filter: Filter, { withUrl, sort = 
     hard: string[]; soft: string[]; created: string; stale: boolean; url: string | null;
     level: string | null; source: string; estimated: boolean;
   }>(`WITH ${jobsCte(filter, params)}
-    SELECT j.id, j.title, c.name AS company, j.via_agency AS agency, ${cantonsSql('l.canton')} AS cantons, rf.label_en AS role_family,
+    SELECT j.id, j.title, radar_employer_name(c.name) AS company, j.via_agency AS agency, ${cantonsSql('l.canton')} AS cantons, rf.label_en AS role_family,
       o.label_en AS occupation, j.is_entry_level AS entry, j.experience_min_years AS experience, e.label_en AS education, j.remote,
       j.workload_min, j.workload_max, j.posting_language,
       ARRAY(SELECT concat_ws(' ', r.language, r.min_level, CASE WHEN r.requirement <> 'unknown' THEN r.requirement END)
@@ -181,7 +181,7 @@ export async function jobDetail(db: Connection, id: string): Promise<JobDetail |
     duplicate_of: string | null; is_it: boolean; role_family_id: string; occupation_id: string | null; is_entry_level: boolean | null;
     experience_min_years: number | null; education_level_id: string | null; remote: string | null; posting_language: string | null;
     workload_min: number | null; workload_max: number | null; quality_flags: string[]; text_clean: string | null; seniority_group: SeniorityGroup | null; date_estimated: boolean;
-  }>(`SELECT j.id, j.source, j.title, j.url, j.company_id, c.name AS company, c.is_agency AS company_agency, j.via_agency, j.agency_reason,
+  }>(`SELECT j.id, j.source, j.title, j.url, j.company_id, radar_employer_name(c.name) AS company, c.is_agency AS company_agency, j.via_agency, j.agency_reason,
       ${createdSql} AS created, j.first_seen::text AS first_seen, j.last_seen::text AS last_seen, j.deleted, j.duplicate_of, j.is_it,
       j.role_family_id, j.occupation_id, j.is_entry_level, j.experience_min_years, j.education_level_id, j.remote, j.posting_language,
       j.workload_min, j.workload_max, j.quality_flags, j.text_clean, j.seniority_group, j.date_estimated
@@ -212,7 +212,7 @@ export async function jobDetail(db: Connection, id: string): Promise<JobDetail |
 
   const skillRows = (await db.query<{
     id: string; label: string; kind: string; level: string | null; origin: Origin; requirement: string; evidence: string | null; inferred_from: string[] | null;
-  }>(`SELECT s.skill_id AS id, k.label_en AS label, k.kind, k.level, s.origin, s.requirement, s.evidence, s.inferred_from
+  }>(`SELECT s.skill_id AS id, radar_label(k.label_en) AS label, k.kind, k.level, s.origin, s.requirement, s.evidence, s.inferred_from
     FROM radar_job_skills s JOIN radar_skills k ON k.id = s.skill_id WHERE s.job_id = $1 ORDER BY k.label_en`, [id])).rows;
   const skillLabels = new Map(skillRows.map(row => [row.id, row.label]));
   const missing = [...new Set(skillRows.flatMap(row => row.inferred_from ?? []))].filter(from => !skillLabels.has(from));

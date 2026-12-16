@@ -224,7 +224,8 @@ export function filterConditions(filter: Filter, params: Params, ignore: Dimensi
     conditions.push(`EXISTS (SELECT 1 FROM (${statedLanguagesSql}) s WHERE s.job_id = ${alias}.id AND s.language = ANY(${list(filter.lang)}))`);
   }
   if (!skip.has('langset') && filter.langset.length) conditions.push(`${combinationKeySql(alias)} = ANY(${list(filter.langset)})`);
-  if (!skip.has('company') && filter.company.length) conditions.push(`${alias}.company_id = ANY(${list(filter.company)})`);
+  if (!skip.has('company') && filter.company.length) conditions.push(`${alias}.company_id IN (SELECT e.company_id FROM radar_employers e WHERE e.id IN
+    (SELECT id FROM radar_employers WHERE company_id = ANY(${list(filter.company)})))`);
   if (!skip.has('exp') && filter.exp.length) conditions.push(`(${experienceBucketSql(alias)}) = ANY(${list(filter.exp)})`);
   if (!skip.has('edu') && filter.edu.length) conditions.push(`${educationBucketSql(alias)} = ANY(${list(filter.edu)})`);
   if (!skip.has('level') && filter.level.length) conditions.push(`coalesce(${alias}.seniority_group, 'unknown') = ANY(${list(filter.level)})`);
