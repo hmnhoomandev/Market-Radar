@@ -515,18 +515,3 @@ a.selection :global(.go) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
-/* The Overview's two tabs. */
-.tabbed, .tabMarket, .tabSkills { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
-.tabs label { margin: 0 0 -1px; padding: 8px 14px; border-bottom: 2px solid transparent; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
-.tabbed > input:nth-of-type(1):checked ~ .tabs label:nth-child(1),
-.tabbed > input:nth-of-type(2):checked ~ .tabs label:nth-child(2) { border-color: var(--accent); color: var(--ink); }
-.tabbed > input:nth-of-type(1):focus-visible ~ .tabs label:nth-child(1),
-.tabbed > input:nth-of-type(2):focus-visible ~ .tabs label:nth-child(2) { box-shadow: var(--focus-ring); }
-.tabbed > input:nth-of-type(1):checked ~ .tabSkills,
-.tabbed > input:nth-of-type(2):checked ~ .tabMarket { display: none; }
-:global(.embed) .tabs { display: none; }
-:global(.embed) .tabbed > input ~ .tabMarket,
-:global(.embed) .tabbed > input ~ .tabSkills { display: flex; }
-@media print { .tabs { display: none; } .tabbed > input ~ .tabMarket, .tabbed > input ~ .tabSkills { display: flex; } }

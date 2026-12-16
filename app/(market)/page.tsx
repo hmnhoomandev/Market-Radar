@@ -56,31 +56,21 @@ function Dashboard({ filter, metrics, chips, options }: { filter: Filter; metric
       <p>Remove a filter above, or <Link className="text-link" href={clearHref(filter)} {...linkProps}>clear all filters</Link> to see the whole market again.</p></section>
       : <>
         <KeyFigures filter={filter} metrics={metrics} />
-        {/* Two tabs without a script: radios and CSS. AI Radar's framed pages show both parts. */}
-        <div className={s.tabbed}>
-          <input type="radio" name="overview-tab" id="tab-market" className="sr-only" defaultChecked />
-          <input type="radio" name="overview-tab" id="tab-skills" className="sr-only" />
-          <div className={s.tabs}><label htmlFor="tab-market">Market</label><label htmlFor="tab-skills">Skills & entry</label></div>
-          <div className={s.tabMarket}>
-            <CantonPanel result={metrics.cantons} filter={filter} total={total} />
-            <div className={s.pair}>
-              <RolesPanel result={metrics.roles} filter={filter} total={total} />
-              <EmployersPanel result={metrics.employers} filter={filter} total={total} />
-            </div>
-            <DemandPanel result={metrics.demand} filter={filter} />
-          </div>
-          <div className={s.tabSkills}>
-            <div className={s.pair}>
-              <SkillsPanel hard={metrics.hardSkills} soft={metrics.softSkills} filter={filter} total={total} />
-              <TechnologiesPanel result={metrics.technologies} filter={filter} total={total} />
-            </div>
-            <div className={s.pair}>
-              <LanguagesPanel result={metrics.languages} filter={filter} total={total} />
-              <EntryBarrierPanel result={metrics.entryBarrier} filter={filter} total={total} />
-            </div>
-            <TrendsPanel result={metrics.trends} filter={filter} />
-          </div>
+        <CantonPanel result={metrics.cantons} filter={filter} total={total} />
+        <div className={s.pair}>
+          <RolesPanel result={metrics.roles} filter={filter} total={total} />
+          <SkillsPanel hard={metrics.hardSkills} soft={metrics.softSkills} filter={filter} total={total} />
         </div>
+        <div className={s.pair}>
+          <TechnologiesPanel result={metrics.technologies} filter={filter} total={total} />
+          <LanguagesPanel result={metrics.languages} filter={filter} total={total} />
+        </div>
+        <DemandPanel result={metrics.demand} filter={filter} />
+        <div className={s.pair}>
+          <EmployersPanel result={metrics.employers} filter={filter} total={total} />
+          <EntryBarrierPanel result={metrics.entryBarrier} filter={filter} total={total} />
+        </div>
+        <TrendsPanel result={metrics.trends} filter={filter} />
         <p className={s.pageSource}><SourceLine source={metrics.postings.source} extra="Map: BFS GEOSTAT" /></p>
       </>}
   </div>;
