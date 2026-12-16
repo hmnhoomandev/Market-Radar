@@ -31,7 +31,7 @@ async function jobRows<T extends object>(db: Connection, filter: Filter, ignore:
   const params = new Params();
   const head = `WITH ${jobsCte(filter, params, ignore)}`;
   const extra = columns(params);
-  return (await db.query<{ id: string; title: string } & T>(`${head} SELECT j.id, j.title${extra ? `, ${extra}` : ''} FROM j ORDER BY j.id`, params.values)).rows;
+  return (await db.query<{ id: string; title: string } & T>(`${head} SELECT j.id, radar_title(j.title) AS title${extra ? `, ${extra}` : ''} FROM j ORDER BY j.id`, params.values)).rows;
 }
 
 /** Rows over the jobs `j` of the filter (minus the ignored dimensions) from a body that selects `job_id` and more. */
