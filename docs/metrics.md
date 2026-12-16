@@ -78,7 +78,7 @@ Shares are fractions from 0 to 1, computed from counts. The UI rounds them to wh
 ### 1.5 Small numbers and rankings
 
 - Counts are always shown. A share is shown only when its base is at least **10** (`MIN_BASE_SHARE`). Below that the panel shows counts and "base too small for %".
-- Rankings show at most **15** rows (`TOP_N`), ordered by count descending, then label ascending. Catch-all rows ("Other IT", "Other professional skills") stand where their count puts them and do not take a ranking slot (the user's choice, 2026-12-16). Remainders ("Other combinations", "not stated", "No location") always come last.
+- Rankings show at most **15** rows (`TOP_N`), ordered by count descending, then label ascending. Catch-all rows ("Other IT", "Other professional skills") do not take a ranking slot and come after the named rows (the user's choice, 2026-12-16, replacing the earlier order by count). Remainders ("Other combinations", "not stated", "No location") always come last.
 - These constants live in `lib/metrics/constants.ts`.
 
 ## 2. The ten metrics
@@ -117,7 +117,7 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 - The panel ignores `role` and highlights the selected families; a click on a row toggles `role`.
 - Occupations (ESCO) are not offered on any page: only x28 names them, and they mostly repeat the role family. An `occ` parameter in an old address still filters.
 - Data: `{ rows: { id, label, count, share, entryShare }[] }`.
-- Test cases: "Other IT" sorts by its count and takes no ranking slot; a job with JOB tags in two families counts once, in its resolved family.
+- Test cases: "Other IT" comes last and takes no ranking slot; a job with JOB tags in two families counts once, in its resolved family.
 
 ### M4. Top hard skills
 
@@ -129,7 +129,7 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
   - With no single selection, the panel shows categories.
   - When exactly one hard skill is selected in `skill` and it has children, the panel shows its children: a category shows its skills, and a skill shows its tools.
   - The panel ignores `skill` for counting and highlights the selected rows.
-- **Other professional skills.** ESCO hard skills that our technology catalogue does not cover (for example "Dokumentationen erstellen") sit under the category "Other professional skills". It stands where its count puts it and does not take a ranking slot.
+- **Other professional skills.** ESCO hard skills that our technology catalogue does not cover (for example "Dokumentationen erstellen") sit under the category "Other professional skills". It comes after the named categories and does not take a ranking slot.
 - Data: `{ level, parent, rows: { id, label, count, share, required }[] }`.
 - Click: a row toggles `skill`, and the panel drills into that row.
 - Test cases:
@@ -150,8 +150,8 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 - **Combination key:** the stated language codes in the fixed order `de`, `fr`, `it`, `en`, then any others alphabetically, joined with `+` (for example `de+en`). A job with no stated language has the key `none`, shown as "no required language stated".
 - Rows: jobs per combination. The 7 largest combinations are listed; the rest are grouped as "Other combinations"; `none` comes last.
 - **KPI "German not required":** jobs with at least one stated language and no `de` among them / jobs with at least one stated language. Jobs with `none` are excluded from this base and shown as a count beside the KPI.
-- **German level:** among jobs whose stated languages include `de`, the share per minimum level: A1–A2, B1, B2, C1–C2, level unknown. x28 levels are mapped approximately (data-model §4), and the panel says so whenever x28-derived levels are included.
-- Data: `{ combinations: { key, label, count, share }[], germanNotRequired: { count, base, share }, noneStated, germanLevels: { level, count, share }[] }`.
+- **Language level** (German, English, French): among jobs whose stated languages include the language, the share per minimum level: A1–A2, B1, B2, C1–C2, the largest first, then level unknown. x28 levels are mapped approximately (data-model §4), and the panel says so whenever x28-derived levels are included.
+- Data: `{ combinations: { key, label, count, share }[], germanNotRequired: { count, base, share }, noneStated, levels: { de, en, fr: { rows: { level, count, share }[], approximate } } }`.
 - Click: a combination row sets `langset`. The KPI is not clickable in the MVP.
 - Test cases:
   - x28 "Deutsch GOOD" with AI "German C1 required, English preferred" gives key `de` and German level C1–C2.

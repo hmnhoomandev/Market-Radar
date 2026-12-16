@@ -49,12 +49,12 @@ export async function metricSource(db: Connection): Promise<Source> {
 
 /**
  * At most TOP_N rows by count, then label. Catch-all rows ("Other IT", "Other professional skills") take no slot
- * and stand where their count puts them. Rows with a count of 0 are left out.
+ * and come last. Rows with a count of 0 are left out.
  */
 export function rankRows<T extends { count: number; label: string }>(rows: T[], catchAll: (row: T) => boolean = () => false, limit = TOP_N) {
   const order = (a: T, b: T) => b.count - a.count || a.label.localeCompare(b.label);
   const present = rows.filter(row => row.count > 0);
-  return [...present.filter(row => !catchAll(row)).sort(order).slice(0, limit), ...present.filter(catchAll)].sort(order);
+  return [...present.filter(row => !catchAll(row)).sort(order).slice(0, limit), ...present.filter(catchAll).sort(order)];
 }
 
 /** Runs `WITH j AS (filtered jobs) <body>`. */
@@ -218,12 +218,17 @@ export async function softSkillsMetric(db: Connection, filter: Filter): Promise<
 
 // M6 -------------------------------------------------------------------------------------------------
 
-export const germanLevelBuckets = ['A1-A2', 'B1', 'B2', 'C1-C2', 'unknown'] as const;
+export const languageLevelBuckets = ['A1-A2', 'B1', 'B2', 'C1-C2', 'unknown'] as const;
+/** The languages whose level the panel lists. */
+export const levelLanguages = ['de', 'en', 'fr'] as const;
+export type LevelLanguage = typeof levelLanguages[number];
+export type LevelRows = { level: typeof languageLevelBuckets[number]; count: number; share: number | null }[];
 export type LanguagesData = {
   combinations: { key: string; label: string; count: number; share: number | null }[];
   germanNotRequired: { count: number; base: number; share: number | null };
   noneStated: number;
-  germanLevels: { level: typeof germanLevelBuckets[number]; count: number; share: number | null }[];
+  /** Per language, the largest level first; "not stated" last. `approximate`: some levels come from the source. */
+  levels: Record<LevelLanguage, { rows: LevelRows; approximate: boolean }>;
 };
 
 /**
@@ -253,26 +258,29 @@ export async function languagesMetric(db: Connection, filter: Filter): Promise<M
   const statedJobs = base - noneStated;
   const withoutGerman = stated.filter(row => !row.key.split('+').includes('de')).reduce((sum, row) => sum + row.count, 0);
 
-  const levels = await withJobs<{ level: typeof germanLevelBuckets[number]; count: number; from_source: number }>(db, filter, [], () => `
-    SELECT CASE WHEN s.min_level IN ('A1','A2') THEN 'A1-A2' WHEN s.min_level IN ('B1','B2') THEN s.min_level
+  const found = await withJobs<{ language: LevelLanguage; level: typeof languageLevelBuckets[number]; count: number; from_source: number }>(db, filter, [], params => `
+    SELECT s.language, CASE WHEN s.min_level IN ('A1','A2') THEN 'A1-A2' WHEN s.min_level IN ('B1','B2') THEN s.min_level
                 WHEN s.min_level IN ('C1','C2') THEN 'C1-C2' ELSE 'unknown' END AS level,
       count(*)::int AS count,
       count(*) FILTER (WHERE (SELECT l.origin FROM radar_job_languages l
-        WHERE l.job_id = s.job_id AND l.language = 'de' AND l.min_level IS NOT NULL
+        WHERE l.job_id = s.job_id AND l.language = s.language AND l.min_level IS NOT NULL
         ORDER BY CASE l.origin WHEN 'manual' THEN 0 WHEN 'ai' THEN 1 ELSE 2 END LIMIT 1) = 'source')::int AS from_source
-    FROM (${statedLanguagesSql}) s JOIN j ON j.id = s.job_id WHERE s.language = 'de' GROUP BY 1`);
-  const germanJobs = levels.reduce((sum, row) => sum + row.count, 0);
-  const notes = levels.some(row => row.from_source)
-    ? ['Some levels come from the source and are approximate.'] : [];
+    FROM (${statedLanguagesSql}) s JOIN j ON j.id = s.job_id WHERE s.language = ANY(${params.add([...levelLanguages])}::text[]) GROUP BY 1, 2`);
+  const levelsOf = (language: LevelLanguage) => {
+    const own = found.filter(row => row.language === language);
+    const jobs = own.reduce((sum, row) => sum + row.count, 0);
+    const rows = languageLevelBuckets.map(level => {
+      const count = own.find(row => row.level === level)?.count ?? 0;
+      return { level, count, share: share(count, jobs) };
+    }).sort((a, b) => Number(a.level === 'unknown') - Number(b.level === 'unknown') || b.count - a.count);
+    return { rows, approximate: own.some(row => row.from_source) };
+  };
   return result({
     combinations,
     germanNotRequired: { count: withoutGerman, base: statedJobs, share: share(withoutGerman, statedJobs) },
     noneStated,
-    germanLevels: germanLevelBuckets.map(level => {
-      const count = levels.find(row => row.level === level)?.count ?? 0;
-      return { level, count, share: share(count, germanJobs) };
-    }),
-  }, base, await metricSource(db), notes);
+    levels: { de: levelsOf('de'), en: levelsOf('en'), fr: levelsOf('fr') },
+  }, base, await metricSource(db));
 }
 
 // M7 -------------------------------------------------------------------------------------------------

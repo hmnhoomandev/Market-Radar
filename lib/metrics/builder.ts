@@ -104,14 +104,17 @@ async function labelsFor(db: Connection, dimension: DimensionKey, groups: Group[
 
 /**
  * A remainder ("Not stated", "No location") always comes last. "Other IT" and "Other professional skills" are grey
- * catch-alls too, but real groups of jobs: they stand where their number puts them.
+ * catch-alls too, but real groups of jobs: they keep their place among the largest and are listed after the others.
  */
 const remainder = (group: Group) => Number(group.other && group.key !== 'rf:other-it' && group.key !== OTHER_PROFESSIONAL);
 
-/** Display order: fixed scales and months in their order, everything else by jobs; remainders last. */
+/** Where a group is listed: named groups, then the catch-alls, then the remainders. */
+const tail = (group: Group) => Number(group.other) + remainder(group);
+
+/** Display order: fixed scales and months in their order, everything else by jobs; catch-alls and remainders last. */
 function order(dimension: DimensionKey, groups: Group[]) {
   return groups.sort((a, b) => dimension === 'month' ? a.key.localeCompare(b.key)
-    : remainder(a) - remainder(b) || (a.sort ?? 0) - (b.sort ?? 0) || b.jobs - a.jobs || a.label.localeCompare(b.label));
+    : tail(a) - tail(b) || (a.sort ?? 0) - (b.sort ?? 0) || b.jobs - a.jobs || a.label.localeCompare(b.label));
 }
 
 /** Counts by x, or by x and a split; the whole filter applies (no own-dimension rule, unlike the Overview panels). */
@@ -289,7 +292,7 @@ export function pickGroups(dimension: DimensionKey, groups: Group[], top: number
   const ranked = [...groups].filter(group => withOther || !group.other).sort((a, b) => remainder(a) - remainder(b) || b.jobs - a.jobs || a.label.localeCompare(b.label));
   const picked = ranked.slice(0, top);
   if (ordered(dimension)) return groups.filter(group => picked.includes(group));
-  return sort === 'name' ? picked.sort((a, b) => remainder(a) - remainder(b) || a.label.localeCompare(b.label)) : picked;
+  return picked.sort((a, b) => tail(a) - tail(b) || (sort === 'name' ? a.label.localeCompare(b.label) : b.jobs - a.jobs || a.label.localeCompare(b.label)));
 }
 
 // CSV -----------------------------------------------------------------------------------------------------

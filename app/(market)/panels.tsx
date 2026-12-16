@@ -116,24 +116,31 @@ export function TechnologiesPanel({ result, filter, total }: { result: Metrics['
 
 // M6 -------------------------------------------------------------------------------------------------
 
+const levelViews = [
+  { view: 'german', language: 'de', label: 'German' },
+  { view: 'english', language: 'en', label: 'English' },
+  { view: 'french', language: 'fr', label: 'French' },
+] as const;
+
 export function LanguagesPanel({ result, filter, total }: { result: Metrics['languages']; filter: Filter; total: number }) {
-  const { combinations, germanNotRequired, noneStated, germanLevels } = result.data;
-  const germanJobs = germanLevels.reduce((sum, row) => sum + row.count, 0);
-  const german = filter.languageView === 'german';
-  const tools = <Segmented label="Language view" options={[
-    { label: 'Combinations', current: !german, href: explorerHref(filter, next => { next.languageView = 'combinations'; }) },
-    { label: 'German level', current: german, href: explorerHref(filter, next => { next.languageView = 'german'; }) },
-  ]} />;
-  const info = [
-    german ? 'Lowest German level, among jobs that require German.' : 'Required languages of each job.',
-    `${percent(germanNotRequired.share, germanNotRequired.base)} of jobs that name a language do not require German; ${jobs(noneStated)} name none.`,
-    ...result.notes,
-  ];
-  return <Panel title="Which languages?" radar="languages" tools={tools} info={info}
-    source={german ? source(result, germanJobs) : source(result)}>
-    {german
-      ? <Bars total={total} caption="Minimum German level" base={germanJobs} rows={germanLevels.map(row => ({ key: row.level,
-        label: row.level === 'unknown' ? 'Level not stated' : row.level.replace('-', '–'), count: row.count, share: row.share, other: row.level === 'unknown' }))} />
+  const { combinations, germanNotRequired, noneStated, levels } = result.data;
+  const level = levelViews.find(item => item.view === filter.languageView);
+  const rows = level ? levels[level.language].rows : [];
+  const levelJobs = rows.reduce((sum, row) => sum + row.count, 0);
+  const tools = <Segmented label="Language view" options={[{ view: 'combinations' as const, label: 'Combinations' }, ...levelViews].map(item => ({
+    label: item.label, current: filter.languageView === item.view,
+    href: explorerHref(filter, next => { next.languageView = item.view; }),
+  }))} />;
+  const info = level
+    ? [`Lowest ${level.label} level, among jobs that require ${level.label}.`,
+      ...(levels[level.language].approximate ? ['Some levels come from the source and are approximate.'] : [])]
+    : ['Required languages of each job.',
+      `${percent(germanNotRequired.share, germanNotRequired.base)} of jobs that name a language do not require German; ${jobs(noneStated)} name none.`];
+  return <Panel title="Which languages?" radar="languages" tools={tools} info={[...info, ...result.notes]}
+    source={level ? source(result, levelJobs) : source(result)}>
+    {level
+      ? <Bars total={total} caption={`Minimum ${level.label} level`} base={levelJobs} rows={levelJobs ? rows.map(row => ({ key: row.level,
+        label: row.level === 'unknown' ? 'Level not stated' : row.level.replace('-', '–'), count: row.count, share: row.share, other: row.level === 'unknown' })) : []} />
       : <Bars total={total} caption="Language combinations" base={result.base} anySelected={filter.langset.length > 0}
         rows={combinations.map(row => ({ key: row.key, label: row.label, count: row.count, share: row.share,
           href: row.key === 'other' ? undefined : toggleHref(filter, 'langset', row.key),

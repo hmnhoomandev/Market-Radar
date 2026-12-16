@@ -46,7 +46,7 @@ export type Filter = {
   skillView: 'hard' | 'soft';
   /** The beginners panel (M10) shows experience or education; the languages panel (M6) combinations or German levels. */
   barrierView: 'experience' | 'education';
-  languageView: 'combinations' | 'german';
+  languageView: 'combinations' | 'german' | 'english' | 'french';
   /** The technologies panel shows programming languages or tools (docs/insights-plan.md I3). */
   techView: 'languages' | 'tools';
   /** Parameter values that were dropped because they are unknown or malformed. */
@@ -132,7 +132,7 @@ export async function readFilter(db: Connection, query: Query): Promise<Filter> 
   filter.trendMonths = TREND_MONTHS.find(months => String(months) === one(query, 'trend')) ?? 3;
   filter.skillView = one(query, 'skills') === 'soft' ? 'soft' : 'hard';
   filter.barrierView = one(query, 'barrier') === 'education' ? 'education' : 'experience';
-  filter.languageView = one(query, 'languages') === 'german' ? 'german' : 'combinations';
+  filter.languageView = (['german', 'english', 'french'] as const).find(view => view === one(query, 'languages')) ?? 'combinations';
   filter.techView = one(query, 'tech') === 'tools' ? 'tools' : 'languages';
   return filter;
 }
@@ -154,7 +154,7 @@ export function filterQuery(filter: Filter): Query {
   if (filter.trendMonths !== 3) query.trend = String(filter.trendMonths);
   if (filter.skillView === 'soft') query.skills = 'soft';
   if (filter.barrierView === 'education') query.barrier = 'education';
-  if (filter.languageView === 'german') query.languages = 'german';
+  if (filter.languageView !== 'combinations') query.languages = filter.languageView;
   if (filter.techView === 'tools') query.tech = 'tools';
   return query;
 }

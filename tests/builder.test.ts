@@ -26,8 +26,8 @@ test('builder state falls back to safe defaults', () => {
   const group = (key: string, jobs: number, other = false) => ({ key, label: key, other, sort: null, jobs });
   const groups = [group('b', 5), group('a', 9), group('other', 50, true), group('c', 1)];
   assert.deepEqual(pickGroups('role', groups, 2, 'jobs').map(g => g.key), ['a', 'b'], 'remainders come last');
-  assert.deepEqual(pickGroups('role', [...groups, group('rf:other-it', 7, true)], 3, 'jobs').map(g => g.key), ['a', 'rf:other-it', 'b'],
-    'Other IT stands where its number puts it');
+  assert.deepEqual(pickGroups('role', [...groups, group('rf:other-it', 7, true)], 3, 'jobs').map(g => g.key), ['a', 'b', 'rf:other-it'],
+    'Other IT is among the largest and listed last');
   assert.deepEqual(pickGroups('role', groups, 3, 'name', false).map(g => g.key), ['a', 'b', 'c']);
   assert.deepEqual(pickGroups('month', [group('2026-01', 1), group('2026-02', 9), group('2026-03', 5)], 2, 'name').map(g => g.key), ['2026-02', '2026-03']);
 });
