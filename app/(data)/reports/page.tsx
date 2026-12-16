@@ -65,5 +65,6 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         </li>)}
       </ul>
     </Panel>}
+    <BrowserReports aside />
   </>;
 }

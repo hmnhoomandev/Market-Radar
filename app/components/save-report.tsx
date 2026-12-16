@@ -10,17 +10,6 @@ import s from './save-report.module.css';
 
 export function SaveReport({ path, suggested, team }: { path: string; suggested: string; team: boolean }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState<SaveState, FormData>(saveReportAction, null);
-  const [browserState, setBrowserState] = useState<SaveState>(null);
-  const result = team ? state : browserState;
-  function saveLocally(form: FormData) {
-    try {
-      const name = saveBrowserReport(path, String(form.get('name') ?? ''));
-      setBrowserState({ saved: true, name });
-    } catch {
-      setBrowserState({ error: 'Could not save this report in this browser.' });
-    }
-  }
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -34,7 +23,24 @@ export function SaveReport({ path, suggested, team }: { path: string; suggested:
   return <div className={s.save} ref={box}>
     <button type="button" className="button quiet" onClick={() => setOpen(!open)} aria-expanded={open}>
       <Icon name="bookmark" size={15} />Save</button>
-    {open && <form action={team ? action : saveLocally} className={s.pop}>
+    {open && <SaveForm key={path} path={path} suggested={suggested} team={team} />}
+  </div>;
+}
+
+/** The result lives with the open form: closing it or changing the view forgets an earlier "Saved". */
+function SaveForm({ path, suggested, team }: { path: string; suggested: string; team: boolean }) {
+  const [state, action, pending] = useActionState<SaveState, FormData>(saveReportAction, null);
+  const [browserState, setBrowserState] = useState<SaveState>(null);
+  const result = team ? state : browserState;
+  function saveLocally(form: FormData) {
+    try {
+      const name = saveBrowserReport(path, String(form.get('name') ?? ''));
+      setBrowserState({ saved: true, name });
+    } catch {
+      setBrowserState({ error: 'Could not save this report in this browser.' });
+    }
+  }
+  return <form action={team ? action : saveLocally} className={s.pop}>
       <input type="hidden" name="path" value={path} />
       <label htmlFor="report-name">{team ? 'Save this view for the team' : 'Save this view in this browser'}</label>
       <input id="report-name" name="name" defaultValue={suggested.slice(0, REPORT_NAME_MAX)} maxLength={REPORT_NAME_MAX} required autoFocus />
@@ -44,6 +50,5 @@ export function SaveReport({ path, suggested, team }: { path: string; suggested:
       </div>
       {result && 'error' in result && <p className={s.error} role="alert">{result.error}</p>}
       {result && 'saved' in result && <p className={s.saved} role="status">Saved as “{result.name}”.</p>}
-    </form>}
-  </div>;
+  </form>;
 }

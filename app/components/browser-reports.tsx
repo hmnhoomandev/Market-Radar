@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 import { REPORT_NAME_MAX, reportAddress } from '../../lib/reports';
+import { Panel } from './panel';
 
 const KEY = 'market-radar-demo-reports';
 const EVENT = 'market-radar-demo-reports-change';
@@ -46,7 +47,8 @@ export function saveBrowserReport(path: string, name: string) {
   return clean;
 }
 
-export function BrowserReports() {
+/** `aside`: on the team's page, a panel that shows only when this browser holds reports saved without signing in. */
+export function BrowserReports({ aside = false }: { aside?: boolean }) {
   const items = reports(useSyncExternalStore(subscribe, snapshot, () => '[]'));
   const [error, setError] = useState('');
   function change(id: string, newName?: string) {
@@ -65,8 +67,8 @@ export function BrowserReports() {
       setError('Could not update this report in this browser.');
     }
   }
-  return <>
-    <p>Demo reports are saved in this browser.</p>
+  const content = <>
+    <p>{aside ? 'Saved without signing in: only this browser sees them.' : 'Reports are saved in this browser only.'}</p>
     {error && <p role="alert">{error}</p>}
     {items.length ? <ul className="button-list">
       {items.map(item => <li key={item.id} className="button-row">
@@ -82,6 +84,8 @@ export function BrowserReports() {
           onClick={() => change(item.id)}>Delete</button>
       </li>)}
     </ul> : <p className="empty">Use Save in Overview or Builder to keep a view here.</p>}
-    <p className="button-row"><Link className="button quiet" href="/builder">Open the Builder</Link></p>
+    {!aside && <p className="button-row"><Link className="button quiet" href="/builder">Open the Builder</Link></p>}
   </>;
+  if (!aside) return content;
+  return items.length ? <Panel title="Saved in this browser">{content}</Panel> : null;
 }
