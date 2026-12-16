@@ -73,7 +73,7 @@ test('a portion at a time, marked employers left out of the figures and brought 
   assert.deepEqual((await filterChips(db, junior)).map(chip => [chip.group, chip.label]), [['Level', 'Junior'], ['Source', 'Headcount Labs']]);
   assert.deepEqual(filterQuery(junior), { level: ['junior'], source: ['headcountlabs'] });
   const options = await filterOptions(db);
-  assert.deepEqual(options.level.map(option => option.label), ['Junior (1)', 'Not stated (3)']);
+  assert.deepEqual(options.level.map(option => [option.label, option.count]), [['Junior', 1], ['Not stated', 3]]);
   assert.deepEqual(options.source, [], 'one source is no choice');
   const listed = (await jobList(db, emptyFilter())).rows;
   assert.equal(listed.filter(row => row.firstSeenDate).length, 1);
