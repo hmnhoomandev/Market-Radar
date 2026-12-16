@@ -44,5 +44,5 @@ export function NavRadar() {
     return () => { clearTimeout(show); clearTimeout(stop); };
   }, [busy]);
 
-  return <div role="status">{busy && shown && <span className="radar-busy"><RadarSpinner />Updating…</span>}</div>;
+  return <div role="status">{busy && shown && <span className="radar-busy"><RadarSpinner /><span className="label">Updating…</span></span>}</div>;
 }

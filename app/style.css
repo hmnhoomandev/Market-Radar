@@ -399,10 +399,14 @@ td a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .radar-spin[data-still] i { animation: none; }
 @keyframes radar-sweep { to { transform: rotate(360deg); } }
 @keyframes radar-blip { 0%, 100% { opacity: .15; } 30% { opacity: 1; } }
+/* While a view is on its way: a large see-through radar over the old page, which fades a little. */
 .radar-busy {
-  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 60; display: flex; flex-direction: column;
-  align-items: center; gap: 10px; padding: 18px 26px 14px; border: 1px solid var(--accent-line); border-radius: 18px;
-  background: var(--card); color: var(--accent); font-size: 13px; font-weight: 600; box-shadow: var(--shadow-lg); pointer-events: none;
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; background: rgba(255, 255, 255, .45); color: var(--accent); font-size: 14px; font-weight: 600; pointer-events: none;
 }
+.radar-busy .radar-spin {
+  width: min(224px, 56vw); height: min(224px, 56vw); border-width: 3px; background: rgba(255, 255, 255, .25); opacity: .65;
+}
+.radar-busy span.label { padding: 6px 16px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--card); box-shadow: var(--shadow-lg); }
 /* With reduced motion it still turns, slowly: it is the sign that work goes on. */
 @media (prefers-reduced-motion: reduce) { .radar-spin b { animation-duration: 6s; } .radar-spin i { animation: none; } }
