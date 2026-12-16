@@ -25,7 +25,7 @@ test('month arithmetic, ranking and the z-test', () => {
     { label: 'Other IT', count: 9, other: true }, { label: 'B', count: 2, other: false }, { label: 'A', count: 2, other: false },
     { label: 'C', count: 5, other: false }, { label: 'Zero', count: 0, other: false },
   ], row => row.other, 2);
-  assert.deepEqual(rows.map(row => row.label), ['C', 'A', 'Other IT'], 'count, then label; the catch-all last without a slot; zeros left out');
+  assert.deepEqual(rows.map(row => row.label), ['Other IT', 'C', 'A'], 'count, then label; the catch-all by count without taking a slot; zeros left out');
   assert.equal(zScore(0, 40, 0, 40), null, 'no spread, no test');
   assert.equal(zScore(5, 40, 25, 40)!.toFixed(3), '4.619');
   assert.equal(combinationKey(['en', 'xx', 'de', 'it', 'de']), 'de+it+en+xx');
@@ -180,8 +180,8 @@ test('the ten metrics on a fixture with known answers', async context => {
   // M3 ---------------------------------------------------------------------------------------------------
   const m3 = await rolesMetric(db, await filter({ role: ['rf:other-it', 'rf:software-developer'] }));
   assert.deepEqual(m3.data.rows.map(row => [row.id, row.count, row.share, row.entryShare]), [
-    ['rf:software-developer', 1, 0.2, 1], ['rf:web-frontend-developer', 1, 0.2, 1], ['rf:other-it', 3, 0.6, 0],
-  ], 'Other IT comes last although it is the largest');
+    ['rf:other-it', 3, 0.6, 0], ['rf:software-developer', 1, 0.2, 1], ['rf:web-frontend-developer', 1, 0.2, 1],
+  ], 'Other IT stands by its count');
   assert.equal((await rolesMetric(db, await filter({ role: 'rf:software-developer' }))).data.rows.length, 3, 'a selected family keeps the others in view');
 
   // M4 ---------------------------------------------------------------------------------------------------

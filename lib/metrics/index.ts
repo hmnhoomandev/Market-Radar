@@ -48,13 +48,13 @@ export async function metricSource(db: Connection): Promise<Source> {
 }
 
 /**
- * At most TOP_N rows by count, then label; catch-all rows ("Other IT", "Other professional skills", ...) come
- * last and take no slot. Rows with a count of 0 are left out.
+ * At most TOP_N rows by count, then label. Catch-all rows ("Other IT", "Other professional skills") take no slot
+ * and stand where their count puts them. Rows with a count of 0 are left out.
  */
 export function rankRows<T extends { count: number; label: string }>(rows: T[], catchAll: (row: T) => boolean = () => false, limit = TOP_N) {
   const order = (a: T, b: T) => b.count - a.count || a.label.localeCompare(b.label);
   const present = rows.filter(row => row.count > 0);
-  return [...present.filter(row => !catchAll(row)).sort(order).slice(0, limit), ...present.filter(catchAll).sort(order)];
+  return [...present.filter(row => !catchAll(row)).sort(order).slice(0, limit), ...present.filter(catchAll)].sort(order);
 }
 
 /** Runs `WITH j AS (filtered jobs) <body>`. */

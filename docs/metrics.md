@@ -76,7 +76,7 @@ Shares are fractions from 0 to 1, computed from counts. The UI rounds them to wh
 ### 1.5 Small numbers and rankings
 
 - Counts are always shown. A share is shown only when its base is at least **10** (`MIN_BASE_SHARE`). Below that the panel shows counts and "base too small for %".
-- Rankings show at most **15** rows (`TOP_N`), ordered by count descending, then label ascending. Catch-all rows ("Other IT", "Other professional skills", "Other combinations", "not stated") always come last and do not take a ranking slot.
+- Rankings show at most **15** rows (`TOP_N`), ordered by count descending, then label ascending. Catch-all rows ("Other IT", "Other professional skills") stand where their count puts them and do not take a ranking slot (the user's choice, 2026-12-16). Remainders ("Other combinations", "not stated", "No location") always come last.
 - These constants live in `lib/metrics/constants.ts`.
 
 ## 2. The ten metrics
@@ -115,7 +115,7 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
 - The panel ignores `role` and highlights the selected families; a click on a row toggles `role`.
 - Occupations (ESCO) are not offered on any page: only x28 names them, and they mostly repeat the role family. An `occ` parameter in an old address still filters.
 - Data: `{ rows: { id, label, count, share, entryShare }[] }`.
-- Test cases: "Other IT" sorts last even when it is the largest; a job with JOB tags in two families counts once, in its resolved family.
+- Test cases: "Other IT" sorts by its count and takes no ranking slot; a job with JOB tags in two families counts once, in its resolved family.
 
 ### M4. Top hard skills
 
@@ -127,7 +127,7 @@ Notation: **J** is the set of jobs matching the panel's filter after the own-dim
   - With no single selection, the panel shows categories.
   - When exactly one hard skill is selected in `skill` and it has children, the panel shows its children: a category shows its skills, and a skill shows its tools.
   - The panel ignores `skill` for counting and highlights the selected rows.
-- **Other professional skills.** ESCO hard skills that our technology catalogue does not cover (for example "Dokumentationen erstellen") sit under the category "Other professional skills". It is shown last and does not take a ranking slot.
+- **Other professional skills.** ESCO hard skills that our technology catalogue does not cover (for example "Dokumentationen erstellen") sit under the category "Other professional skills". It stands where its count puts it and does not take a ranking slot.
 - Data: `{ level, parent, rows: { id, label, count, share, required }[] }`.
 - Click: a row toggles `skill`, and the panel drills into that row.
 - Test cases:

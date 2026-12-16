@@ -5,6 +5,7 @@ import {
   educationBuckets, levelBuckets, type LevelBucket, emptyFilter, experienceBuckets, filterQuery, hardSkillRowsSql, monthSql, statedLanguagesSql, type EducationBucket, type ExperienceBucket, type Filter,
 } from './filter';
 import { sourceName } from '../pipeline/sources';
+import { OTHER_PROFESSIONAL } from './index';
 
 /** Helpers for the Overview dashboard: links that change the filter, and labels for the active-filter chips. */
 
@@ -154,7 +155,7 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
   const canton = await rows(`SELECT c.code AS value, c.label, count(DISTINCT u.id)::int AS count FROM radar_cantons c
     JOIN radar_job_locations l ON l.canton = c.code JOIN radar_universe u ON u.id = l.job_id GROUP BY c.code, c.label ORDER BY c.label`);
   const role = await rows(`SELECT f.id AS value, f.label_en AS label, count(*)::int AS count FROM radar_universe u
-    JOIN radar_role_family_catalog f ON f.id = u.role_family_id WHERE f.is_it GROUP BY f.id, f.label_en, f.sort ORDER BY f.sort, f.label_en`);
+    JOIN radar_role_family_catalog f ON f.id = u.role_family_id WHERE f.is_it GROUP BY f.id, f.label_en, f.catch_all ORDER BY f.catch_all, count(*) DESC, f.label_en`);
   const company = await rows(`SELECT c.id AS value, c.name AS label, count(*)::int AS count FROM radar_universe u
     JOIN radar_employers c ON c.company_id = u.company_id GROUP BY c.id, c.name ORDER BY count(*) DESC, lower(c.name), c.id`);
   const skills = await rows<Row & { level: string; parent: string | null; category: string }>(`
@@ -172,8 +173,13 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
     FROM radar_universe u GROUP BY 1`);
   const source = await rows(`SELECT u.source AS value, '' AS label, count(*)::int AS count FROM radar_universe u GROUP BY u.source ORDER BY count(*) DESC, u.source`);
   const months = await rows<{ month: string }>(`SELECT DISTINCT ${monthSql('u')} AS month FROM radar_universe u ORDER BY 1 DESC`);
-  // Skills by category: the category itself, then each skill with its tools under it.
-  const categories = skills.filter(row => row.level === 'category').sort((a, b) => a.label.localeCompare(b.label));
+  // The database compares characters, so "jQuery" would follow "Vue.js"; a reader expects the alphabet.
+  const byLabel = (a: Row, b: Row) => a.label.localeCompare(b.label);
+  skills.sort(byLabel);
+  soft.sort(byLabel);
+  // Skills by category: the category itself, then each skill with its tools under it; the catch-all category last.
+  const categories = skills.filter(row => row.level === 'category')
+    .sort((a, b) => Number(a.value === OTHER_PROFESSIONAL) - Number(b.value === OTHER_PROFESSIONAL));
   const skill = categories.map(category => ({
     key: category.value, label: category.label,
     options: [

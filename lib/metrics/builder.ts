@@ -106,10 +106,16 @@ async function labelsFor(db: Connection, dimension: DimensionKey, groups: Group[
   }
 }
 
-/** Display order: fixed scales and months in their order, everything else by jobs; catch-all groups last. */
+/**
+ * A remainder ("Not stated", "No location") always comes last. "Other IT" and "Other professional skills" are grey
+ * catch-alls too, but real groups of jobs: they stand where their number puts them.
+ */
+const remainder = (group: Group) => Number(group.other && group.key !== 'rf:other-it' && group.key !== OTHER_PROFESSIONAL);
+
+/** Display order: fixed scales and months in their order, everything else by jobs; remainders last. */
 function order(dimension: DimensionKey, groups: Group[]) {
   return groups.sort((a, b) => dimension === 'month' ? a.key.localeCompare(b.key)
-    : Number(a.other) - Number(b.other) || (a.sort ?? 0) - (b.sort ?? 0) || b.jobs - a.jobs || a.label.localeCompare(b.label));
+    : remainder(a) - remainder(b) || (a.sort ?? 0) - (b.sort ?? 0) || b.jobs - a.jobs || a.label.localeCompare(b.label));
 }
 
 /** Counts by x, or by x and a split; the whole filter applies (no own-dimension rule, unlike the Overview panels). */
@@ -281,14 +287,14 @@ export const builderQuery = (state: BuilderState): Query => ({
 export const defaultTop = (view: BuilderView): BuilderTop => (view === 'bars' || view === 'table' ? 25 : 10);
 
 /**
- * The groups a chart shows: the `top` largest (catch-all groups last, when there is room), then in the chosen
- * order. Months and scales keep their own order.
+ * The groups a chart shows: the `top` largest (remainders last, when there is room), then in the chosen order.
+ * Without `withOther`, catch-alls and remainders are left out. Months and scales keep their own order.
  */
 export function pickGroups(dimension: DimensionKey, groups: Group[], top: number, sort: BuilderState['sort'], withOther = true) {
-  const ranked = [...groups].filter(group => withOther || !group.other).sort((a, b) => Number(a.other) - Number(b.other) || b.jobs - a.jobs || a.label.localeCompare(b.label));
+  const ranked = [...groups].filter(group => withOther || !group.other).sort((a, b) => remainder(a) - remainder(b) || b.jobs - a.jobs || a.label.localeCompare(b.label));
   const picked = ranked.slice(0, top);
   if (ordered(dimension)) return groups.filter(group => picked.includes(group));
-  return sort === 'name' ? picked.sort((a, b) => Number(a.other) - Number(b.other) || a.label.localeCompare(b.label)) : picked;
+  return sort === 'name' ? picked.sort((a, b) => remainder(a) - remainder(b) || a.label.localeCompare(b.label)) : picked;
 }
 
 // CSV -----------------------------------------------------------------------------------------------------

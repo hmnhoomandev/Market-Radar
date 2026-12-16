@@ -207,7 +207,7 @@ const HEAT_STEPS = 5;
 /** Two dimensions as a heat map in the canton map's colours: the largest rows and columns, darker for more; each cell opens its jobs. */
 export function HeatMap({ table, filter, count, top, sort }: { table: BuilderTable; filter: Filter; count: Count; top: number; sort: Order }) {
   const columns = pickGroups(table.by!, table.columns, Math.min(top, 12), sort, false);
-  const rows = pickGroups(table.x, table.rows, top, sort, false);
+  const rows = pickGroups(table.x, table.rows, top, sort);
   const cell = cellValue(table, count);
   // A row (or column) too small for shares shows dashes, so its cells stay grey and do not set the scale.
   const tooSmall = (row: Group, column: Group) => count !== 'jobs' && cell.base(row, column) < MIN_BASE_SHARE;
