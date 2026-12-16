@@ -208,8 +208,7 @@ export function DemandPanel({ result, filter }: { result: Metrics['demand']; fil
 // M9 -------------------------------------------------------------------------------------------------
 
 /** Each row as "was → now" on one scale: a hollow dot before, a filled one now, green up and red down. */
-function TrendList({ title, rows, href }: { title: string; rows: TrendRow[]; href: (id: string) => string }) {
-  const max = Math.max(0.05, ...rows.flatMap(row => [row.p0, row.p1])) * 1.06;
+function TrendList({ title, rows, max, href }: { title: string; rows: TrendRow[]; max: number; href: (id: string) => string }) {
   const at = (share: number) => `${(share / max) * 100}%`;
   return <div className={s.trendGroup}><h3>{title}</h3>
     {rows.length ? <ul className={s.trendList}>{rows.map(row => <li key={row.id} data-radar-row={row.label}>
@@ -228,6 +227,8 @@ function TrendList({ title, rows, href }: { title: string; rows: TrendRow[]; hre
 
 export function TrendsPanel({ result, filter }: { result: Metrics['trends']; filter: Filter }) {
   const { periods, roles, skills, status } = result.data;
+  // One scale for roles and skills, so that lengths can be compared.
+  const max = Math.max(0.05, ...[roles, skills].flatMap(group => [...group.rising, ...group.falling]).flatMap(row => [row.p0, row.p1])) * 1.06;
   const message = status === 'base-too-small' ? result.notes[0] : null;
   return <Panel id="trends" title="What is rising or falling?" radar="trends" source={source(result)}
     info={[`Change in share of jobs: ${periodLabel(periods.p0.from, periods.p0.to)} → ${periodLabel(periods.p1.from, periods.p1.to)}. Only clear changes are listed.`,
@@ -238,8 +239,8 @@ export function TrendsPanel({ result, filter }: { result: Metrics['trends']; fil
     }))} />}>
     <p className={s.trendPeriods}><span data-was />{periodLabel(periods.p0.from, periods.p0.to)}<span data-now />{periodLabel(periods.p1.from, periods.p1.to)}<small>share of jobs</small></p>
     {message ? <p className="empty">{message}</p> : <>
-      <TrendList title="Roles" rows={[...roles.rising, ...roles.falling]} href={id => toggleHref(filter, 'role', id)} />
-      <TrendList title="Skills" rows={[...skills.rising, ...skills.falling]} href={id => skillRowHref(filter, id, null)} />
+      <TrendList max={max} title="Roles" rows={[...roles.rising, ...roles.falling]} href={id => toggleHref(filter, 'role', id)} />
+      <TrendList max={max} title="Skills" rows={[...skills.rising, ...skills.falling]} href={id => skillRowHref(filter, id, null)} />
     </>}
   </Panel>;
 }
