@@ -41,7 +41,6 @@ test('key figures, insight cards and technologies follow the filter', async cont
   const { highlights, insights, technologies } = all;
   assert.equal(highlights.data.jobs.total, all.postings.data.total);
   assert.equal(highlights.data.entry.count, all.postings.data.entry, 'the same beginner count as M1');
-  assert.ok(highlights.data.reach.count > 0 && highlights.data.reach.count < highlights.data.entry.count);
   const direct = (await db.query<{ n: number }>('SELECT count(DISTINCT company_id)::int AS n FROM radar_universe WHERE NOT via_agency')).rows[0].n;
   assert.equal(highlights.data.employers.total, direct, 'employers are direct employers');
 
@@ -79,11 +78,6 @@ test('key figures, insight cards and technologies follow the filter', async cont
   assert.ok(employer && employer.count > 0);
   const filtered = await overviewMetrics(db, await readFilter(db, { company: employer.id }));
   assert.equal(filtered.insights.data.beginnerEmployers.rows[0].id, employer.id);
-
-  // The learner filter narrows the cards to reachable jobs.
-  const learners = await overviewMetrics(db, await readFilter(db, { reach: '1' }));
-  assert.equal(learners.highlights.data.jobs.total, highlights.data.reach.count);
-  assert.equal(learners.insights.data.learn.base, highlights.data.reach.count);
 
   // The gaps that moved to the Quality page.
   const gaps = await postingGaps(db);

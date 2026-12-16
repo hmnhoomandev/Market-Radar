@@ -28,7 +28,7 @@ export const QUESTIONS: Question[] = [
   { id: 'de-bern-count', language: 'de', question: 'Wie viele IT-Stellen gibt es im Kanton Bern?' },
   { id: 'ru-geneva-beginners', language: 'ru', question: 'Сколько вакансий в Женеве открыто для новичков?' },
   { id: 'en-german-level', language: 'en', question: 'What share of the jobs ask for German?' },
-  { id: 'de-learners-share', language: 'de', question: 'Welcher Anteil der Stellen passt für unsere Lernenden?' },
+  { id: 'de-beginners-share', language: 'de', question: 'Welcher Anteil der Stellen ist für Einsteiger offen?' },
   // Comparisons
   { id: 'en-zh-vs-vd', language: 'en', question: 'Compare Zürich and Vaud: where are more jobs open to beginners?' },
   { id: 'ru-data-zh-bs', language: 'ru', question: 'Где больше вакансий в области данных: в Цюрихе или в Базеле?' },

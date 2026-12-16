@@ -74,16 +74,12 @@ test('the demo database feeds the same metrics as the real one', async context =
   assert.deepEqual(zurich.dropped, []);
   assert.ok((await allMetrics(db, zurich)).postings.data.total > 0);
 
-  // "For our learners": beginner jobs without German above B1 (docs/insights-plan.md I5).
-  const learners = await readFilter(db, { reach: '1' });
-  assert.equal(learners.reach, true);
-  const reachable = (await allMetrics(db, learners)).postings.data.total;
-  const beginners = (await allMetrics(db, await readFilter(db, { entry: '1' }))).postings.data.total;
-  assert.ok(reachable > 0 && reachable < beginners, 'learners see some, but not all, beginner jobs');
-  const blocked = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM radar_universe u
-    JOIN radar_job_languages_resolved r ON r.job_id = u.id AND r.language = 'de' AND r.requirement <> 'preferred'
-    WHERE u.is_entry_level AND (r.min_level IS NULL OR r.min_level NOT IN ('A1', 'A2', 'B1'))`)).rows[0].n;
-  assert.ok(blocked > 0 && reachable <= beginners - 1, 'German above B1 or without a level keeps a beginner job out');
+  // "English is enough" and "No degree needed" each narrow the jobs.
+  const every = (await allMetrics(db, await readFilter(db, {}))).postings.data.total;
+  for (const query of [{ english: '1' }, { degree: 'none' }]) {
+    const narrowed = (await allMetrics(db, await readFilter(db, query))).postings.data.total;
+    assert.ok(narrowed > 0 && narrowed < every, JSON.stringify(query));
+  }
 
   // The "+ Canton", "+ Employer", ... selects offer only values with jobs, and an empty pick is not an error.
   const options = await filterOptions(db);

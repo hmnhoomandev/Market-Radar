@@ -34,11 +34,11 @@ One `Filter` object is parsed from URL parameters with Human's `one` and `many` 
 | `exp` | `0-1`, `2-3`, `4+`, `unknown` | its experience bucket (M10) is listed |
 | `edu` | `none`, `vocational`, `tertiary`, `unknown` | its education bucket (M10) is listed |
 | `entry` | `1` | its resolved entry-level value is true |
-| `reach` | `1` | "For our learners" (insights-plan I5): it is open to beginners, and it states no German requirement at an unknown level or above B1 |
 | `agencies` | `exclude` | it was not posted through an agency |
-| `stale` | `exclude` | it does not carry the `stale` flag |
+| `english` | `1` | its stated languages are English only |
+| `degree` | `none` | its education bucket is `none` or `vocational` |
 
-With no parameters the filter is the whole universe. Toggle defaults: entry-level only is **off** (D10), agencies are **included**, stale jobs are **included**.
+With no parameters the filter is the whole universe. Toggle defaults: entry-level only is **off** (D10), agencies are **included**. The filters for our learners and against stale postings were removed on 2026-12-16 (the user's choice: unclear).
 
 ### 1.3 Cross-filtering: the own-dimension rule
 
@@ -215,14 +215,14 @@ Added after the redesign (docs/insights-plan.md I1–I7). The same filter and un
 ### Key figures
 
 - **IT jobs**: |J|. **Employers**: distinct companies of J that post directly, since agencies post for clients that stay unnamed.
-- **Open to beginners**: the share of J whose entry-level value is true. **For our learners**: the share of J that meets `reach`. Both ignore their own switch (the own-dimension rule), so the share stays visible when it is on.
+- **Open to beginners**: the share of J whose entry-level value is true. It ignores its own switch (the own-dimension rule), so the share stays visible when it is on.
 - **Change**: the last 3 complete months before the as-of date against the 3 months before them. When a period is selected, it is compared with the period of the same length just before it.
   - Counts change in percent, and only when the earlier count is at least 10. They stay grey: older months hold only postings still online, so recent months always look stronger.
   - Shares change in percentage points, and only when both bases are at least 10. They are green or red.
 
 ### What to learn
 
-- The base is the beginner jobs of the selection (with `reach`, the jobs for our learners).
+- The base is the beginner jobs of the selection.
 - Every concrete technology counts: a programming language (with SQL) or a tool, but not a method such as Scrum. Technologies the filter already asks for, and the skills above them, are left out, so a click on Python asks what to learn next to it.
 - The top 3 by beginner jobs; each with its share there and the ratio to its share in all jobs of the selection ("1.4× as often").
 - Fewer than 10 beginner jobs: the card says there are too few.
@@ -285,7 +285,7 @@ These refine or change the plan. The user accepted all of them on 2026-12-09.
 6. **M6.** "German not required" is computed over jobs that state at least one language. A language whose requirement is unknown counts as required.
 7. **M8 and M9 survivorship.** On a snapshot, these panels show the age of current postings, not demand over time. M9 will report "not enough data" on the sample, but its logic is tested on fixtures.
 8. **M9** uses a significance test instead of a fixed threshold on the change in share.
-9. **Toggle defaults.** Agencies and stale jobs are included by default.
+9. **Toggle defaults.** Agencies are included by default.
 10. **Fixed values for vague experience phrases** (M10).
 
 Decided in step 8 by Claude on the user's behalf (2026-12-09). These fill gaps the definitions above leave open:

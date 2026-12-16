@@ -41,11 +41,11 @@ const call = (id: string, name: string, args: unknown) => ({ id, name, arguments
 const toolResults = (request: ConverseRequest) => request.messages.flatMap(message => (message.role === 'tool' ? [JSON.parse(message.content)] : []));
 
 test('the tool filter and the page filter read like a page', () => {
-  assert.deepEqual(toolQuery({ canton: ['ZH', ' '], role: 'rf:data', beginners: true, our_learners: false, direct_employers_only: true, from: '2026-09', skill_match: 'all' }), {
+  assert.deepEqual(toolQuery({ canton: ['ZH', ' '], role: 'rf:data', beginners: true, no_degree: false, direct_employers_only: true, from: '2026-09', skill_match: 'all' }), {
     canton: ['ZH'], role: ['rf:data'], entry: '1', agencies: 'exclude', from: '2026-09', skill_match: 'all',
   });
   assert.deepEqual(toolQuery(null), {});
-  assert.deepEqual(toolFilter({ ...emptyFilter(), canton: ['ZH'], reach: true, to: '2026-11' }), { canton: ['ZH'], our_learners: true, to: '2026-11' });
+  assert.deepEqual(toolFilter({ ...emptyFilter(), canton: ['ZH'], englishOnly: true, to: '2026-11' }), { canton: ['ZH'], english_only: true, to: '2026-11' });
   assert.equal(fold('Zürich, Genève'), 'zurich geneve');
   assert.equal(fold('C# / .NET'), 'c# .net');
 });

@@ -164,7 +164,8 @@ test('the ten metrics on a fixture with known answers', async context => {
   assert.equal(await total({ exp: '4 ' }), 1);
   assert.equal(await total({ exp: '2-3', edu: 'vocational' }), 0);
   assert.equal(await total({ agencies: 'exclude' }), 4);
-  assert.equal(await total({ stale: 'exclude' }), 3);
+  assert.equal(await total({ english: '1' }), 1, 'asks for English and no other language');
+  assert.equal(await total({ degree: 'none' }), 3, 'vocational training or no formal qualification');
 
   // M2 ---------------------------------------------------------------------------------------------------
   const m2 = await cantonsMetric(db, await filter({ canton: 'ZH' }));

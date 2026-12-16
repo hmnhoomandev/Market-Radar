@@ -9,7 +9,7 @@ import { one, type Query } from '../query';
 import { addMonths, metricSource, OTHER_PROFESSIONAL } from './index';
 import {
   combinationKeySql, educationBucketSql, educationBuckets, experienceBucketSql, experienceBuckets, hardSkillRowsSql, jobsCte, monthSql,
-  Params, reachableSql, statedLanguagesSql, type Filter,
+  Params, statedLanguagesSql, type Filter,
 } from './filter';
 import { technologyLabel, technologySql } from './insights';
 import { educationLabels, experienceLabels } from './explorer';
@@ -29,7 +29,6 @@ export const dimensions = {
   exp: { label: 'Experience asked', plural: 'experience levels', multi: false },
   edu: { label: 'Education asked', plural: 'education levels', multi: false },
   entry: { label: 'Open to beginners', plural: 'beginner statuses', multi: false },
-  reach: { label: 'For our learners', plural: 'learner statuses', multi: false },
   agency: { label: 'Posted by', plural: 'poster types', multi: false },
   month: { label: 'Month created', plural: 'months', multi: false },
 } as const;
@@ -66,8 +65,6 @@ const dimensionSql: Record<DimensionKey, string> = {
     FROM j CROSS JOIN LATERAL (SELECT ${educationBucketSql('j')} AS key) b`,
   entry: `SELECT j.id AS job_id, b.key, b.key AS label, b.key = 'unknown' AS other, ${fixed(['yes', 'no', 'unknown'], 'b.key')} AS sort
     FROM j CROSS JOIN LATERAL (SELECT CASE WHEN j.is_entry_level THEN 'yes' WHEN NOT j.is_entry_level THEN 'no' ELSE 'unknown' END AS key) b`,
-  reach: `SELECT j.id AS job_id, CASE WHEN ${reachableSql('j')} THEN 'yes' ELSE 'no' END AS key, '' AS label, false AS other,
-    CASE WHEN ${reachableSql('j')} THEN 1 ELSE 2 END AS sort FROM j`,
   agency: `SELECT j.id AS job_id, CASE WHEN j.via_agency THEN 'agency' ELSE 'direct' END AS key, '' AS label, false AS other,
     CASE WHEN j.via_agency THEN 2 ELSE 1 END AS sort FROM j`,
   month: `SELECT j.id AS job_id, ${monthSql('j')} AS key, ${monthSql('j')} AS label, false AS other, NULL::int AS sort FROM j`,
@@ -76,7 +73,6 @@ const dimensionSql: Record<DimensionKey, string> = {
 const fixedLabels: Partial<Record<DimensionKey, Record<string, string>>> = {
   exp: experienceLabels, edu: educationLabels,
   entry: { yes: 'Open to beginners', no: 'Not for beginners', unknown: 'Not stated' },
-  reach: { yes: 'For our learners', no: 'Not for our learners' },
   agency: { direct: 'Direct employer', agency: 'Recruitment agency' },
 };
 
@@ -94,7 +90,7 @@ export type BuilderTable = {
 };
 
 /** A table by beginner status is a share of beginners, so it leaves out beginners-only downloads (filter.ts). */
-const beginnerShares = (x: DimensionKey | null, by: DimensionKey | null) => [x, by].some(dimension => dimension === 'entry' || dimension === 'reach');
+const beginnerShares = (x: DimensionKey | null, by: DimensionKey | null) => [x, by].some(dimension => dimension === 'entry');
 
 async function labelsFor(db: Connection, dimension: DimensionKey, groups: Group[]) {
   if (fixedLabels[dimension]) for (const group of groups) group.label = fixedLabels[dimension]![group.key] ?? group.key;
@@ -222,7 +218,6 @@ export function groupFilter(filter: Filter, dimension: DimensionKey, key: string
       case 'edu': next.edu = [value as Filter['edu'][number]]; return true;
       case 'month': next.from = value; next.to = value; return true;
       case 'entry': if (value !== 'yes') return false; next.entry = true; return true;
-      case 'reach': if (value !== 'yes') return false; next.reach = true; return true;
       case 'agency': if (value !== 'direct') return false; next.excludeAgencies = true; return true;
       case 'canton': case 'soft': case 'lang': {
         const list = narrow(next[dim], value);
@@ -260,7 +255,7 @@ export type BuilderState = {
 };
 export const BUILDER_PATH = '/builder';
 /** Dimensions with an order of their own (months, scales), which "A–Z" does not change. */
-export const ordered = (dimension: DimensionKey) => ['month', 'exp', 'edu', 'entry', 'reach', 'agency'].includes(dimension);
+export const ordered = (dimension: DimensionKey) => ['month', 'exp', 'edu', 'entry', 'agency'].includes(dimension);
 
 /** Reads the question; unknown values fall back to role family, no split, bars (heat map with a split), jobs, the view's own number of groups, largest first. */
 export function readBuilderState(query: Query): BuilderState {

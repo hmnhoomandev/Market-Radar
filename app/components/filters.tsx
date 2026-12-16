@@ -19,12 +19,12 @@ export function filterFlags(filter: Filter, link: (change: FilterChange) => stri
   return [
     { on: filter.entry, chip: 'Open to beginners', name: 'entry', value: '1', title: 'Only jobs that say they are open to beginners',
       href: link(next => { next.entry = !next.entry; }) },
-    { on: filter.reach, chip: 'For our learners', name: 'reach', value: '1', title: REACH_TITLE,
-      href: link(next => { next.reach = !next.reach; }) },
     { on: filter.excludeAgencies, chip: 'Direct employers only', name: 'agencies', value: 'exclude', title: 'Leave out jobs posted through recruitment agencies',
       href: link(next => { next.excludeAgencies = !next.excludeAgencies; }) },
-    { on: filter.excludeStale, chip: 'No stale postings', name: 'stale', value: 'exclude', title: 'Leave out jobs created more than 365 days before the as-of date',
-      href: link(next => { next.excludeStale = !next.excludeStale; }) },
+    { on: filter.englishOnly, chip: 'English is enough', name: 'english', value: '1', title: 'Jobs that ask for English and no other language',
+      href: link(next => { next.englishOnly = !next.englishOnly; }) },
+    { on: filter.noDegree, chip: 'No degree needed', name: 'degree', value: 'none', title: 'Vocational training or no formal qualification is enough',
+      href: link(next => { next.noDegree = !next.noDegree; }) },
   ];
 }
 
@@ -51,8 +51,6 @@ export function FilterChips({ chips, flags = [], clearHref, empty, children }: {
 export function SwitchChip({ href, group, label }: { href: string; group: string; label: string }) {
   return <Link className={s.chip} href={href} {...linkProps}><small>{group}</small><b>{label}</b><i aria-hidden="true">⇄</i></Link>;
 }
-
-export const REACH_TITLE = 'Open to beginners, and German is not required above B1';
 
 /** Hidden inputs that carry a query through a form, so that a select adds to the current filter instead of replacing it. */
 export function HiddenQuery({ query }: { query: Query }) {

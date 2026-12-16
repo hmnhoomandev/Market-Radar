@@ -4,7 +4,7 @@
 import type { Connection } from '../data/db';
 import { MIN_BASE_SHARE, TOP_N } from './constants';
 import { addMonths, allMetrics, metricSource, rankRows, share, type MetricResult } from './index';
-import { levelBuckets, type LevelBucket, hardSkillRowsSql, jobsCte, monthSql, Params, reachableSql, wideSql, statedLanguagesSql, type Dimension, type Filter } from './filter';
+import { levelBuckets, type LevelBucket, hardSkillRowsSql, jobsCte, monthSql, Params, wideSql, statedLanguagesSql, type Dimension, type Filter } from './filter';
 
 export const PROGRAMMING = 'tech:cat-programming';
 /** SQL sits under Databases in the catalogue, but people look for it as a language (I4). */
@@ -45,7 +45,6 @@ export type HighlightsData = {
   /** Direct employers: agencies post for clients that stay unnamed. */
   employers: { total: number; posting: Change };
   entry: { count: number; base: number; share: number | null; change: ShareChange };
-  reach: { count: number; base: number; share: number | null; change: ShareChange };
   levels: { base: number; rows: { level: LevelBucket; count: number; share: number | null }[] };
   /** Jobs that come only from beginners-only downloads: left out of the changes and the two shares. */
   narrow: number;
@@ -81,7 +80,7 @@ export async function highlightsMetric(db: Connection, filter: Filter): Promise<
   const [narrow] = await rows<{ n: number }>(db, filter, [], () => `SELECT count(*) FILTER (WHERE NOT (${wideSql('j')}))::int AS n FROM j`);
 
   /** A share of the selection without its own filter (the own-dimension rule), now and in the period before. */
-  const shareOf = async (dimension: 'entry' | 'reach', condition: string) => {
+  const shareOf = async (dimension: 'entry', condition: string) => {
     const [whole] = await rows<{ base: number; count: number }>(db, filter, [dimension], () =>
       `SELECT count(*)::int AS base, count(*) FILTER (WHERE ${condition})::int AS count FROM j`, true);
     const [split] = await rows<{ b1: number; b0: number; c1: number; c0: number }>(db, filter, [dimension, 'period'], params => `
@@ -100,7 +99,6 @@ export async function highlightsMetric(db: Connection, filter: Filter): Promise<
       jobs: { total: all.total, created: { now: created.n1, before: created.n0 } },
       employers: { total: all.employers, posting: { now: created.e1, before: created.e0 } },
       entry: await shareOf('entry', 'j.is_entry_level IS TRUE'),
-      reach: await shareOf('reach', reachableSql('j')),
       levels: await levelMix(db, filter),
       narrow: narrow.n,
     },
@@ -130,7 +128,7 @@ export const pointChange = (change: ShareChange) =>
 
 export type LearnRow = { id: string; label: string; count: number; share: number | null; overall: number | null; ratio: number | null };
 export type InsightsData = {
-  /** I2: the technologies most often asked in beginner jobs (for our learners, when that filter is on). */
+  /** I2: the technologies most often asked in beginner jobs. */
   learn: { base: number; status: 'ok' | 'too-few'; rows: LearnRow[] };
   /** Direct employers with the most beginner jobs. */
   beginnerEmployers: { base: number; rows: { id: string; label: string; count: number }[] };
@@ -142,13 +140,13 @@ export type InsightsData = {
  * already asks for (and the skills above them) are left out, so a click on Python asks what to learn next to it.
  */
 export async function insightsMetric(db: Connection, filter: Filter): Promise<MetricResult<InsightsData>> {
-  const beginner = `j.is_entry_level IS TRUE${filter.reach ? ` AND ${reachableSql('j')}` : ''}`;
+  const beginner = 'j.is_entry_level IS TRUE';
   const chosen = filter.skill.length ? (await db.query<{ id: string }>(`WITH RECURSIVE up AS (
       SELECT id, parent_id FROM radar_skills WHERE id = ANY($1::text[])
       UNION SELECT k.id, k.parent_id FROM radar_skills k JOIN up ON k.id = up.parent_id) SELECT id FROM up`, [filter.skill])).rows.map(row => row.id) : [];
-  const [bases] = await rows<{ whole: number; beginners: number }>(db, filter, ['entry', 'reach'], () =>
+  const [bases] = await rows<{ whole: number; beginners: number }>(db, filter, ['entry'], () =>
     `SELECT count(*)::int AS whole, count(*) FILTER (WHERE ${beginner})::int AS beginners FROM j`);
-  const raw = await rows<{ id: string; label: string; count: number; overall: number }>(db, filter, ['entry', 'reach'], params => `
+  const raw = await rows<{ id: string; label: string; count: number; overall: number }>(db, filter, ['entry'], params => `
     SELECT k.id, radar_label(k.label_en) AS label, count(DISTINCT h.job_id) FILTER (WHERE ${beginner})::int AS count, count(DISTINCT h.job_id)::int AS overall
     FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id
     WHERE ${technologySql('both')}${chosen.length ? ` AND NOT k.id = ANY(${params.add(chosen)}::text[])` : ''}

@@ -45,8 +45,9 @@ const filterSchema = {
     level: { type: 'array', items: { type: 'string', enum: [...levelBuckets] }, description: 'Level of the position; unknown = not stated.' },
     source: ids('Where the postings came from: x28, techmap, headcountlabs.'),
     beginners: { type: 'boolean', description: 'Only jobs open to beginners.' },
-    our_learners: { type: 'boolean', description: 'Only jobs for our learners: open to beginners and no German above B1.' },
     direct_employers_only: { type: 'boolean', description: 'Leave out jobs posted through recruitment agencies.' },
+    english_only: { type: 'boolean', description: 'Only jobs that ask for English and no other language.' },
+    no_degree: { type: 'boolean', description: 'Only jobs where vocational training or no formal qualification is enough.' },
     from: { type: 'string', description: 'First created month, YYYY-MM.' },
     to: { type: 'string', description: 'Last created month, YYYY-MM.' },
   },
@@ -66,8 +67,9 @@ export function toolQuery(input: unknown): Query {
   }
   if (filter.skill_match === 'all') query.skill_match = 'all';
   if (filter.beginners === true) query.entry = '1';
-  if (filter.our_learners === true) query.reach = '1';
   if (filter.direct_employers_only === true) query.agencies = 'exclude';
+  if (filter.english_only === true) query.english = '1';
+  if (filter.no_degree === true) query.degree = 'none';
   for (const end of ['from', 'to'] as const) if (typeof filter[end] === 'string') query[end] = filter[end];
   return query;
 }
@@ -78,8 +80,9 @@ export function toolFilter(filter: Filter): Record<string, unknown> {
   for (const [key, parameter] of Object.entries(listParameters)) if (filter[parameter].length) out[key] = [...filter[parameter]];
   if (filter.skillMatch === 'all' && filter.skill.length > 1) out.skill_match = 'all';
   if (filter.entry) out.beginners = true;
-  if (filter.reach) out.our_learners = true;
   if (filter.excludeAgencies) out.direct_employers_only = true;
+  if (filter.englishOnly) out.english_only = true;
+  if (filter.noDegree) out.no_degree = true;
   if (filter.from) out.from = filter.from;
   if (filter.to) out.to = filter.to;
   return out;
@@ -187,7 +190,7 @@ export const radarTools: ToolDefinition[] = [
   },
   {
     name: 'key_figures',
-    description: 'The headline numbers of a selection: how many IT jobs, how many companies post their own jobs (a count of companies, not of jobs), and how many jobs are open to beginners and for our learners, each with the change between the last two periods. Use it for "how many" and "what share" questions about one selection.',
+    description: 'The headline numbers of a selection: how many IT jobs, how many companies post their own jobs (a count of companies, not of jobs), and how many jobs are open to beginners, each with the change between the last two periods. Use it for "how many" and "what share" questions about one selection.',
     parameters: { type: 'object', properties: { filter: filterSchema }, additionalProperties: false },
   },
   {
@@ -256,7 +259,6 @@ async function keyFigures(context: ToolContext, args: Record<string, unknown>): 
       { label: 'IT jobs', value: number(data.jobs.total), detail: growth === null ? 'too few to compare' : `${growth >= 0 ? '+' : ''}${Math.round(growth * 100)}% new vs ${periodLabel(before.from, before.to)}` },
       { label: 'Employers', value: number(data.employers.total), detail: 'hiring directly' },
       { label: 'Open to beginners', value: percent(data.entry.share, data.entry.base), detail: `${number(data.entry.count)} of ${number(data.entry.base)} jobs` },
-      { label: 'For our learners', value: percent(data.reach.share, data.reach.base), detail: `${number(data.reach.count)} of ${number(data.reach.base)} jobs` },
     ],
     links: [{ label: 'Open the Overview', href: filterHref(OVERVIEW_PATH, filter) }, jobsLink(filter)],
     view: { href: filterHref(OVERVIEW_PATH, filter), target: 'key-figures' },
@@ -265,13 +267,12 @@ async function keyFigures(context: ToolContext, args: Record<string, unknown>): 
   return {
     result: {
       selection, it_jobs: data.jobs.total, companies_posting_directly: data.employers.total,
-      open_to_beginners: shareOf(data.entry), for_our_learners: shareOf(data.reach),
+      open_to_beginners: shareOf(data.entry),
       change: {
         compared: `${periodLabel(now.from, now.to)} against ${periodLabel(before.from, before.to)}`,
         new_postings: { now: data.jobs.created.now, before: data.jobs.created.before, change_percent: points(growth) },
         companies_posting: { now: data.employers.posting.now, before: data.employers.posting.before, change_percent: points(percentChange(data.employers.posting)) },
         open_to_beginners_share_change_points: points(pointChange(data.entry.change)),
-        for_our_learners_share_change_points: points(pointChange(data.reach.change)),
       },
       caveat: data.narrow ? `${SNAPSHOT_CAVEAT} ${narrowNote(data.narrow)}` : SNAPSHOT_CAVEAT, ...unknown,
     },

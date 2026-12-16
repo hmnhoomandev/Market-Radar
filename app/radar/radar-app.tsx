@@ -76,7 +76,7 @@ const DEFAULTS: Settings = { mode: 'tour', speak: true, highlight: true, voice: 
 const GENDERS = [{ key: 'female', label: 'Female voices' }, { key: 'male', label: 'Male voices' }] as const;
 const EXAMPLES = [
   'What should a beginner learn to get a data job?',
-  'Where are the most jobs for our learners?',
+  'Where are the most jobs open to beginners?',
   'Which employers in Zürich hire beginners?',
   'Which skills are growing?',
 ];

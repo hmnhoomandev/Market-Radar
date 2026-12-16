@@ -27,7 +27,7 @@ const quickQuestions: { label: string; query: Query }[] = [
   { label: 'Which roles, in which canton?', query: { x: 'role', by: 'canton', view: 'heat' } },
   { label: 'What skills do beginner jobs ask for?', query: { x: 'skill', view: 'bars', entry: '1' } },
   { label: 'Skill profile of each role', query: { x: 'role', by: 'category', view: 'profile' } },
-  { label: 'Where are the jobs for our learners?', query: { x: 'canton', view: 'map', reach: '1' } },
+  { label: 'Where are the beginner jobs?', query: { x: 'canton', view: 'map', entry: '1' } },
   { label: 'How open is each role to beginners?', query: { x: 'role', by: 'exp', view: 'stacked' } },
   { label: 'Which programming languages per role?', query: { x: 'role', by: 'plang', view: 'heat', count: 'share' } },
   { label: 'Which languages per canton?', query: { x: 'canton', by: 'lang', view: 'heat', count: 'share' } },

@@ -18,8 +18,8 @@ test('builder state falls back to safe defaults', () => {
   assert.deepEqual(readBuilderState({ x: 'canton', by: 'canton' }), { x: 'canton', by: null, view: 'bars', ...base }, 'no split by itself');
   assert.deepEqual(readBuilderState({ x: 'nope', by: 'lang', view: 'pie', count: 'share', top: '7', sort: 'size' }),
     { x: 'role', by: 'lang', view: 'heat', ...base, count: 'share' });
-  const full = readBuilderState({ x: 'plang', by: 'reach', view: 'profile', count: 'column', top: '25', sort: 'name' });
-  assert.deepEqual(full, { x: 'plang', by: 'reach', view: 'profile', count: 'column', top: 25, sort: 'name' });
+  const full = readBuilderState({ x: 'plang', by: 'entry', view: 'profile', count: 'column', top: '25', sort: 'name' });
+  assert.deepEqual(full, { x: 'plang', by: 'entry', view: 'profile', count: 'column', top: 25, sort: 'name' });
   assert.deepEqual(readBuilderState(builderQuery(full)), full, 'the address holds the whole question');
 
   // The groups a chart shows: the largest, then in the chosen order; months keep theirs.
@@ -81,15 +81,15 @@ test('builder counts, drill-down filters and CSV', async context => {
   assert.equal(trend.months.length, 12);
   assert.ok(trend.series.length > 0 && trend.series.length <= 4);
 
-  // New dimensions: programming languages (with SQL) and "for our learners".
+  // Programming languages (with SQL) and the beginner dimension.
   const languages = await builderTable(db, filter, 'plang', null);
   assert.ok(languages.rows.some(row => row.key === 'tech:python'));
   assert.ok(languages.rows.every(row => row.key !== 'tech:sql' || row.label === 'SQL'));
-  const reach = await builderTable(db, filter, 'reach', null);
-  const reachable = reach.rows.find(row => row.key === 'yes')!;
-  assert.equal(reachable.label, 'For our learners');
-  assert.equal((await postingsMetric(db, groupFilter(filter, 'reach', 'yes')!)).data.total, reachable.jobs);
-  assert.equal(groupFilter(filter, 'reach', 'no'), null);
+  const entry = await builderTable(db, filter, 'entry', null);
+  const open = entry.rows.find(row => row.key === 'yes')!;
+  assert.equal(open.label, 'Open to beginners');
+  assert.equal((await postingsMetric(db, groupFilter(filter, 'entry', 'yes')!)).data.total, open.jobs);
+  assert.equal(groupFilter(filter, 'entry', 'no'), null);
 
   // CSV: a header and one line per group.
   const csv = await builderCsv(db, filter, readBuilderState({ x: 'role' }));

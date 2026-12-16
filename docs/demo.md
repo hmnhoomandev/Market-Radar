@@ -23,7 +23,7 @@ Numbers below, where given, were taken from the demo data (900 invented postings
 - Sign in as `admin`: the badge says **Real data**, and the count at the end of the filter row (**… jobs →**) opens the selection as a list.
 - **Builder** → quick question **Which roles, in which canton?**: a heat map in the map's colours. Click a cell: the job list shows exactly that many jobs.
 - **How does demand per role change?**: the 4 largest role families per month. Hover a month for every line's value; the table below holds the same numbers, and each of its rows opens its jobs.
-- **Skill profile of each role**: a radar chart of skill areas for up to four role families. **Where are the jobs for our learners?**: the same map for the jobs our learners can reach.
+- **Skill profile of each role**: a radar chart of skill areas for up to four role families. **Where are the beginner jobs?**: the same map for the jobs open to beginners.
 - **CSV** and **Copy link**: the link holds the whole question, so it can be shared.
 
 ## 3. Ask AI Radar (5 min)

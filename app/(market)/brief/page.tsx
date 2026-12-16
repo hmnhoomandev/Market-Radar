@@ -57,7 +57,7 @@ export default async function Brief({ searchParams }: { searchParams: Promise<Qu
 }
 
 function Sheet({ data, links }: { data: BriefData; links: ReactNode }) {
-  const { jobs, employers, entry, reach } = data.figures;
+  const { jobs, employers, entry } = data.figures;
   const growth = percentChange(jobs.created);
   const before = data.period.previous;
   return <article className={s.sheet} aria-label={`Brief for ${data.period.label}`} data-sheet>
@@ -80,8 +80,6 @@ function Sheet({ data, links }: { data: BriefData; links: ReactNode }) {
         <Figure label="Employers hiring directly" value={number(employers.total)} sub="with new postings, agencies left out" />
         <Figure label="Open to beginners" value={percent(entry.share, entry.base)}
           sub={`${number(entry.count)} of ${number(entry.base)} postings${points(pointChange(entry.change), before)}`} />
-        <Figure label="For our learners" value={percent(reach.share, reach.base)}
-          sub={`${number(reach.count)} of ${number(reach.base)} postings${points(pointChange(reach.change), before)}`} />
       </section>
 
       <div className={s.grid}>

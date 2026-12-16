@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import s from './overview.module.css';
 import { Info } from '../components/info';
-import { REACH_TITLE } from '../components/filters';
 import { jobsLabel, number, percent, periodLabel, shortMonth } from '../../lib/format';
 import { narrowNote } from '../../lib/metrics';
 import { pointChange, type Span } from '../../lib/metrics/insights';
@@ -47,7 +46,7 @@ function Kpi({ label, info, value, sub, delta, href, on, children }: {
 }
 
 export function KeyFigures({ filter, metrics }: { filter: Filter; metrics: Metrics }) {
-  const { jobs, employers, entry, reach, periods } = metrics.highlights.data;
+  const { jobs, employers, entry, periods } = metrics.highlights.data;
   const compared = `${periodLabel(periods.now.from, periods.now.to)} against ${periodLabel(periods.before.from, periods.before.to)}.`;
   const { narrow } = metrics.highlights.data;
   const caveat = <><p>{compared} Older months hold only postings still online.</p>{narrow > 0 && <p>{narrowNote(narrow)}</p>}</>;
@@ -62,10 +61,6 @@ export function KeyFigures({ filter, metrics }: { filter: Filter; metrics: Metri
       delta={<Delta value={pointChange(entry.change)} before={periods.before} />}
       href={explorerHref(filter, next => { next.entry = !next.entry; })} on={filter.entry}
       info={<><p>Jobs that say they are open to beginners. Click to {filter.entry ? 'show all' : 'show only these'}.</p>{caveat}</>} />
-    <Kpi label="For our learners" value={percent(reach.share, reach.base)} sub={`${number(reach.count)} of ${number(reach.base)} jobs`}
-      delta={<Delta value={pointChange(reach.change)} before={periods.before} />}
-      href={explorerHref(filter, next => { next.reach = !next.reach; })} on={filter.reach}
-      info={<><p>{REACH_TITLE}. Click to {filter.reach ? 'show all' : 'show only these'}.</p>{caveat}</>} />
   </section>;
 }
 
