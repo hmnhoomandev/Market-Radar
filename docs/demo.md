@@ -8,7 +8,7 @@ Numbers below are from the demo data (900 invented postings, as of 9 Dec 2026) a
 
 - `.env.local` has `LOCAL_DATABASE=1`, an `EDITOR_PASSWORD` and a `SESSION_SECRET`. The pages use stored AI answers; only AI Radar needs `OPENROUTER_API_KEY` (without it, its button does not appear), and its voice `ELEVENLABS_API_KEY`.
 - Stop any other `next` or pipeline command: the local database serves one process at a time.
-- Run `npm run build`, then `npm start` (the production build: pages and AI Radar respond faster than with `npm run dev`). Open http://localhost:3000 in a private window (the guest) and in a normal window where you sign in at `/signin` with the editor password and an empty e-mail (staff).
+- Run `npm run build`, then `npm start` (the production build: pages and AI Radar respond faster than with `npm run dev`). Open http://localhost:3000 in a private window (the guest) and in a normal window where you sign in at `/signin` with the login `admin` and the editor password (staff).
 - Optional: `npm run demo` rebuilds the demo data to the same 900 postings.
 
 ## 1. The guest sees demo data (3 min)

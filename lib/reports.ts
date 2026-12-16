@@ -35,7 +35,7 @@ const cleanName = (name: string) => {
 
 export async function listReports(db: Connection): Promise<Report[]> {
   return (await db.query<Report>(`SELECT r.id, r.name, r.page, r.path, r.author_id,
-      coalesce(s.email, CASE WHEN r.author_id = 'local' THEN 'Local editor' ELSE 'former staff member' END) AS author,
+      coalesce(s.email, CASE WHEN r.author_id = 'local' THEN 'Admin' ELSE 'former staff member' END) AS author,
       r.created_at::text AS created_at, r.updated_at::text AS updated_at
     FROM radar_reports r LEFT JOIN radar_staff s ON s.id = r.author_id ORDER BY r.updated_at DESC, r.id DESC`)).rows;
 }

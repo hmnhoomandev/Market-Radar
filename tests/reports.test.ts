@@ -39,7 +39,7 @@ test('the team shares reports; the author or an editor changes them', async cont
   const annas = reports.find(report => report.id === first)!;
   assert.equal(annas.name, 'Data jobs in Zürich', 'spaces are tidied');
   assert.equal(annas.author, 'anna@example.org');
-  assert.equal(reports.find(report => report.author_id === 'local')?.author, 'Local editor');
+  assert.equal(reports.find(report => report.author_id === 'local')?.author, 'Admin');
   assert.equal(reports.find(report => report.author_id === 'gone')?.author, 'former staff member');
 
   const anna = { id: 'anna', role: 'viewer' as const };

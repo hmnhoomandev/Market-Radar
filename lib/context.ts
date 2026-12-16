@@ -81,7 +81,7 @@ const requireEditor = (actor: Actor) => {
 /** Published records for everyone signed in; editors also get drafts and archived records. */
 export async function listContext(db: Connection, editor: boolean): Promise<ContextRow[]> {
   const person = (column: string) => `coalesce((SELECT s.email FROM radar_staff s WHERE s.id = c.${column}),
-    CASE WHEN c.${column} = 'local' THEN 'Local editor' WHEN c.${column} IS NULL THEN NULL ELSE 'former staff member' END)`;
+    CASE WHEN c.${column} = 'local' THEN 'Admin' WHEN c.${column} IS NULL THEN NULL ELSE 'former staff member' END)`;
   return (await db.query<ContextRow>(`SELECT c.id, c.category, c.draft, c.published, c.status,
       ${person('author_id')} AS author, ${person('reviewer_id')} AS reviewer,
       c.updated_at::text AS updated_at, c.published_at::text AS published_at

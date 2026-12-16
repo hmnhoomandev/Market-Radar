@@ -14,7 +14,7 @@ export default async function Settings() {
     <div className="settings">
       {editorEnabled() && <Panel title="Account">
         <dl className="facts">
-          <dt>Signed in</dt><dd>{staff ? (staff.id === 'local' ? 'Local editor' : 'Staff account') : 'No, you are a guest'}</dd>
+          <dt>Signed in</dt><dd>{staff ? (staff.id === 'local' ? 'Admin' : 'Staff account') : 'No, you are a guest'}</dd>
           <dt>Role</dt><dd>{staff ? (staff.role === 'editor' ? 'Editor: can run reference syncs and save spot checks' : 'Viewer') : '—'}</dd>
         </dl>
         {staff ? <p className="empty settings-note">Sign out from the bottom of the menu.</p>

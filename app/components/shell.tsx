@@ -23,7 +23,7 @@ function navigation(radar: boolean): NavGroup[] {
 
 export async function Shell({ children }: { children: ReactNode }) {
   const [session, store, sent] = await Promise.all([staffSession(), cookies(), headers()]);
-  const who = session ? (session.id === 'local' ? 'Local editor' : `Staff · ${session.role}`) : null;
+  const who = session ? (session.id === 'local' ? 'Admin' : `Staff · ${session.role}`) : null;
   const radar = radarEnabled();
   return <AppFrame groups={navigation(radar)} who={who} signInAvailable={editorEnabled()} collapsed={store.get('radar_sidebar')?.value === 'collapsed'} radar={radar}
     embed={sent.get(EMBED_HEADER) === '1'}>
