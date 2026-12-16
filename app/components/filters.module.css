@@ -156,12 +156,10 @@
   padding: 0;
   border: 0;
 }
-.options legend {
-  padding: 8px 6px 2px;
-  color: var(--faint);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
+.options fieldset:has(label[data-head]) + fieldset {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
 }
 .options label {
   display: flex;
@@ -175,6 +173,19 @@
   font-size: 13px;
   font-weight: 400;
   cursor: pointer;
+}
+.options label[data-depth='1'] {
+  padding-left: 30px;
+}
+.options label[data-depth='2'] {
+  padding-left: 54px;
+}
+.options label[data-head] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.options label:has(input:disabled) {
+  color: var(--faint);
 }
 .options label[hidden],
 .options fieldset[hidden] {
@@ -191,7 +202,14 @@
   accent-color: var(--accent);
 }
 .options span {
-  white-space: pre-wrap;
+  flex: 1;
+  min-width: 0;
+}
+.options small {
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 .options p {
   margin: 0;

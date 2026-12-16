@@ -78,13 +78,15 @@ export function AddFilters({ action, keep, filter, options, keys, flags, classNa
   return <div className={className ? `${s.add} ${className}` : s.add}>
     {keys.map(key => {
       const chosen = filter[key] as string[];
-      const option = (item: { value: string; label: string }) => ({ ...item, name: key, checked: chosen.includes(item.value) });
+      const option = (item: FilterOptions['canton'][number]) => ({ ...item, name: key, checked: chosen.includes(item.value) });
       const value = options[key];
       let groups: MenuGroup[];
       if (key === 'skill') {
-        groups = (value as FilterOptions['skill']).map(group => ({ label: group.label, options: group.options.map(option) }));
+        groups = (value as FilterOptions['skill']).map(group => ({
+          head: option({ value: group.key, label: group.label, count: group.count }), options: group.options.map(option),
+        }));
       } else groups = [{ options: (value as FilterOptions['canton']).map(option) }];
-      if (!groups.some(group => group.options.length)) return null;
+      if (!groups.some(group => group.head || group.options.length)) return null;
       return <FilterMenu key={`${key}|${chosen.join('+')}`} label={addLabels[key]} action={action} groups={groups}>
         <HiddenQuery query={without(keep, [key])} />
       </FilterMenu>;

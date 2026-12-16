@@ -132,9 +132,10 @@ export async function selectionLabel(db: Connection, filter: Filter) {
 
 // Choices for the "+ Canton", "+ Employer", ... selects ------------------------------------------------------
 
-export type Choice = { value: string; label: string };
-/** Choices under a heading; `key` is the heading's own id (the category of skills). */
-export type ChoiceGroup = { key: string; label: string; options: Choice[] };
+/** `count`: the choice's jobs in the whole universe. `depth`: how far below its group's heading it stands (1 by default). */
+export type Choice = { value: string; label: string; count?: number; depth?: number };
+/** Choices under a heading that is a choice itself: `key` is its id (the category of skills). */
+export type ChoiceGroup = { key: string; label: string; count: number; options: Choice[] };
 /** The values a filter can take, with their jobs in the whole universe; values without jobs are left out. */
 export type FilterOptions = {
   canton: Choice[]; role: Choice[]; company: Choice[]; skill: ChoiceGroup[];
@@ -144,10 +145,6 @@ export type FilterOptions = {
   /** Created months with jobs, newest first, for the period selects. */
   month: Choice[];
 };
-
-const counted = (label: string, count: number) => `${label} (${count})`;
-/** Indents a choice inside its group; options cannot hold markup, so the indent is spaces and a dash. */
-const indent = (depth: number) => ' '.repeat(depth) + (depth ? '– ' : '');
 
 export async function filterOptions(db: Connection): Promise<FilterOptions> {
   type Row = { value: string; label: string; count: number };
@@ -177,28 +174,26 @@ export async function filterOptions(db: Connection): Promise<FilterOptions> {
   const byLabel = (a: Row, b: Row) => a.label.localeCompare(b.label);
   skills.sort(byLabel);
   soft.sort(byLabel);
-  // Skills by category: the category itself, then each skill with its tools under it; the catch-all category last.
+  // Skills by category (the heading), each skill with its tools under it; the catch-all category last.
   const categories = skills.filter(row => row.level === 'category')
     .sort((a, b) => Number(a.value === OTHER_PROFESSIONAL) - Number(b.value === OTHER_PROFESSIONAL));
+  const choice = ({ value, label, count }: Row) => ({ value, label, count });
   const skill = categories.map(category => ({
-    key: category.value, label: category.label,
-    options: [
-      { value: category.value, label: counted(`All of ${category.label}`, category.count) },
-      ...skills.filter(row => row.level === 'skill' && row.parent === category.value).flatMap(item => [
-        { value: item.value, label: indent(0) + counted(item.label, item.count) },
-        ...skills.filter(row => row.level === 'tool' && row.parent === item.value).map(tool => ({ value: tool.value, label: indent(1) + counted(tool.label, tool.count) })),
-      ]),
-    ],
+    key: category.value, label: category.label, count: category.count,
+    options: skills.filter(row => row.level === 'skill' && row.parent === category.value).flatMap(item => [
+      choice(item),
+      ...skills.filter(row => row.level === 'tool' && row.parent === item.value).map(tool => ({ ...choice(tool), depth: 2 })),
+    ]),
   }));
-  const plain = (list: Row[]) => list.map(row => ({ value: row.value, label: counted(row.label, row.count) }));
+  const plain = (list: Row[]) => list.map(choice);
   return {
-    canton: canton.map(row => ({ value: row.value, label: `${row.label} · ${row.value} (${row.count})` })),
+    canton: canton.map(row => ({ value: row.value, label: `${row.label} · ${row.value}`, count: row.count })),
     role: plain(role), company: plain(company), skill, soft: plain(soft), lang: plain(lang),
     exp: experienceBuckets.map(bucket => ({ value: bucket, label: experienceLabels[bucket] })),
     edu: educationBuckets.map(bucket => ({ value: bucket, label: educationLabels[bucket] })),
     level: levelBuckets.flatMap(bucket => level.filter(row => row.value === bucket)
-      .map(row => ({ value: bucket, label: counted(levelLabels[bucket], row.count) }))),
-    source: source.length > 1 ? source.map(row => ({ value: row.value, label: counted(sourceName(row.value), row.count) })) : [],
+      .map(row => ({ value: bucket, label: levelLabels[bucket], count: row.count }))),
+    source: source.length > 1 ? source.map(row => ({ value: row.value, label: sourceName(row.value), count: row.count })) : [],
     month: months.map(row => ({ value: row.month, label: monthLabel(row.month) })),
   };
 }
