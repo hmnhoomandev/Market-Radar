@@ -8,12 +8,12 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<Q
   if (!editorEnabled() || await staffSession()) redirect('/');
   const failed = one(await searchParams, 'error') !== '';
   return <main id="content">
-    <PageHead title="Sign in" />
+    <PageHead title="Staff sign in" />
     <section className="panel form-card">
-      <p className="form-lead">Powercoders staff see the job postings from every source. Everyone else sees the market figures from public Headcount Labs data, no sign-in needed.</p>
-      {failed && <p className="notice" role="alert">Sign-in failed. Check the login and password.</p>}
+      <p className="form-lead">Use your Powercoders staff account to open Jobs and shared reports. Editors can also import postings, review data and manage Market Pulse.</p>
+      {failed && <p className="notice" role="alert">Sign-in failed. Check your details or try again in five minutes.</p>}
       <form action={signInAction}>
-        <label>Login<input type="text" name="login" autoComplete="username" autoCapitalize="none" spellCheck={false} required /></label>
+        <label>{process.env.DATABASE_URL ? 'Staff email' : 'Email or login'}<input type={process.env.DATABASE_URL ? 'email' : 'text'} name="login" autoComplete="username" autoCapitalize="none" spellCheck={false} required /></label>
         <label>Password<input type="password" name="password" autoComplete="current-password" required /></label>
         <button>Sign in</button>
       </form>

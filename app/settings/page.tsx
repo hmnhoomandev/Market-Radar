@@ -15,7 +15,7 @@ export default async function Settings() {
       {editorEnabled() && <Panel title="Account">
         <dl className="facts">
           <dt>Signed in</dt><dd>{staff ? (staff.id === 'local' ? 'Admin' : 'Staff account') : 'No, you are a guest'}</dd>
-          <dt>Role</dt><dd>{staff ? (staff.role === 'editor' ? 'Editor: can run reference syncs and save spot checks' : 'Viewer') : '—'}</dd>
+          <dt>Role</dt><dd>{staff ? (staff.role === 'editor' ? 'Editor · Manage data, reviews and Market Pulse' : 'Viewer') : '—'}</dd>
         </dl>
         {staff ? <p className="empty settings-note">Sign out from the bottom of the menu.</p>
           : <p className="button-row"><Link className="button" href="/signin">Sign in</Link></p>}
@@ -27,7 +27,7 @@ export default async function Settings() {
           <dt>IT postings</dt><dd>{summary.jobs === null ? 'not available' : number(summary.jobs)}</dd>
           <dt>As of</dt><dd>{summary.asOf ? dayLabel(summary.asOf) : '—'}</dd>
         </dl>
-        {staff && <p className="button-row"><Link className="button quiet" href="/quality">How the data was cleaned</Link></p>}
+        {staff && <p className="button-row"><Link className="button quiet" href="/quality">Data Sources and Quality</Link></p>}
       </Panel>
       {staff?.role === 'editor' && <Panel title="Reports and policy">
         <Link href="/settings/monitor" className="button quiet">Manage schedules, test email and policy rules</Link>

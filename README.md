@@ -85,3 +85,7 @@ Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before e
 Run `node --env-file=.env.local --import tsx scripts/public-snapshot.ts` after loading and classifying Headcount Labs jobs, with the local server stopped. Review the redacted export in `config/headcount-public.json.gz` before publishing it. It contains the public sample and reference catalogues. Job titles, posting texts, URLs and evidence are removed. The sample is a dated extract from [Headcount Labs](https://headcountlabs.com/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Set `RADAR_DEMO_ONLY=1` and `RADAR_PUBLIC_SNAPSHOT=1` on the public host. Set `LOCAL_DEMO_DATABASE_DIR` to a writable directory dedicated to this app. The sample refreshes on redeploy after a new export. Staff access stays disabled. Guest AI limits apply per server process.
+
+### Online staff access
+
+For shared staff accounts set `DATABASE_URL` and a private `SESSION_SECRET` of at least 32 characters, with `RADAR_DEMO_ONLY=0`. Leave `LOCAL_DATABASE`, `EDITOR_PASSWORD` and `LOCAL_HTTP` unset on the host. Staff sign in at `/signin` with their individual email and password. Use `RADAR_PUBLIC_SNAPSHOT=1` to keep guests on the reviewed public release while staff work with the shared database. Rebuild the snapshot to publish a new sample.

@@ -12,7 +12,7 @@ import { HEADCOUNT_ATTRIBUTION } from '../../lib/sources/headcountlabs/adapter';
 export async function DataBadge() {
   const { kind, jobs, asOf } = await datasetSummary();
   if (kind === 'real') return <div className="data-badge" data-kind="real" role="note" tabIndex={0}>
-    <span className="dot" aria-hidden="true" /><b>Real data</b><span className="sep" aria-hidden="true" />
+    <span className="dot" aria-hidden="true" /><b>Staff data</b><span className="sep" aria-hidden="true" />
     <Link href="/quality">{jobs === null ? 'Sources' : <>{number(jobs)} jobs</>}</Link>
     <span className="tip">Swiss IT job postings from the sources on the data page, as of {dayLabel(asOf)}. They are samples, so shares describe
       these postings, not the whole Swiss market. The link shows where they come from and how they were cleaned.</span>

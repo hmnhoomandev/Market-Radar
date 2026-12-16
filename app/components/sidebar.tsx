@@ -56,13 +56,15 @@ export function AppFrame({ groups, who, signInAvailable, collapsed: initial, rad
       </div>
       <nav aria-label="Pages">
         {groups.map(group => <div className="nav-group" key={group.name}><span>{group.name}</span>{group.items.map(link)}</div>)}
+        {!who && signInAvailable && <div className="nav-group">
+          <span>Powercoders</span>
+          {link({ label: 'Staff sign in', href: '/signin', icon: 'signin' })}
+        </div>}
       </nav>
       <div className="sidebar-bottom">
         {link({ label: 'Settings', href: '/settings', icon: 'settings' })}
-        {who
-          ? <form action={signOutAction}><button className="nav-link" title={collapsed ? 'Sign out' : undefined}>
-            <Icon name="signout" /><span className="nav-label">Sign out</span></button></form>
-          : signInAvailable && link({ label: 'Sign in', href: '/signin', icon: 'signin' })}
+        {who && <form action={signOutAction}><button className="nav-link" title={collapsed ? 'Sign out' : undefined}>
+            <Icon name="signout" /><span className="nav-label">Sign out</span></button></form>}
         {who && <span className="who" title={who}>{who}</span>}
       </div>
     </aside>

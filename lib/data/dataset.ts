@@ -29,11 +29,12 @@ export const currentDataset = cache(async (): Promise<Dataset> => {
 export async function openGuest(): Promise<{ kind: DatasetKind; db: Connection | null }> {
   try {
     const db = await demoDatabase();
-    if (databaseEnabled() && await publicCopy(database, db)) return { kind: 'open', db };
-    if (!databaseEnabled() && process.env.RADAR_PUBLIC_SNAPSHOT === '1') {
+    // Public hosts can pin a reviewed release independently of staff imports.
+    if (process.env.RADAR_PUBLIC_SNAPSHOT === '1') {
       await loadSnapshot(db);
       return { kind: 'open', db };
     }
+    if (databaseEnabled() && await publicCopy(database, db)) return { kind: 'open', db };
     await ensureDemo(db);
     return { kind: 'demo', db };
   } catch (error) {
