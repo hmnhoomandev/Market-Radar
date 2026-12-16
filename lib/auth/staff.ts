@@ -12,7 +12,7 @@ async function seal(password: string, salt: Buffer) {
 
 export async function setStaff(email: string, role: StaffRole, password: string) {
   email = email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error('Enter a valid staff email.');
+  if (email !== 'admin' && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) throw new Error('Enter admin or a valid staff email.');
   if (!['viewer','editor'].includes(role) || password.length < 16 || password.length > 256) throw new Error('Choose a valid role and a password between 16 and 256 characters.');
   const salt = randomBytes(32);
   const key = await seal(password, salt);

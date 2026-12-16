@@ -88,4 +88,4 @@ Set `RADAR_DEMO_ONLY=1` and `RADAR_PUBLIC_SNAPSHOT=1` on the public host. Set `L
 
 ### Online staff access
 
-For shared staff accounts set `DATABASE_URL` and a private `SESSION_SECRET` of at least 32 characters, with `RADAR_DEMO_ONLY=0`. Leave `LOCAL_DATABASE`, `EDITOR_PASSWORD` and `LOCAL_HTTP` unset on the host. Staff sign in at `/signin` with their individual email and password. Use `RADAR_PUBLIC_SNAPSHOT=1` to keep guests on the reviewed public release while staff work with the shared database. Rebuild the snapshot to publish a new sample.
+For shared staff accounts set `DATABASE_URL` and a private `SESSION_SECRET` of at least 32 characters, with `RADAR_DEMO_ONLY=0`. Leave `LOCAL_DATABASE`, `EDITOR_PASSWORD` and `LOCAL_HTTP` unset on the host. Staff sign in at `/signin` with their username (admin or staff email) and password. Use `RADAR_PUBLIC_SNAPSHOT=1` to keep guests on the reviewed public release while staff work with the shared database. Rebuild the snapshot to publish a new sample.
