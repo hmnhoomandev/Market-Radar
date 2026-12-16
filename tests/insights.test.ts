@@ -63,6 +63,13 @@ test('key figures, insight cards and technologies follow the filter', async cont
   assert.ok(tools.technologies.data.rows.length > 5);
   assert.ok(tools.technologies.data.rows.every(row => !row.ancestors.includes('tech:cat-methods')), 'methods are not tools');
 
+  // A chosen tool is no programming language: the list of languages follows it, the list of tools keeps the others.
+  const [tool] = tools.technologies.data.rows;
+  const byTool = await overviewMetrics(db, await readFilter(db, { skill: tool.id }));
+  assert.equal(byTool.technologies.base, byTool.postings.data.total);
+  assert.ok(byTool.technologies.data.rows.every(row => row.count <= byTool.postings.data.total));
+  assert.equal((await overviewMetrics(db, await readFilter(db, { skill: tool.id, tech: 'tools' }))).technologies.base, all.postings.data.total);
+
   // What to learn: counted in beginner jobs, compared with all jobs; a filtered skill is left out.
   const learn = insights.data.learn;
   assert.equal(learn.status, 'ok');

@@ -192,8 +192,8 @@ test('the ten metrics on a fixture with known answers', async context => {
     ['tech:cat-databases', 2, 2], ['tech:cat-programming', 2, 1], ['tech:cat-web', 1, 1],
   ], 'inferred rows carry the strongest requirement; React implies JavaScript, so job 4 counts under programming too');
   const databases = await hardSkillsMetric(db, await filter({ skill: 'tech:cat-databases' }));
-  assert.deepEqual([databases.data.level, databases.data.parent, databases.base], ['skill', { id: 'tech:cat-databases', label: 'Databases', parentId: null }, 5],
-    'the skill filter is ignored for counting');
+  assert.deepEqual([databases.data.level, databases.data.parent, databases.base], ['skill', { id: 'tech:cat-databases', label: 'Databases', parentId: null }, 2],
+    'the opened category is not a row of the list, so the shares are of its jobs');
   assert.deepEqual(databases.data.rows.map(row => [row.id, row.count]), [['tech:sql', 2]], 'PostgreSQL and MySQL count once under SQL');
   const tools = await hardSkillsMetric(db, await filter({ skill: 'tech:sql' }));
   assert.deepEqual([tools.data.level, tools.data.rows.map(row => [row.id, row.count, row.required])],
@@ -206,7 +206,11 @@ test('the ten metrics on a fixture with known answers', async context => {
   assert.deepEqual(m5.data.rows.map(row => [row.id, row.count, row.share]), [['soft:teamwork', 2, 0.4], ['soft:communication', 1, 0.2]]);
 
   // M6 ---------------------------------------------------------------------------------------------------
-  const m6 = await languagesMetric(db, await filter({ lang: 'fr' }));
+  const french = await languagesMetric(db, await filter({ lang: 'fr' }));
+  assert.deepEqual(french.data.combinations.map(row => [row.key, row.count]), [['de+fr', 1]], 'a filtered language is no row, so the list follows it');
+  const chosen = await languagesMetric(db, await filter({ langset: 'en' }));
+  assert.equal(chosen.data.combinations.length, 4, 'a chosen combination keeps the others in view');
+  const m6 = await languagesMetric(db, await filter());
   assert.deepEqual(m6.data.combinations.map(row => [row.key, row.label, row.count, row.share]), [
     ['de', 'German', 2, 0.4], ['en', 'English', 1, 0.2], ['de+fr', 'German + French', 1, 0.2], ['none', 'no required language stated', 1, 0.2],
   ], 'x28 German GOOD with AI German C1 and English preferred gives de; only English preferred gives none');
@@ -243,10 +247,13 @@ test('the ten metrics on a fixture with known answers', async context => {
   assert.match(small.notes[0], /^Not enough postings in Jun – Aug 2026/);
 
   // M10 --------------------------------------------------------------------------------------------------
-  const m10 = await entryBarrierMetric(db, await filter({ exp: '0-1', edu: 'tertiary' }));
+  const m10 = await entryBarrierMetric(db, await filter());
   assert.deepEqual(m10.data.experience.map(row => [row.bucket, row.count]), [['0-1', 2], ['2-3', 1], ['4+', 1], ['unknown', 1]]);
   assert.deepEqual(m10.data.education.map(row => [row.bucket, row.count]), [['none', 1], ['vocational', 2], ['tertiary', 1], ['unknown', 1]]);
   assert.equal(m10.base, 5);
+  const crossed = await entryBarrierMetric(db, await filter({ exp: '0-1', edu: 'tertiary' }));
+  assert.deepEqual(crossed.data.experience.map(row => row.count), [0, 1, 0, 0], 'experience follows the education filter, not its own');
+  assert.equal(crossed.data.education.reduce((sum, row) => sum + row.count, 0), 2, 'and education the experience filter');
 
   // M9 with enough jobs: 40 per period at a company of their own --------------------------------------------
   const trendJobs: Job[] = [];

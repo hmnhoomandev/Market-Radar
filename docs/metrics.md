@@ -44,6 +44,8 @@ With no parameters the filter is the whole universe. Toggle defaults: entry-leve
 
 A panel ignores the filter on its own dimension and highlights the selected values instead, as Power BI does. Without this rule, clicking ZH would turn the canton map into a single canton.
 
+It does so only while it shows every chosen value among its rows (the user's remark, 2026-12-16). A list that cannot show the choice follows the filter like any other: with a tool chosen, "Programming languages" counts the jobs that ask for that tool. So does a list with two skills that must both be met. The two lists of M10 each ignore their own filter only, and language levels (M6) ignore none.
+
 | Panel | Ignores |
 |---|---|
 | M2 cantons | `canton` |

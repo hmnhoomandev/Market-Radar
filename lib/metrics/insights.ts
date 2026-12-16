@@ -3,7 +3,7 @@
 
 import type { Connection } from '../data/db';
 import { MIN_BASE_SHARE, TOP_N } from './constants';
-import { addMonths, allMetrics, metricSource, rankRows, share, type MetricResult } from './index';
+import { addMonths, allMetrics, listsChoice, metricSource, rankRows, share, type MetricResult } from './index';
 import { levelBuckets, type LevelBucket, hardSkillRowsSql, jobsCte, monthSql, Params, wideSql, statedLanguagesSql, type Dimension, type Filter } from './filter';
 
 export const PROGRAMMING = 'tech:cat-programming';
@@ -175,18 +175,24 @@ export async function insightsMetric(db: Connection, filter: Filter): Promise<Me
 export type TechRow = { id: string; label: string; count: number; share: number | null; required: number; ancestors: string[] };
 export type TechnologiesData = { view: TechView; rows: TechRow[] };
 
-/** I3. Programming languages (with SQL) or tools; the skill filter is ignored, like in the skills panel. */
+/** I3. Programming languages (with SQL) or tools; the skill filter is ignored only while the list shows the chosen skills. */
 export async function technologiesMetric(db: Connection, filter: Filter): Promise<MetricResult<TechnologiesData>> {
   const view = filter.techView;
-  const ignore: Dimension[] = ['skill'];
-  const [{ base }] = await rows<{ base: number }>(db, filter, ignore, () => 'SELECT count(*)::int AS base FROM j');
-  const raw = await rows<{ id: string; label: string; count: number; required: number; parent: string | null; grandparent: string | null }>(db, filter, ignore, () => `
+  const counted = (ignore: Dimension[]) => rows<{ id: string; label: string; count: number; required: number; parent: string | null; grandparent: string | null }>(db, filter, ignore, () => `
     SELECT k.id, radar_label(k.label_en) AS label, count(DISTINCT h.job_id)::int AS count,
       count(DISTINCT h.job_id) FILTER (WHERE h.requirement = 'required')::int AS required,
       k.parent_id AS parent, (SELECT p.parent_id FROM radar_skills p WHERE p.id = k.parent_id) AS grandparent
     FROM (${hardSkillRowsSql}) h JOIN j ON j.id = h.job_id JOIN radar_skills k ON k.id = h.skill_id
     WHERE ${technologySql(view)} GROUP BY k.id, k.label_en, k.parent_id`);
-  const list = rankRows(raw, () => false, view === 'tools' ? 2 * TOP_N : TOP_N).map(row => ({
+  const rank = async (ignore: Dimension[]) => rankRows(await counted(ignore), () => false, view === 'tools' ? 2 * TOP_N : TOP_N);
+  let ignore: Dimension[] = ['skill'];
+  let ranked = await rank(ignore);
+  if (!listsChoice(filter.skill, ranked) || filter.skillMatch === 'all' && filter.skill.length > 1) {
+    ignore = [];
+    ranked = await rank(ignore);
+  }
+  const [{ base }] = await rows<{ base: number }>(db, filter, ignore, () => 'SELECT count(*)::int AS base FROM j');
+  const list = ranked.map(row => ({
     id: row.id, label: technologyLabel(row.id, row.label), count: row.count, share: share(row.count, base), required: row.required,
     ancestors: [row.parent, row.grandparent].filter((id): id is string => Boolean(id)),
   }));
